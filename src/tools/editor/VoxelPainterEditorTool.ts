@@ -14,7 +14,7 @@ export class VoxelPainterEditorTool extends AbstractEditorTool {
   public readonly icon = 'brush';
   public readonly order = 6;
   public readonly isExclusive3DTool = true;
-  public readonly defaultOpen = false;
+  public readonly defaultOpen = true;
   public readonly description =
     '3D voxel painting and block placement on grid surfaces with textures and atlas palettes.';
 

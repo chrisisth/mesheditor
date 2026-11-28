@@ -216,6 +216,96 @@ describe('Dock Layout Mode & Tippy.js Global Tooltips Integration Tests', () => 
     expect(freshButtons[0].dataset.dialogId).toBe(lastId);
   });
 
+  it('enables all editor tools by default (including AI Mesh Agent) when unconfigured', () => {
+    const dockBar = container.querySelector('#dockToolBar') as HTMLElement;
+    const dockButtons = Array.from(dockBar.querySelectorAll<HTMLButtonElement>('.dock-tool-btn'));
+    const sidebarDialogs = Array.from(
+      container.querySelectorAll<HTMLElement>('#stackpanelRightSidebar > .floating-dialog')
+    );
+
+    expect(sidebarDialogs.length).toBeGreaterThan(10);
+    expect(dockButtons.length).toBe(sidebarDialogs.length);
+
+    for (const tool of app.editorTools) {
+      if (!tool.dialogId) continue;
+      const dialog = container.querySelector(`#${tool.dialogId}`) as HTMLElement | null;
+      expect(dialog).not.toBeNull();
+      expect(dialog?.style.display).not.toBe('none');
+    }
+
+    const aiAgentBtn = dockBar.querySelector('.dock-tool-btn[data-dialog-id="dialog-ai-agent"]');
+    expect(aiAgentBtn).not.toBeNull();
+  });
+
+  it('disables a tool in Dock mode when its round button is dragged and dropped outside #dockToolBar', () => {
+    app.setLayoutMode('dock');
+
+    const dockBar = container.querySelector('#dockToolBar') as HTMLElement;
+    const aiBtn = dockBar.querySelector<HTMLButtonElement>('.dock-tool-btn[data-dialog-id="dialog-ai-agent"]')!;
+    const aiDialog = container.querySelector('#dialog-ai-agent') as HTMLElement;
+    expect(aiBtn).not.toBeNull();
+    expect(aiDialog.style.display).not.toBe('none');
+
+    const initialCount = dockBar.querySelectorAll('.dock-tool-btn').length;
+    const dataTransfer = {
+      data: {} as Record<string, string>,
+      setData(k: string, v: string) {
+        this.data[k] = v;
+      },
+      getData(k: string) {
+        return this.data[k] || '';
+      },
+      effectAllowed: 'none',
+      dropEffect: 'none',
+    };
+
+    // Start dragging AI Mesh Agent button from the Dock
+    const dragStartEvent = new Event('dragstart', { bubbles: true, cancelable: true }) as any;
+    dragStartEvent.dataTransfer = dataTransfer;
+    aiBtn.dispatchEvent(dragStartEvent);
+
+    // Drag over outside #dockToolBar (e.g., on the canvas / document body)
+    const outsideTarget = (container.querySelector('#renderCanvas') as HTMLElement) || document.body;
+    const dragOverOutside = new Event('dragover', { bubbles: true, cancelable: true }) as any;
+    dragOverOutside.dataTransfer = dataTransfer;
+    outsideTarget.dispatchEvent(dragOverOutside);
+    expect(dragOverOutside.defaultPrevented).toBe(true);
+    expect(dockBar.classList.contains('is-drag-outside')).toBe(true);
+    expect(aiBtn.classList.contains('is-drag-removing')).toBe(true);
+
+    // Dragging back over #dockToolBar clears removal highlight
+    const dragOverInside = new Event('dragover', { bubbles: true, cancelable: true }) as any;
+    dragOverInside.dataTransfer = dataTransfer;
+    dockBar.dispatchEvent(dragOverInside);
+    expect(dockBar.classList.contains('is-drag-outside')).toBe(false);
+    expect(aiBtn.classList.contains('is-drag-removing')).toBe(false);
+
+    // Drag outside again and drop to disable the tool
+    const dragOverOutsideAgain = new Event('dragover', { bubbles: true, cancelable: true }) as any;
+    dragOverOutsideAgain.dataTransfer = dataTransfer;
+    outsideTarget.dispatchEvent(dragOverOutsideAgain);
+    expect(dockBar.classList.contains('is-drag-outside')).toBe(true);
+
+    const dropOutside = new Event('drop', { bubbles: true, cancelable: true }) as any;
+    dropOutside.dataTransfer = dataTransfer;
+    outsideTarget.dispatchEvent(dropOutside);
+
+    expect(dropOutside.defaultPrevented).toBe(true);
+    expect(dockBar.classList.contains('is-drag-outside')).toBe(false);
+    expect(aiDialog.style.display).toBe('none');
+    expect(dockBar.querySelector('.dock-tool-btn[data-dialog-id="dialog-ai-agent"]')).toBeNull();
+    expect(dockBar.querySelectorAll('.dock-tool-btn').length).toBe(initialCount - 1);
+
+    // Persisted as disabled in localStorage
+    const savedLayout = JSON.parse(localStorage.getItem('mesheditor_window_layout') || '{}');
+    expect(savedLayout['dialog-ai-agent']?.open).toBe(false);
+    expect(savedLayout['dialog-ai-agent']?.display).toBe('none');
+
+    // Another remaining open panel stays active in Dock mode
+    const activeButtons = dockBar.querySelectorAll('.dock-tool-btn.active');
+    expect(activeButtons.length).toBe(1);
+  });
+
   it('keeps Tools menu and active category submenu open when toggling tools', () => {
     const btnTools = container.querySelector('#btnDropdownTools') as HTMLButtonElement;
     const menuTools = container.querySelector('#menuTools') as HTMLElement;
@@ -230,17 +320,21 @@ describe('Dock Layout Mode & Tippy.js Global Tooltips Integration Tests', () => 
     creationTrigger.click();
     expect(creationSubmenu.getAttribute('data-popover-open')).toBe('true');
 
+    // All tools start enabled by default; toggling disables them while keeping Tools menu and Creation submenu open
+    expect((container.querySelector('#dialog-heightmap') as HTMLElement).style.display).not.toBe('none');
+    expect((container.querySelector('#dialog-voxel-painter') as HTMLElement).style.display).not.toBe('none');
+
     // Toggle first tool — both Tools menu and Creation submenu stay open
     heightmapBtn.click();
     expect(menuTools.getAttribute('data-popover-open')).toBe('true');
     expect(creationSubmenu.getAttribute('data-popover-open')).toBe('true');
-    expect((container.querySelector('#dialog-heightmap') as HTMLElement).style.display).not.toBe('none');
+    expect((container.querySelector('#dialog-heightmap') as HTMLElement).style.display).toBe('none');
 
     // Toggle second tool immediately without reopening the menu
     voxelBtn.click();
     expect(menuTools.getAttribute('data-popover-open')).toBe('true');
     expect(creationSubmenu.getAttribute('data-popover-open')).toBe('true');
-    expect((container.querySelector('#dialog-voxel-painter') as HTMLElement).style.display).not.toBe('none');
+    expect((container.querySelector('#dialog-voxel-painter') as HTMLElement).style.display).toBe('none');
   });
 
   it('stashes native title attributes on hover/focus for Tippy.js and restores them cleanly on leave/dispose', () => {

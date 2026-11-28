@@ -14,7 +14,7 @@ export class CompressModelEditorTool extends AbstractEditorTool {
   public readonly category = 'Optimization';
   public readonly icon = 'file-archive';
   public readonly order = 12;
-  public readonly defaultOpen = false;
+  public readonly defaultOpen = true;
   public readonly description =
     'Reduce 3D model file size in browser: weld duplicate vertices, cull unused geometry, and apply Draco compression.';
 

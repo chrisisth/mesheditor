@@ -16,7 +16,7 @@ export abstract class AbstractEditorTool implements ToolInterface {
   public readonly menuLabel?: string;
   public readonly category?: ToolCategory;
   public readonly isExclusive3DTool?: boolean;
-  public readonly defaultOpen?: boolean;
+  public readonly defaultOpen?: boolean = true;
   public order?: number;
   public readonly viewTemplate?: string;
 

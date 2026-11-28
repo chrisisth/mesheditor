@@ -14,7 +14,7 @@ export class RiggingEditorTool extends AbstractEditorTool {
   public readonly category = 'Characters';
   public readonly icon = 'bone';
   public readonly order = 15;
-  public readonly defaultOpen = false;
+  public readonly defaultOpen = true;
   public readonly isExclusive3DTool = true;
   public readonly description =
     'Auto-rig 3D models with Humanoid/Quadruped skeletons, paint vertex bone weights with live heatmap, and test joint poses.';

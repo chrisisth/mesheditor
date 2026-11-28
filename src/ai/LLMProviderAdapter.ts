@@ -23,7 +23,7 @@ export const AI_PROTOCOL_INFO: Record<AIAgentProtocol, AIProtocolInfo> = {
     label: 'OpenAI Chat Completions (/v1/chat/completions)',
     shortBadge: 'OpenAI',
     description:
-      'Universal standard used by OpenAI, OpenRouter, DeepSeek, Mistral, Groq, xAI, Antigravity Bridge, LM Studio, oMLX, vLLM, and llama.cpp.',
+      'Universal standard used by OpenAI, OpenRouter, DeepSeek, Mistral, Groq, xAI, Local AI Bridge, LM Studio, oMLX, vLLM, and llama.cpp.',
     authSummary: 'Authorization: Bearer <API Key>',
     urlPlaceholder: 'https://api.openai.com/v1',
     keyPlaceholder: 'sk-... (optional for local servers & bridges)',
@@ -341,17 +341,6 @@ export const AI_ENDPOINT_PRESETS: EndpointPreset[] = [
     description: 'High-throughput serverless inference via Fireworks AI.',
   },
   {
-    id: 'github-models',
-    label: 'GitHub Models',
-    category: 'cloud',
-    protocol: 'openai',
-    baseUrl: 'https://models.inference.ai.azure.com',
-    defaultModel: 'gpt-4o',
-    suggestedModels: ['gpt-4o', 'gpt-4o-mini', 'Meta-Llama-3.1-405B-Instruct'],
-    requiresKey: true,
-    description: 'GitHub Models inference endpoint (authenticate with a GitHub Personal Access Token).',
-  },
-  {
     id: 'gemini',
     label: 'Gemini 3 Flash (OpenAI Compat)',
     category: 'cloud',
@@ -375,6 +364,27 @@ export const AI_ENDPOINT_PRESETS: EndpointPreset[] = [
   },
 
   // --- Local Servers & CLI Bridges ---
+  {
+    id: 'copilot-cli',
+    label: 'GitHub Copilot CLI Bridge (Local + Vision)',
+    shortLabel: 'Copilot CLI',
+    category: 'local',
+    protocol: 'openai',
+    baseUrl: '/api/copilot/v1',
+    defaultModel: 'auto',
+    suggestedModels: [
+      'auto',
+      'claude-sonnet-5.5',
+      'claude-opus-5.5',
+      'gemini-3.8-flash',
+      'gpt-5.6-sol',
+      'gpt-5.6-luna',
+      'gpt-5.3-codex',
+    ],
+    requiresKey: false,
+    description:
+      'Uses GitHub Copilot CLI v1+ with native `--attachment` Vision & 3D tool support. Paste a GitHub Fine-Grained PAT (`Copilot Requests` permission) into API Key, or run `npx @github/copilot@latest login`.',
+  },
   {
     id: 'ollama-native',
     label: 'Ollama (Native API — Custom Context)',
@@ -451,33 +461,33 @@ export const AI_ENDPOINT_PRESETS: EndpointPreset[] = [
     label: 'Claude Code CLI Bridge (Local)',
     category: 'local',
     protocol: 'openai',
-    baseUrl: 'http://localhost:8788/v1',
+    baseUrl: '/api/cli/v1',
     defaultModel: 'claude-sonnet-4-5',
     suggestedModels: ['claude-sonnet-4-5', 'claude-opus-4-1'],
     requiresKey: false,
-    description: 'Routes requests to your local `claude` CLI account. Start the bridge with: npm run ai:cli-bridge',
+    description: 'Routes requests to your local `claude` CLI account via Local AI Bridge (`npm run dev` or `npm run ai:bridge`).',
   },
   {
     id: 'cli-bridge-codex',
     label: 'Codex CLI Bridge (Local)',
     category: 'local',
     protocol: 'openai',
-    baseUrl: 'http://localhost:8788/v1',
+    baseUrl: '/api/cli/v1',
     defaultModel: 'codex',
     suggestedModels: ['codex', 'codex-mini'],
     requiresKey: false,
-    description: 'Routes requests to your local `codex` CLI account. Start the bridge with: npm run ai:cli-bridge',
+    description: 'Routes requests to your local `codex` CLI account via Local AI Bridge (`npm run dev` or `npm run ai:bridge`).',
   },
   {
     id: 'cli-bridge-gemini',
     label: 'Gemini CLI Bridge (Local)',
     category: 'local',
     protocol: 'openai',
-    baseUrl: 'http://localhost:8788/v1',
+    baseUrl: '/api/cli/v1',
     defaultModel: 'gemini-2.5-pro',
     suggestedModels: ['gemini-2.5-pro', 'gemini-2.5-flash'],
     requiresKey: false,
-    description: 'Routes requests to your local `gemini` CLI account. Start the bridge with: npm run ai:cli-bridge',
+    description: 'Routes requests to your local `gemini` CLI account via Local AI Bridge (`npm run dev` or `npm run ai:bridge`).',
   },
 ];
 
@@ -498,7 +508,16 @@ export function resolveProtocol(cfg?: Partial<AIAgentEndpointConfig>): AIAgentPr
 
 export function findMatchingPreset(cfg: Partial<AIAgentEndpointConfig>): EndpointPreset | undefined {
   const protocol = resolveProtocol(cfg);
-  const url = (cfg.baseUrl || '').trim().replace(/\/+$/, '').toLowerCase();
+  const rawUrl = (cfg.baseUrl || '').trim().replace(/\/+$/, '').toLowerCase();
+  const url =
+    rawUrl === 'http://localhost:8787/api/copilot/v1' || rawUrl === 'http://127.0.0.1:8787/api/copilot/v1'
+      ? '/api/copilot/v1'
+      : rawUrl === 'http://localhost:8787/api/cli/v1' ||
+          rawUrl === 'http://127.0.0.1:8787/api/cli/v1' ||
+          rawUrl === 'http://localhost:8788/v1' ||
+          rawUrl === 'http://127.0.0.1:8788/v1'
+        ? '/api/cli/v1'
+        : rawUrl;
   const model = (cfg.model || '').trim().toLowerCase();
   if (!url) return undefined;
 
@@ -573,6 +592,15 @@ export function resolveChatEndpointUrl(
     }
     case 'openai':
     default: {
+      if (/^https?:\/\/models\.inference\.ai\.azure\.com(\/chat\/completions)?$/i.test(raw)) {
+        return 'https://models.github.ai/inference/chat/completions';
+      }
+      if (/^https?:\/\/models\.github\.ai$/i.test(raw)) {
+        return 'https://models.github.ai/inference/chat/completions';
+      }
+      if (raw === '/api/github-models') {
+        return '/api/github-models/inference/chat/completions';
+      }
       if (raw.endsWith('/chat/completions')) return raw;
       return `${raw}/chat/completions`;
     }
@@ -625,6 +653,15 @@ export function resolveModelsEndpointUrl(cfg: Partial<AIAgentEndpointConfig>): s
     }
     case 'openai':
     default: {
+      if (/^https?:\/\/models\.inference\.ai\.azure\.com(\/.*)?$/i.test(raw)) {
+        return 'https://models.github.ai/catalog/models';
+      }
+      if (/^https?:\/\/models\.github\.ai(\/.*)?$/i.test(raw)) {
+        return 'https://models.github.ai/catalog/models';
+      }
+      if (raw === '/api/github-models' || raw.startsWith('/api/github-models/')) {
+        return '/api/github-models/catalog/models';
+      }
       if (raw.endsWith('/chat/completions')) return raw.replace(/\/chat\/completions$/, '/models');
       if (raw.endsWith('/models')) return raw;
       return `${raw}/models`;
@@ -717,12 +754,14 @@ export function parseModelsResponse(
     );
   }
 
-  // OpenAI, Anthropic (/v1/models returns { data: [{ id }] }), OpenAI Responses, Azure OpenAI
-  const list: any[] = Array.isArray(json?.data)
-    ? json.data
-    : Array.isArray(json?.models)
-      ? json.models
-      : [];
+  // OpenAI, GitHub Models catalog ([{ id }]), Anthropic (/v1/models), OpenAI Responses, Azure OpenAI
+  const list: any[] = Array.isArray(json)
+    ? json
+    : Array.isArray(json?.data)
+      ? json.data
+      : Array.isArray(json?.models)
+        ? json.models
+        : [];
   const isGeminiOpenAICompat = url.toLowerCase().includes('generativelanguage.googleapis.com');
   return Array.from(
     new Set(

@@ -15,7 +15,7 @@ export class PathExtrusionEditorTool extends AbstractEditorTool {
   public readonly icon = 'route';
   public readonly order = 7;
   public readonly isExclusive3DTool = true;
-  public readonly defaultOpen = false;
+  public readonly defaultOpen = true;
   public readonly description =
     'Create 3D extrusions along smooth Catmull-Rom spline curves with 2D cross-section shapes.';
 

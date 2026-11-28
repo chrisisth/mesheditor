@@ -107,10 +107,13 @@ export class AIAgentUIService {
       cfg.baseUrl.includes('/api/antigravity') ||
       cfg.baseUrl.includes('localhost:8787') ||
       cfg.baseUrl.includes('127.0.0.1:8787');
+    const isCopilotCli = cfg.baseUrl.includes('/api/copilot');
     const isCliBridge =
-      cfg.baseUrl.includes('localhost:8788') || cfg.baseUrl.includes('127.0.0.1:8788');
-    let host = isAgy ? 'Antigravity' : isCliBridge ? 'CLI Bridge' : cfg.baseUrl;
-    if (!isAgy && !isCliBridge) {
+      cfg.baseUrl.includes('/api/cli') ||
+      cfg.baseUrl.includes('localhost:8788') ||
+      cfg.baseUrl.includes('127.0.0.1:8788');
+    let host = isCopilotCli ? 'Copilot CLI' : isAgy ? 'Antigravity' : isCliBridge ? 'CLI Bridge' : cfg.baseUrl;
+    if (!isAgy && !isCopilotCli && !isCliBridge) {
       try {
         const u = new URL(cfg.baseUrl);
         host = u.host;
@@ -118,17 +121,21 @@ export class AIAgentUIService {
         // Keep raw string if not a valid URL
       }
     }
-    const isLocal = isAgy || isCliBridge || host.includes('localhost') || host.includes('127.0.0.1');
+    const isLocal = isAgy || isCopilotCli || isCliBridge || host.includes('localhost') || host.includes('127.0.0.1');
     const hasKey = !!cfg.apiKey || isLocal;
-    const keyStatus = isAgy
-      ? 'Account ✓'
-      : isCliBridge
-        ? 'Local CLI'
-        : cfg.apiKey
-          ? 'Key ✓'
-          : isLocal
-            ? 'Local'
-            : 'No Key';
+    const keyStatus = isCopilotCli
+      ? cfg.apiKey
+        ? 'PAT ✓'
+        : 'Local CLI'
+      : isAgy
+        ? 'Account ✓'
+        : isCliBridge
+          ? 'Local CLI'
+          : cfg.apiKey
+            ? 'Key ✓'
+            : isLocal
+              ? 'Local'
+              : 'No Key';
     const minP = cfg.minPolygons ?? 200;
     const maxP = cfg.maxPolygons ?? 25000;
     const formatPoly = (n: number) => {

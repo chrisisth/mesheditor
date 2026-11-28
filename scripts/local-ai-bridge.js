@@ -1,22 +1,65 @@
 #!/usr/bin/env node
 /**
- * Antigravity Local OpenAI-Compatible Bridge for Mesh Editor
+ * Local AI Bridge for Mesh Editor
  *
- * Bridges OpenAI-compatible `/v1/models` and `/v1/chat/completions` requests
- * from the Mesh Editor AI Agent directly to the local Antigravity CLI (`agy`),
- * using the user's authenticated Antigravity account without requiring an API key.
+ * Unified local OpenAI-compatible bridge (`/api/copilot/v1`, `/api/antigravity/v1`, `/api/cli/v1`)
+ * connecting the Mesh Editor AI Agent to locally installed AI CLIs & accounts without browser CORS issues:
+ *   - GitHub Copilot CLI (`copilot` v1+ with native `--attachment` Vision & PAT/login support)
+ *   - Antigravity CLI (`agy`)
+ *   - Claude Code CLI (`claude`), OpenAI Codex CLI (`codex`), Google Gemini CLI (`gemini`)
+ *   - Local Stable Diffusion WebUI / Draw Things proxy (`/sdapi`)
  *
  * Used automatically by:
- * 1. `webpack-dev-server` at `/api/antigravity/v1/*` (`npm run dev` / `npm run prod`)
- * 2. Standalone bridge server at `http://localhost:8787/v1/*` (`npm run ai:bridge`)
- * 3. Electron desktop app (`electron/main.js`)
+ * 1. `webpack-dev-server` (`npm run dev` / `npm run prod`)
+ * 2. Standalone bridge server at `http://localhost:8787` (`npm run ai:bridge`)
  */
 
 const http = require('http');
 const os = require('os');
 const path = require('path');
 const fs = require('fs');
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
+
+/**
+ * Ensures GUI-launched processes (such as macOS Finder / Electron `.app` bundles)
+ * include standard Homebrew, `/usr/local/bin`, and `~/.gemini/bin` CLI directories in PATH.
+ */
+function ensureExtendedCliPath(baseEnv = process.env) {
+  if (process.platform === 'win32') return baseEnv;
+  const home = os.homedir();
+  const extraDirs = [
+    path.join(home, '.gemini', 'bin'),
+    path.join(home, '.gemini', 'antigravity', 'bin'),
+    '/opt/homebrew/bin',
+    '/usr/local/bin',
+  ];
+  const current = String(baseEnv.PATH || '')
+    .split(path.delimiter)
+    .filter(Boolean);
+  for (const dir of extraDirs) {
+    if (!current.includes(dir)) {
+      current.push(dir);
+    }
+  }
+  return {
+    ...baseEnv,
+    PATH: current.join(path.delimiter),
+  };
+}
+
+/**
+ * Applies CORS + Chrome Private Network Access (PNA) headers so HTTPS origins
+ * such as `https://peer2p.github.io` can reach `http://localhost:8787`.
+ */
+function applyLocalBridgeCorsHeaders(req, res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, Accept, X-GitHub-Api-Version');
+  res.setHeader('Access-Control-Allow-Private-Network', 'true');
+  if (req && req.headers && req.headers['access-control-request-private-network']) {
+    res.setHeader('Vary', 'Origin, Access-Control-Request-Private-Network');
+  }
+}
 
 const DEFAULT_AGY_MODELS = [
   'gemini-3.8-flash-medium',
@@ -194,7 +237,7 @@ function execProcess(bin, args, options = {}) {
     const isWin = process.platform === 'win32';
     const child = spawn(bin, args, {
       cwd: options.cwd || os.tmpdir(),
-      env: { ...process.env, ...options.env },
+      env: ensureExtendedCliPath({ ...process.env, ...options.env }),
       stdio: ['ignore', 'pipe', 'pipe'],
       detached: !isWin,
     });
@@ -701,9 +744,10 @@ function parseStructuredAgentResponse(rawText, options = {}) {
 }
 
 /**
- * Builds the prompt for `agy -p` from OpenAI `messages` and `tools`.
+ * Builds the prompt for `agy -p` / `copilot -p` from OpenAI `messages` and `tools`.
  */
-function buildAgyPromptFromOpenAI(messages, tools) {
+function buildAgyPromptFromOpenAI(messages, tools, opts = {}) {
+  const nativeImageAttachments = !!opts.nativeImageAttachments;
   const tempImageFiles = [];
   const sections = [];
 
@@ -719,7 +763,7 @@ function buildAgyPromptFromOpenAI(messages, tools) {
     : [];
 
   sections.push(`=== CRITICAL ANTIGRAVITY BRIDGE PROTOCOL (READ FIRST) ===
-You are running inside the Antigravity CLI behind the Mesh Editor HTTP-to-CLI Bridge (scripts/antigravity-bridge.js).
+You are running inside a local AI CLI behind the Mesh Editor Local AI Bridge (scripts/local-ai-bridge.js).
 - The 3D scene modeling tools listed under AVAILABLE 3D MODELER TOOLS (all "modeler_*" tools, including "modeler_execute_babylon_code") are VIRTUAL BROWSER-SIDE TOOLS hosted in the live Mesh Editor web app.
 - Because you are bridged via stdio/JSON, "modeler_*" tools will NEVER appear as native Antigravity CLI tool declarations in your tool schema. That is completely expected!
 - How to call them: Output a single JSON object on stdout containing "tool_calls": [{ "name": "modeler_...", "arguments": { ... } }]. The bridge automatically forwards every entry in "tool_calls" to the live Mesh Editor browser scene, executes it, and feeds the results back to you in the next turn.
@@ -749,7 +793,11 @@ You are running inside the Antigravity CLI behind the Mesh Editor HTTP-to-CLI Br
               try {
                 fs.writeFileSync(tmpFile, Buffer.from(dataMatch[2], 'base64'));
                 tempImageFiles.push(tmpFile);
-                textParts.push(`[Attached Reference Image saved at: ${tmpFile}]`);
+                textParts.push(
+                  nativeImageAttachments
+                    ? `[Attached Reference Image #${tempImageFiles.length} provided directly as a multimodal image attachment]`
+                    : `[Attached Reference Image saved at: ${tmpFile}]`
+                );
               } catch {
                 // ignore image write failure
               }
@@ -785,9 +833,11 @@ You are running inside the Antigravity CLI behind the Mesh Editor HTTP-to-CLI Br
   }
 
   const imageInstruction =
-    tempImageFiles.length > 0
+    tempImageFiles.length > 0 && !nativeImageAttachments
       ? `You may ONLY call your internal read_file tool on [${tempImageFiles.join(', ')}] to inspect the attached reference or 4-view visual critique image(s). Do NOT call any other internal CLI/workspace tools (no run_command, no edit_file, etc.).`
-      : `CRITICAL: Do NOT call any internal CLI/workspace tools (do NOT call run_command, read_file, write_file, edit_file, etc.).`;
+      : `CRITICAL: Do NOT call any internal CLI/workspace tools (do NOT call run_command, shell, view, read_file, write_file, edit_file, etc.).${
+          tempImageFiles.length > 0 ? ' Inspect the attached multimodal image(s) directly.' : ''
+        }`;
 
   sections.push(`=== OUTPUT FORMAT REQUIREMENT ===
 ${imageInstruction}
@@ -1060,9 +1110,7 @@ async function runAgyChatCompletion(body, options = {}) {
  * Eliminates browser CORS issues by injecting Access-Control-Allow-Origin headers.
  */
 function proxyToLocalSdWebUI(req, res, targetPath) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  applyLocalBridgeCorsHeaders(req, res);
 
   if (req.method === 'OPTIONS') {
     res.statusCode = 204;
@@ -1118,10 +1166,364 @@ function proxyToLocalSdWebUI(req, res, targetPath) {
   }
 }
 
+const DEFAULT_COPILOT_CLI_MODELS = [
+  'auto',
+  'claude-sonnet-5.5',
+  'claude-opus-5.5',
+  'gemini-3.8-flash',
+  'gpt-5.6-sol',
+  'gpt-5.6-luna',
+  'gpt-5.3-codex',
+  'claude-haiku-5.5',
+];
+
+let cachedCopilotCommand = null;
+
+function isCopilotV1OrNewer(binPath) {
+  try {
+    const check = spawnSync(binPath, ['--version'], {
+      encoding: 'utf8',
+      timeout: 4000,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    const out = `${check.stdout || ''}\n${check.stderr || ''}`;
+    const verMatch = out.match(/(\d+)\.(\d+)\.(\d+)/);
+    if (!verMatch) return false;
+    return Number(verMatch[1]) >= 1;
+  } catch {
+    return false;
+  }
+}
+
+function findCachedNpxCopilotV1() {
+  try {
+    const npxRoot = path.join(os.homedir(), '.npm', '_npx');
+    if (!fs.existsSync(npxRoot)) return null;
+    const entries = fs.readdirSync(npxRoot, { withFileTypes: true });
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      const pkgPath = path.join(npxRoot, entry.name, 'node_modules', '@github', 'copilot', 'package.json');
+      const binPath = path.join(npxRoot, entry.name, 'node_modules', '.bin', 'copilot');
+      if (fs.existsSync(pkgPath) && fs.existsSync(binPath)) {
+        const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+        const major = Number(String(pkg.version || '0').split('.')[0]);
+        if (major >= 1) {
+          return binPath;
+        }
+      }
+    }
+  } catch {
+    // ignore cache scan errors
+  }
+  return null;
+}
+
+/**
+ * Resolves `{ bin, prefixArgs }` for GitHub Copilot CLI >= 1.0 (which supports `--attachment`, `-s`, and `auto` model).
+ * Automatically skips legacy 0.0.x `/usr/local/bin/copilot` installations whose hardcoded 2025 model list fails with 400.
+ */
+function resolveCopilotCommand() {
+  if (cachedCopilotCommand) return cachedCopilotCommand;
+
+  const candidates = [
+    process.env.COPILOT_BIN,
+    '/usr/local/bin/copilot',
+    '/opt/homebrew/bin/copilot',
+  ].filter(Boolean);
+
+  for (const candidate of candidates) {
+    try {
+      if (fs.existsSync(candidate) && isCopilotV1OrNewer(candidate)) {
+        cachedCopilotCommand = { bin: candidate, prefixArgs: [] };
+        return cachedCopilotCommand;
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  const cachedNpxBin = findCachedNpxCopilotV1();
+  if (cachedNpxBin) {
+    cachedCopilotCommand = { bin: cachedNpxBin, prefixArgs: [] };
+    return cachedCopilotCommand;
+  }
+
+  cachedCopilotCommand = { bin: 'npx', prefixArgs: ['--yes', '@github/copilot@latest'] };
+  return cachedCopilotCommand;
+}
+
+function normalizeCopilotModel(requestedModel) {
+  const raw = String(requestedModel || '').trim().toLowerCase();
+  if (!raw || raw === 'auto') return 'auto';
+  // Migrate retired 2025 model IDs (which cause 400 model_not_supported + 40s retry loops) to 'auto'
+  if (raw === 'claude-sonnet-4.5' || raw === 'claude-sonnet-4' || raw === 'claude-sonnet-4-5' || raw === 'gpt-5' || raw === 'gpt-4o') {
+    return 'auto';
+  }
+  if (DEFAULT_COPILOT_CLI_MODELS.includes(raw)) return raw;
+  return requestedModel.trim();
+}
+
+function extractBearerToken(authHeader) {
+  if (!authHeader || typeof authHeader !== 'string') return '';
+  const match = authHeader.match(/^Bearer\s+(.+)$/i);
+  return match ? match[1].trim() : authHeader.trim();
+}
+
+/**
+ * Executes a chat completion request via GitHub Copilot CLI >= 1.0 (`copilot -p`),
+ * using native `--attachment <file>` for Vision reference images and `COPILOT_GITHUB_TOKEN` for PAT auth.
+ */
+async function runCopilotChatCompletion(body, authHeader = '', options = {}) {
+  const { bin, prefixArgs } = options.commandOverride || resolveCopilotCommand();
+  const model = normalizeCopilotModel(body?.model);
+  const { prompt, tempImageFiles } = buildAgyPromptFromOpenAI(body?.messages || [], body?.tools || [], {
+    nativeImageAttachments: true,
+  });
+  const execFn = options.execFn || execProcess;
+  const bearerToken = extractBearerToken(authHeader);
+
+  const args = [
+    ...prefixArgs,
+    '--model',
+    model,
+    '-s',
+    '--no-color',
+    '--no-auto-update',
+    '--no-ask-user',
+    '--no-custom-instructions',
+    '--disable-builtin-mcps',
+    '--deny-tool=write',
+    '--deny-tool=shell',
+  ];
+  for (const imgPath of tempImageFiles) {
+    args.push('--attachment', imgPath);
+  }
+  args.push('-p', prompt);
+
+  const envOverrides = bearerToken
+    ? {
+        COPILOT_GITHUB_TOKEN: bearerToken,
+        GH_TOKEN: bearerToken,
+        GITHUB_TOKEN: bearerToken,
+      }
+    : {};
+
+  try {
+    const { code, stdout, stderr } = await execFn(bin, args, {
+      cwd: os.tmpdir(),
+      timeoutMs: 600000,
+      waitForJson: false,
+      env: envOverrides,
+    });
+
+    const combined = `${stderr || ''}\n${stdout || ''}`;
+    if (
+      code !== 0 ||
+      /No authentication information found|Authentication failed|Bad credentials|could not be validated|model_not_supported/i.test(
+        combined
+      )
+    ) {
+      const isAuthErr = /No authentication information found|Authentication failed|Bad credentials|could not be validated/i.test(
+        combined
+      );
+      const err = new Error(
+        isAuthErr
+          ? 'GitHub Copilot CLI authentication failed. Paste a valid GitHub Fine-Grained PAT (with "Copilot Requests" permission) into API Key, or run `npx @github/copilot@latest login` in your terminal.'
+          : (stderr || stdout || `GitHub Copilot CLI exited with code ${code}`).trim()
+      );
+      err.statusCode = isAuthErr ? 401 : 500;
+      throw err;
+    }
+
+    const parsed = parseStructuredAgentResponse(stdout);
+    const formattedToolCalls = (parsed.toolCalls || []).map((tc, idx) => ({
+      id: `call_copilot_${Date.now()}_${idx}`,
+      type: 'function',
+      function: {
+        name: tc.name,
+        arguments: typeof tc.arguments === 'string' ? tc.arguments : JSON.stringify(tc.arguments || {}),
+      },
+    }));
+
+    return {
+      id: `chatcmpl_copilot_${Date.now()}`,
+      object: 'chat.completion',
+      created: Math.floor(Date.now() / 1000),
+      model,
+      choices: [
+        {
+          index: 0,
+          message: {
+            role: 'assistant',
+            content: parsed.content || '',
+            ...(formattedToolCalls.length > 0 ? { tool_calls: formattedToolCalls } : {}),
+          },
+          finish_reason: formattedToolCalls.length > 0 ? 'tool_calls' : 'stop',
+        },
+      ],
+    };
+  } finally {
+    for (const f of tempImageFiles) {
+      try {
+        if (fs.existsSync(f)) fs.unlinkSync(f);
+      } catch {
+        // ignore cleanup error
+      }
+    }
+  }
+}
+
+const CLI_PROVIDERS = [
+  {
+    id: 'claude',
+    binary: process.env.CLAUDE_BIN || 'claude',
+    models: ['claude-sonnet-4-5', 'claude-opus-4-1', 'claude-3-7-sonnet-latest'],
+  },
+  {
+    id: 'codex',
+    binary: process.env.CODEX_BIN || 'codex',
+    models: ['codex', 'codex-mini'],
+  },
+  {
+    id: 'gemini',
+    binary: process.env.GEMINI_BIN || 'gemini',
+    models: ['gemini-2.5-pro', 'gemini-2.5-flash'],
+  },
+];
+
+function isBinaryAvailable(binary) {
+  try {
+    const check = spawnSync(process.platform === 'win32' ? 'where' : 'which', [binary], {
+      stdio: 'ignore',
+    });
+    return check.status === 0;
+  } catch {
+    return false;
+  }
+}
+
+function detectInstalledCliProviders() {
+  return CLI_PROVIDERS.map((p) => ({
+    ...p,
+    available: isBinaryAvailable(p.binary),
+  }));
+}
+
+function resolveProviderForModel(modelId) {
+  const lower = String(modelId || '').trim().toLowerCase();
+  if (lower.includes('codex') || lower.startsWith('gpt') || lower.startsWith('o3') || lower.startsWith('o4')) {
+    return CLI_PROVIDERS.find((p) => p.id === 'codex');
+  }
+  if (lower.includes('gemini')) {
+    return CLI_PROVIDERS.find((p) => p.id === 'gemini');
+  }
+  return CLI_PROVIDERS.find((p) => p.id === 'claude');
+}
+
+function extractToolCalls(text) {
+  const parsed = parseStructuredAgentResponse(text);
+  return (parsed.toolCalls || []).map((tc, idx) => ({
+    id: tc.id || `call_cli_${Date.now()}_${idx}`,
+    type: 'function',
+    function: {
+      name: tc.name,
+      arguments: typeof tc.arguments === 'string' ? tc.arguments : JSON.stringify(tc.arguments || {}),
+    },
+  }));
+}
+
+async function runLocalCliChatCompletion(body, options = {}) {
+  const model = String(body?.model || 'claude-sonnet-4-5').trim();
+  const provider = resolveProviderForModel(model);
+  const { prompt, tempImageFiles } = buildAgyPromptFromOpenAI(body?.messages || [], body?.tools || []);
+  const execFn = options.execFn || execProcess;
+
+  let args = [];
+  if (provider.id === 'claude') {
+    args = ['-p', prompt, '--output-format', 'text'];
+    if (model && model !== 'claude') {
+      args.push('--model', model);
+    }
+  } else if (provider.id === 'codex') {
+    args = ['exec', prompt];
+    if (model && model !== 'codex') {
+      args.push('--model', model);
+    }
+  } else {
+    args = ['-p', prompt];
+    if (model) {
+      args.push('-m', model);
+    }
+  }
+
+  try {
+    const { code, stdout, stderr } = await execFn(provider.binary, args, {
+      cwd: os.tmpdir(),
+      timeoutMs: 240000,
+      waitForJson: false,
+    });
+    if (code !== 0 && !String(stdout || '').trim()) {
+      const err = new Error(
+        `CLI '${provider.binary}' exited with code ${code}: ${String(stderr || '').trim() || 'Unknown error'}`
+      );
+      err.statusCode = 500;
+      throw err;
+    }
+
+    const parsed = parseStructuredAgentResponse(stdout);
+    const formattedToolCalls = (parsed.toolCalls || []).map((tc, idx) => ({
+      id: `call_cli_${Date.now()}_${idx}`,
+      type: 'function',
+      function: {
+        name: tc.name,
+        arguments: typeof tc.arguments === 'string' ? tc.arguments : JSON.stringify(tc.arguments || {}),
+      },
+    }));
+
+    return {
+      id: `chatcmpl_cli_${Date.now()}`,
+      object: 'chat.completion',
+      created: Math.floor(Date.now() / 1000),
+      model,
+      choices: [
+        {
+          index: 0,
+          message: {
+            role: 'assistant',
+            content: parsed.content || '',
+            ...(formattedToolCalls.length > 0 ? { tool_calls: formattedToolCalls } : {}),
+          },
+          finish_reason: formattedToolCalls.length > 0 ? 'tool_calls' : 'stop',
+        },
+      ],
+    };
+  } finally {
+    for (const f of tempImageFiles) {
+      try {
+        if (fs.existsSync(f)) fs.unlinkSync(f);
+      } catch {
+        // ignore cleanup error
+      }
+    }
+  }
+}
+
+function listLocalCliModels() {
+  const providers = detectInstalledCliProviders();
+  const installed = providers.filter((p) => p.available);
+  return (installed.length > 0 ? installed : providers).flatMap((p) =>
+    p.models.map((id) => ({
+      id,
+      object: 'model',
+      owned_by: `local-cli-${p.id}`,
+    }))
+  );
+}
+
 /**
  * Express / webpack-dev-server middleware registration helper.
  */
-function setupAntigravityBridgeRoutes(app) {
+function setupLocalAIBridgeRoutes(app) {
   // Transparent proxy for local Stable Diffusion WebUI & Draw Things API
   app.use('/sdapi', (req, res) => {
     proxyToLocalSdWebUI(req, res, `/sdapi${req.url || ''}`);
@@ -1130,10 +1532,91 @@ function setupAntigravityBridgeRoutes(app) {
     proxyToLocalSdWebUI(req, res, `/sdapi${req.url || ''}`);
   });
 
+  // Local CLI Bridge (`/api/cli/v1/*`) for `claude`, `codex`, and `gemini` CLIs
+  app.use('/api/cli/v1', (req, res, next) => {
+    applyLocalBridgeCorsHeaders(req, res);
+    if (req.method === 'OPTIONS') {
+      res.statusCode = 204;
+      res.end();
+      return;
+    }
+    next();
+  });
+
+  app.get('/api/cli/v1/models', (_req, res) => {
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify({ object: 'list', data: listLocalCliModels() }));
+  });
+
+  app.post('/api/cli/v1/chat/completions', async (req, res) => {
+    try {
+      const parsed = await readRequestBody(req);
+      const responsePayload = await runLocalCliChatCompletion(parsed);
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify(responsePayload));
+    } catch (err) {
+      const status = err.statusCode || 500;
+      res.statusCode = status;
+      res.setHeader('Content-Type', 'application/json');
+      res.end(
+        JSON.stringify({
+          error: {
+            message: err.message || 'Local CLI bridge request failed.',
+            type: 'local_cli_bridge_error',
+            code: status,
+          },
+        })
+      );
+    }
+  });
+
+  // GitHub Copilot CLI Bridge (`/api/copilot/v1/*`) with Vision & Fine-Grained PAT support
+  app.use('/api/copilot/v1', (req, res, next) => {
+    applyLocalBridgeCorsHeaders(req, res);
+    if (req.method === 'OPTIONS') {
+      res.statusCode = 204;
+      res.end();
+      return;
+    }
+    next();
+  });
+
+  app.get('/api/copilot/v1/models', (_req, res) => {
+    res.setHeader('Content-Type', 'application/json');
+    res.end(
+      JSON.stringify({
+        object: 'list',
+        data: DEFAULT_COPILOT_CLI_MODELS.map((id) => ({ id, object: 'model', owned_by: 'github-copilot-cli' })),
+      })
+    );
+  });
+
+  app.post('/api/copilot/v1/chat/completions', async (req, res) => {
+    try {
+      const parsed = await readRequestBody(req);
+      const responsePayload = await runCopilotChatCompletion(parsed, req.headers.authorization || '');
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify(responsePayload));
+    } catch (err) {
+      const status = err.statusCode || 500;
+      res.statusCode = status;
+      res.setHeader('Content-Type', 'application/json');
+      res.end(
+        JSON.stringify({
+          error: {
+            message: err.message || String(err),
+            type: status === 401 ? 'authentication_error' : 'copilot_cli_bridge_error',
+            code: status,
+          },
+        })
+      );
+    }
+  });
+
   app.use('/api/antigravity/v1', (req, res, next) => {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    applyLocalBridgeCorsHeaders(req, res);
     if (req.method === 'OPTIONS') {
       res.statusCode = 204;
       res.end();
@@ -1200,13 +1683,14 @@ function setupAntigravityBridgeRoutes(app) {
 }
 
 /**
- * Starts a standalone HTTP server for the Antigravity Bridge (default port 8787).
+ * Starts a standalone HTTP server for the Local AI Bridge (default port 8787).
  */
-function startStandaloneBridgeServer(port = Number(process.env.AGY_BRIDGE_PORT) || 8787) {
+function startStandaloneBridgeServer(
+  port = Number(process.env.LOCAL_AI_BRIDGE_PORT || process.env.AGY_BRIDGE_PORT) || 8787,
+  options = {}
+) {
   const server = http.createServer(async (req, res) => {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    applyLocalBridgeCorsHeaders(req, res);
 
     if (req.method === 'OPTIONS') {
       res.writeHead(204);
@@ -1223,6 +1707,66 @@ function startStandaloneBridgeServer(port = Number(process.env.AGY_BRIDGE_PORT) 
     if (urlPath.startsWith('/api/sdapi/') || urlPath === '/api/sdapi') {
       const rewrittenUrl = (req.url || '').replace(/^\/api\/sdapi/, '/sdapi');
       proxyToLocalSdWebUI(req, res, rewrittenUrl);
+      return;
+    }
+
+    if (req.method === 'GET' && urlPath === '/api/cli/v1/models') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ object: 'list', data: listLocalCliModels() }));
+      return;
+    }
+
+    if (req.method === 'POST' && urlPath === '/api/cli/v1/chat/completions') {
+      try {
+        const parsed = await readRequestBody(req);
+        const result = await runLocalCliChatCompletion(parsed);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(result));
+      } catch (err) {
+        const status = err.statusCode || 500;
+        res.writeHead(status, { 'Content-Type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            error: {
+              message: err.message || 'Local CLI bridge request failed.',
+              type: 'local_cli_bridge_error',
+              code: status,
+            },
+          })
+        );
+      }
+      return;
+    }
+    if (req.method === 'GET' && urlPath === '/api/copilot/v1/models') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(
+        JSON.stringify({
+          object: 'list',
+          data: DEFAULT_COPILOT_CLI_MODELS.map((id) => ({ id, object: 'model', owned_by: 'github-copilot-cli' })),
+        })
+      );
+      return;
+    }
+
+    if (req.method === 'POST' && urlPath === '/api/copilot/v1/chat/completions') {
+      try {
+        const parsed = await readRequestBody(req);
+        const result = await runCopilotChatCompletion(parsed, req.headers.authorization || '');
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(result));
+      } catch (err) {
+        const status = err.statusCode || 500;
+        res.writeHead(status, { 'Content-Type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            error: {
+              message: err.message || String(err),
+              type: status === 401 ? 'authentication_error' : 'copilot_cli_bridge_error',
+              code: status,
+            },
+          })
+        );
+      }
       return;
     }
 
@@ -1288,9 +1832,23 @@ function startStandaloneBridgeServer(port = Number(process.env.AGY_BRIDGE_PORT) 
     res.end(JSON.stringify({ error: { message: `Not found: ${req.method} ${urlPath}` } }));
   });
 
+  server.on('error', (err) => {
+    if (err && err.code === 'EADDRINUSE') {
+      if (!options.silent) {
+        console.log(
+          `[Local AI Bridge] Port ${port} is already in use; reusing the active Local AI Bridge instance.`
+        );
+      }
+      return;
+    }
+    console.warn('[Local AI Bridge] Server error:', err);
+  });
+
   server.listen(port, '127.0.0.1', () => {
-    console.log(`[Antigravity Bridge] OpenAI-compatible server listening on http://localhost:${port}/v1`);
-    console.log(`[Antigravity Bridge] Using agy binary: ${resolveAgyBinary()}`);
+    if (!options.silent) {
+      console.log(`[Local AI Bridge] OpenAI-compatible server listening on http://localhost:${port}`);
+      console.log(`[Local AI Bridge] Active routes: /api/copilot/v1, /api/antigravity/v1, /api/cli/v1, /sdapi`);
+    }
   });
 
   return server;
@@ -1302,16 +1860,27 @@ if (require.main === module) {
 
 module.exports = {
   DEFAULT_AGY_MODELS,
+  DEFAULT_COPILOT_CLI_MODELS,
+  CLI_PROVIDERS,
   resolveAgyBinary,
+  resolveCopilotCommand,
+  resolveProviderForModel,
   normalizeAgyModel,
+  normalizeCopilotModel,
   listAgyModels,
   buildAgyPromptFromOpenAI,
   parseStructuredAgentResponse,
+  extractToolCalls,
   parseLastAgyJson,
   isTransientBridgeStartupError,
   extractBridgeErrorDetails,
   runAgyChatCompletion,
-  setupAntigravityBridgeRoutes,
+  runCopilotChatCompletion,
+  runLocalCliChatCompletion,
+  applyLocalBridgeCorsHeaders,
+  ensureExtendedCliPath,
+  setupLocalAIBridgeRoutes,
+  setupAntigravityBridgeRoutes: setupLocalAIBridgeRoutes,
   startStandaloneBridgeServer,
 };
 

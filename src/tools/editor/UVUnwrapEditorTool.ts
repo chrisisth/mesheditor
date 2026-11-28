@@ -14,7 +14,7 @@ export class UVUnwrapEditorTool extends AbstractEditorTool {
   public readonly category = 'Materials';
   public readonly icon = 'map';
   public readonly order = 10;
-  public readonly defaultOpen = false;
+  public readonly defaultOpen = true;
   public readonly isExclusive3DTool = true;
   public readonly description =
     'Smart Seam Marking, Seam-Aware UV Unwrapping, Texel Density Normalization (px/m), and 2D Island Bin-Packing.';

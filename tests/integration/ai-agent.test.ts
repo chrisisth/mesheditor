@@ -1592,7 +1592,7 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
   describe('10. Antigravity CLI Bridge Protocol & Babylon Script Execution', () => {
     it('frames virtual modeler_* JSON tool calls in Antigravity Bridge prompts and recovers temp .js Babylon scripts', () => {
       const require = createRequire(import.meta.url);
-      const bridge = require('../../scripts/antigravity-bridge.js');
+      const bridge = require('../../scripts/local-ai-bridge.js');
 
       const { prompt } = bridge.buildAgyPromptFromOpenAI(
         [{ role: 'user', content: 'Build a treasure chest' }],
@@ -1670,7 +1670,7 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
 
     it('extracts 429 quota errors when agy returns status ERROR with empty response', () => {
       const require = createRequire(import.meta.url);
-      const bridge = require('../../scripts/antigravity-bridge.js');
+      const bridge = require('../../scripts/local-ai-bridge.js');
 
       const stdout = JSON.stringify({
         status: 'ERROR',
@@ -1685,7 +1685,7 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
 
     it('includes and normalizes all Gemini 4 Hydrogen modes (low, medium, high, xhigh)', () => {
       const require = createRequire(import.meta.url);
-      const bridge = require('../../scripts/antigravity-bridge.js');
+      const bridge = require('../../scripts/local-ai-bridge.js');
 
       expect(bridge.DEFAULT_AGY_MODELS).toEqual(
         expect.arrayContaining([
@@ -1706,7 +1706,7 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
 
     it('retries transient agy empty conversation id / database opener races and does not retry quota errors', async () => {
       const require = createRequire(import.meta.url);
-      const bridge = require('../../scripts/antigravity-bridge.js');
+      const bridge = require('../../scripts/local-ai-bridge.js');
 
       let attempts = 0;
       const res = await bridge.runAgyChatCompletion(
@@ -1813,7 +1813,7 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
 
     it('retries empty Antigravity CLI responses, preserves prose around empty JSON envelopes, and completes post-tool empty envelopes', async () => {
       const require = createRequire(import.meta.url);
-      const bridge = require('../../scripts/antigravity-bridge.js');
+      const bridge = require('../../scripts/local-ai-bridge.js');
 
       // 1. Retries transient empty response from agy and adds retry notice on retry
       let emptyAttempts = 0;
@@ -2227,7 +2227,7 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
 
     it('executes concatenated {"tool_calls": [...]} JSON blocks emitted on a later turn after earlier native tool calls and parses them in Antigravity Bridge', async () => {
       const require = createRequire(import.meta.url);
-      const bridge = require('../../scripts/antigravity-bridge.js');
+      const bridge = require('../../scripts/local-ai-bridge.js');
 
       const concatenatedJsonText =
         JSON.stringify(

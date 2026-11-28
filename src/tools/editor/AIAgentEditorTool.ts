@@ -13,7 +13,7 @@ export class AIAgentEditorTool extends AbstractEditorTool {
   public readonly category = 'Creation';
   public readonly icon = 'bot';
   public readonly order = 2;
-  public readonly defaultOpen = false;
+  public readonly defaultOpen = true;
   public readonly description =
     'Text-to-Mesh and Image-to-Mesh generator and conversational scene assistant.';
 

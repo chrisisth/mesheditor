@@ -269,7 +269,8 @@ export class WindowLayoutService {
 
       btn.addEventListener('dragend', () => {
         this.currentDraggedDockDialogId = null;
-        btn.classList.remove('is-dragging');
+        btn.classList.remove('is-dragging', 'is-drag-removing');
+        this.setDockDragOutsideState(false);
         this.clearDockDragIndicators();
         const dropOverlay = document.getElementById('dropOverlay') || document.getElementById('drop-zone');
         if (dropOverlay) dropOverlay.classList.remove('active');
@@ -294,6 +295,19 @@ export class WindowLayoutService {
     });
   }
 
+  private setDockDragOutsideState(isOutside: boolean): void {
+    const dockBar = this.app.getElement('dockToolBar') || document.getElementById('dockToolBar');
+    if (!dockBar) return;
+    dockBar.classList.toggle('is-drag-outside', isOutside);
+    dockBar.querySelectorAll('.dock-tool-btn').forEach((b) => {
+      const isDragged =
+        isOutside &&
+        Boolean(this.currentDraggedDockDialogId) &&
+        (b as HTMLElement).dataset.dialogId === this.currentDraggedDockDialogId;
+      b.classList.toggle('is-drag-removing', isDragged);
+    });
+  }
+
   public initDockDragAndDrop(): void {
     const dockBar = this.app.getElement('dockToolBar') || document.getElementById('dockToolBar');
     if (!dockBar) return;
@@ -304,6 +318,7 @@ export class WindowLayoutService {
 
       e.preventDefault();
       e.stopPropagation();
+      this.setDockDragOutsideState(false);
       if (e.dataTransfer) {
         e.dataTransfer.dropEffect = 'move';
       }
@@ -341,6 +356,7 @@ export class WindowLayoutService {
 
       e.preventDefault();
       e.stopPropagation();
+      this.setDockDragOutsideState(false);
       this.clearDockDragIndicators();
 
       const sidebar = this.app.getElement('stackpanelRightSidebar') || document.getElementById('stackpanelRightSidebar');
@@ -373,6 +389,51 @@ export class WindowLayoutService {
 
       this.currentDraggedDockDialogId = null;
       this.updateStackpanelOrderFromDOM();
+      this.justFinishedDockDrag = true;
+      setTimeout(() => {
+        this.justFinishedDockDrag = false;
+      }, 150);
+    });
+
+    // Dragging a Dock tool button outside #dockToolBar and dropping it disables that tool
+    this.app.addGlobalListener(window, 'dragover', (e: DragEvent) => {
+      const isDock = this.app.layoutMode === 'dock' || document.body.classList.contains('layout-dock');
+      if (!isDock || !this.currentDraggedDockDialogId) return;
+
+      const targetNode = e.target as globalThis.Node | null;
+      if (targetNode && dockBar.contains(targetNode)) return;
+
+      e.preventDefault();
+      if (e.dataTransfer) {
+        e.dataTransfer.dropEffect = 'move';
+      }
+      this.clearDockDragIndicators();
+      this.setDockDragOutsideState(true);
+    });
+
+    this.app.addGlobalListener(window, 'drop', (e: DragEvent) => {
+      const isDock = this.app.layoutMode === 'dock' || document.body.classList.contains('layout-dock');
+      if (!isDock || !this.currentDraggedDockDialogId) return;
+
+      const targetNode = e.target as globalThis.Node | null;
+      if (targetNode && dockBar.contains(targetNode)) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      const draggedId = this.currentDraggedDockDialogId;
+      this.currentDraggedDockDialogId = null;
+      this.setDockDragOutsideState(false);
+      this.clearDockDragIndicators();
+
+      const dropOverlay = document.getElementById('dropOverlay') || document.getElementById('drop-zone');
+      if (dropOverlay) dropOverlay.classList.remove('active');
+
+      const tool = this.app.getToolByDialogId(draggedId);
+      const label = tool?.menuLabel || 'Tool';
+      this.toggleDialog(draggedId, false);
+      this.app.showToast(`Disabled ${label}. Re-enable anytime from the Tools menu.`, 'info');
+
       this.justFinishedDockDrag = true;
       setTimeout(() => {
         this.justFinishedDockDrag = false;
@@ -1094,17 +1155,18 @@ export class WindowLayoutService {
     try {
       const saved = localStorage.getItem('mesheditor_window_layout');
       if (!saved) {
-        // First time execution: activate default tools & panels (keep specialized studio tools closed until toggled)
+        // First time execution: enable all tools by default when not yet configured by the user
         for (const tool of this.app.editorTools) {
           if (!tool.dialogId) continue;
+          const shouldOpen = tool.defaultOpen !== false;
           const dialog = this.app.getElement(tool.dialogId);
           if (dialog) {
-            dialog.style.display = tool.defaultOpen ? 'flex' : 'none';
-            if (tool.defaultOpen) {
+            dialog.style.display = shouldOpen ? 'flex' : 'none';
+            if (shouldOpen) {
               this.applyDialogMinimizedState(dialog, false);
             }
           }
-          if (!tool.defaultOpen) {
+          if (!shouldOpen) {
             tool.onClose?.(this.app);
           }
         }
@@ -1158,7 +1220,7 @@ export class WindowLayoutService {
 
       // Safeguard: If every default panel is closed, activate standard panels
       const defaultPanelIds = this.app.editorTools
-        .filter((t) => t.defaultOpen && t.dialogId)
+        .filter((t) => t.defaultOpen !== false && t.dialogId)
         .map((t) => t.dialogId!);
       const anyOpen = defaultPanelIds.some((id) => {
         const d = this.app.getElement(id);

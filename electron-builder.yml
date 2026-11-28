@@ -12,6 +12,9 @@ directories:
 files:
   - dist/**/*
   - electron/**/*
+  - scripts/local-ai-bridge.js
+  - scripts/sync-skills.js
+  - skills/**/*
   - build/**/*
   - package.json
   - "!node_modules/**/*"

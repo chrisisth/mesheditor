@@ -508,9 +508,9 @@ describe('Multi-Protocol LLM Integrations & Settings UI Clarity', () => {
     });
   });
 
-  describe('6. Local CLI Bridge Helpers', () => {
+  describe('6. Unified Local AI Bridge Helpers', () => {
     it('routes models to claude/codex/gemini CLIs and parses structured tool calls', () => {
-      const bridge = require('../../scripts/local-cli-bridge.js');
+      const bridge = require('../../scripts/local-ai-bridge.js');
       expect(bridge.resolveProviderForModel('claude-sonnet-4-5').id).toBe('claude');
       expect(bridge.resolveProviderForModel('codex-mini').id).toBe('codex');
       expect(bridge.resolveProviderForModel('gemini-2.5-pro').id).toBe('gemini');
@@ -640,6 +640,110 @@ describe('Multi-Protocol LLM Integrations & Settings UI Clarity', () => {
         'ollama_native',
         'azure_openai',
       ]);
+    });
+
+    it('supports GitHub Copilot CLI Bridge preset with Vision + PAT forwarding and reports retired GitHub Models cleanly', async () => {
+      const copilotPreset = AI_ENDPOINT_PRESETS.find((p) => p.id === 'copilot-cli');
+      expect(copilotPreset).toBeDefined();
+      expect(copilotPreset?.baseUrl).toBe('/api/copilot/v1');
+      expect(copilotPreset?.defaultModel).toBe('auto');
+
+      expect(
+        resolveChatEndpointUrl({ protocol: 'openai', baseUrl: '/api/copilot/v1' })
+      ).toBe('/api/copilot/v1/chat/completions');
+      expect(
+        resolveModelsEndpointUrl({ protocol: 'openai', baseUrl: '/api/copilot/v1' })
+      ).toBe('/api/copilot/v1/models');
+
+      // Verify legacy 2025 model names auto-migrate to 'auto'
+      expect(service.aiAgent.normalizeModelName('claude-sonnet-4.5', '/api/copilot/v1')).toBe('auto');
+      expect(service.aiAgent.normalizeModelName('claude-sonnet-5.5', '/api/copilot/v1')).toBe('claude-sonnet-5.5');
+
+      // Verify bridge runner passes COPILOT_GITHUB_TOKEN + native --attachment for Vision images and parses structured tool_calls
+      const agyBridge = require('../../scripts/local-ai-bridge.js');
+      let capturedArgs: string[] = [];
+      let capturedEnv: Record<string, string> = {};
+      const bridgeRes = await agyBridge.runCopilotChatCompletion(
+        {
+          model: 'claude-sonnet-4.5',
+          messages: [
+            {
+              role: 'user',
+              content: [
+                { type: 'text', text: 'Build a crate from this reference' },
+                {
+                  type: 'image_url',
+                  image_url: {
+                    url: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+                  },
+                },
+              ],
+            },
+          ],
+          tools: [
+            {
+              type: 'function',
+              function: { name: 'modeler_create_primitive', description: 'Create primitive', parameters: {} },
+            },
+          ],
+        },
+        'Bearer github_pat_test123',
+        {
+          commandOverride: { bin: 'copilot', prefixArgs: [] },
+          execFn: async (_bin: string, args: string[], opts: any) => {
+            capturedArgs = args;
+            capturedEnv = opts.env || {};
+            return {
+              code: 0,
+              stdout: JSON.stringify({
+                content: 'Building crate.',
+                tool_calls: [{ name: 'modeler_create_primitive', arguments: { shape: 'Box', name: 'Copilot_Crate' } }],
+              }),
+              stderr: '',
+            };
+          },
+        }
+      );
+
+      expect(capturedEnv.COPILOT_GITHUB_TOKEN).toBe('github_pat_test123');
+      expect(capturedEnv.GH_TOKEN).toBe('github_pat_test123');
+      expect(capturedArgs).toContain('--attachment');
+      expect(capturedArgs).toContain('--disable-builtin-mcps');
+      expect(capturedArgs).toContain('auto');
+      expect(bridgeRes.choices[0].finish_reason).toBe('tool_calls');
+      expect(bridgeRes.choices[0].message.tool_calls[0].function.name).toBe('modeler_create_primitive');
+
+      // Verify retired GitHub Models endpoint returns a clear sunset explanation
+      const sunsetRes = await service.aiAgent.testEndpointConnection({
+        protocol: 'openai',
+        baseUrl: 'https://models.github.ai/inference',
+        apiKey: 'github_pat_test',
+        model: 'openai/gpt-4o',
+      });
+      expect(sunsetRes.ok).toBe(false);
+      expect(sunsetRes.message).toContain('July 30, 2026');
+
+      // Verify Private Network Access CORS headers + graceful EADDRINUSE handling on standalone bridge server
+      const mockHeaders: Record<string, string> = {};
+      agyBridge.applyLocalBridgeCorsHeaders(
+        { headers: { 'access-control-request-private-network': 'true' } },
+        {
+          setHeader: (k: string, v: string) => {
+            mockHeaders[k.toLowerCase()] = v;
+          },
+        }
+      );
+      expect(mockHeaders['access-control-allow-origin']).toBe('*');
+      expect(mockHeaders['access-control-allow-private-network']).toBe('true');
+
+      const s1 = agyBridge.startStandaloneBridgeServer(0, { silent: true });
+      await new Promise<void>((resolve) => s1.once('listening', () => resolve()));
+      const boundPort = (s1.address() as any).port;
+      // Starting a second instance on the same port (e.g. Electron while `npm run ai:bridge` is already running) must not throw
+      const s2 = agyBridge.startStandaloneBridgeServer(boundPort, { silent: true });
+      await new Promise<void>((resolve) => setTimeout(resolve, 60));
+      s2.close();
+      await new Promise<void>((resolve) => s1.close(() => resolve()));
     });
   });
 });

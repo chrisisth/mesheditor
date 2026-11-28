@@ -650,7 +650,28 @@ ipcMain.handle('preview:snapshot', async (event, { base64Data, filename, display
   return { success: false, error: 'Quick Look is only supported on macOS' };
 });
 
+let localBridgeServer = null;
+
+function startEmbeddedLocalAIBridge() {
+  if (localBridgeServer) return;
+  try {
+    const { startStandaloneBridgeServer, ensureExtendedCliPath } = require('../scripts/local-ai-bridge');
+    if (typeof ensureExtendedCliPath === 'function') {
+      const extended = ensureExtendedCliPath(process.env);
+      if (extended && extended.PATH) {
+        process.env.PATH = extended.PATH;
+      }
+    }
+    localBridgeServer = startStandaloneBridgeServer(
+      Number(process.env.LOCAL_AI_BRIDGE_PORT || process.env.AGY_BRIDGE_PORT) || 8787
+    );
+  } catch (err) {
+    console.warn('[Electron] Could not start embedded Local AI Bridge:', err?.message || err);
+  }
+}
+
 app.whenReady().then(() => {
+  startEmbeddedLocalAIBridge();
   createApplicationMenu();
 
   const cliFiles = getCommandLineFileArgs();
@@ -663,6 +684,17 @@ app.whenReady().then(() => {
       createWindow();
     }
   });
+});
+
+app.on('will-quit', () => {
+  if (localBridgeServer && typeof localBridgeServer.close === 'function') {
+    try {
+      localBridgeServer.close();
+    } catch {
+      // ignore close errors
+    }
+    localBridgeServer = null;
+  }
 });
 
 app.on('window-all-closed', () => {

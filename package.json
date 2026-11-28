@@ -1,6 +1,6 @@
 {
   "name": "mesheditor",
-  "version": "1.7.3",
+  "version": "1.8.0",
   "description": "A free, open-source 3D modeling studio powered by Babylon.js. Create, edit, sculpt, retopologize and optimize 3D assets with optional AI assistance. Available on desktop, web & touch devices (iPad/iPhone/Android), Electron app and embeddable Web Component. Supports GLB, GLTF, OBJ, STL and PLY.",
   "private": false,
   "main": "dist-lib/index.umd.js",
@@ -40,8 +40,8 @@
   ],
   "scripts": {
     "dev": "webpack serve --mode development",
-    "ai:bridge": "node scripts/antigravity-bridge.js",
-    "ai:cli-bridge": "node scripts/local-cli-bridge.js",
+    "ai:bridge": "node scripts/local-ai-bridge.js",
+    "ai:cli-bridge": "node scripts/local-ai-bridge.js",
     "build": "webpack --mode production",
     "build:pages": "npm run build:lib:bundle && npm run build && node scripts/prepare-pages.js",
     "build:itch": "npm run build && node scripts/prepare-itch.js",

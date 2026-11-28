@@ -316,6 +316,22 @@ export class AIAgentService {
       return m;
     }
 
+    if (url.includes('/api/copilot')) {
+      const lower = m.toLowerCase();
+      if (
+        !lower ||
+        lower === 'claude-sonnet-4.5' ||
+        lower === 'claude-sonnet-4-5' ||
+        lower === 'claude-sonnet-4' ||
+        lower === 'gpt-5' ||
+        lower === 'gpt-4o' ||
+        lower.startsWith('openai/')
+      ) {
+        return 'auto';
+      }
+      return m;
+    }
+
     if (url.includes('generativelanguage.googleapis.com')) {
       m = m.replace(/^models\//i, '');
       const lower = m.toLowerCase();
@@ -703,6 +719,119 @@ export class AIAgentService {
   }
 
   /**
+   * Converts relative local asset URLs (e.g. `promptImages/cinema_chair.jpg` from Quick Prompts)
+   * or `blob:` URLs into inline `data:image/...;base64,...` strings so cloud Vision endpoints
+   * (GitHub Models, OpenAI, Claude, Gemini) receive embedded image bytes.
+   */
+  private async resolveLocalImageToDataUrl(imgUrl: string): Promise<string> {
+    const trimmed = (imgUrl || '').trim();
+    if (
+      !trimmed ||
+      trimmed.startsWith('data:') ||
+      trimmed.startsWith('http://') ||
+      trimmed.startsWith('https://')
+    ) {
+      return trimmed;
+    }
+    if (this.customFetch || typeof globalThis.fetch !== 'function') {
+      return trimmed;
+    }
+    try {
+      const res = await globalThis.fetch(trimmed);
+      if (!res.ok) return trimmed;
+      const contentType = (res.headers.get('content-type') || '').split(';')[0].trim();
+      const ext = trimmed.split('?')[0].split('.').pop()?.toLowerCase();
+      const fallbackMime =
+        ext === 'jpg' || ext === 'jpeg'
+          ? 'image/jpeg'
+          : ext === 'webp'
+            ? 'image/webp'
+            : ext === 'gif'
+              ? 'image/gif'
+              : 'image/png';
+      const mimeType = contentType.startsWith('image/') ? contentType : fallbackMime;
+      const buf = await res.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      let binary = '';
+      const chunkSize = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunkSize) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+      }
+      const b64 = typeof btoa === 'function' ? btoa(binary) : Buffer.from(buf).toString('base64');
+      return `data:${mimeType};base64,${b64}`;
+    } catch {
+      return trimmed;
+    }
+  }
+
+  private static readonly GITHUB_MODELS_SUNSET_ERROR =
+    'GitHub Models (models.github.ai / models.inference.ai.azure.com) was permanently retired by GitHub on July 30, 2026 and now only returns a static "OK" stub. Switch to "GitHub Copilot CLI Bridge (Local + Vision)" (using a Fine-Grained PAT with "Copilot Requests" permission), "Antigravity", or "Azure OpenAI / AI Foundry".';
+
+  private isRetiredGitHubModelsUrl(url: string): boolean {
+    return /models\.github\.ai|models\.inference\.ai\.azure\.com|\/api\/github-models/i.test(url || '');
+  }
+
+  /**
+   * Builds candidate URLs for Local AI Bridge endpoints (`/api/copilot/v1`, `/api/cli/v1`, `/api/antigravity/v1`),
+   * falling back to the standalone / Electron embedded bridge (`http://localhost:8787/...`) when running on
+   * static hosts (e.g. GitHub Pages) or `file://` in packaged Electron apps.
+   */
+  public getProxyUrlCandidates(url: string): string[] {
+    const isFileProtocol = typeof window !== 'undefined' && window.location?.protocol === 'file:';
+    if (url.startsWith('/api/copilot/v1') || url.startsWith('/api/cli/v1')) {
+      const localBridgeUrl = `http://localhost:8787${url}`;
+      return isFileProtocol ? [localBridgeUrl] : [url, localBridgeUrl];
+    }
+    if (url.startsWith('/api/antigravity/v1')) {
+      const localBridgeUrl = url.replace(/^\/api\/antigravity\/v1/, 'http://localhost:8787/v1');
+      return isFileProtocol ? [localBridgeUrl] : [url, localBridgeUrl];
+    }
+    return [url];
+  }
+
+  private async fetchWithEndpointProxy(
+    fetchFn: typeof fetch,
+    url: string,
+    init: RequestInit,
+    abortSignal?: AbortSignal
+  ): Promise<Response> {
+    if (this.isRetiredGitHubModelsUrl(url)) {
+      throw new Error(AIAgentService.GITHUB_MODELS_SUNSET_ERROR);
+    }
+
+    const candidates = this.getProxyUrlCandidates(url);
+    let lastErr: any;
+    let lastRes: Response | undefined;
+
+    for (let i = 0; i < candidates.length; i++) {
+      const candidate = candidates[i];
+      const isLast = i === candidates.length - 1;
+      try {
+        const res = await fetchFn(candidate, init);
+        if (
+          !isLast &&
+          (candidate.startsWith('/api/copilot/v1') ||
+            candidate.startsWith('/api/cli/v1') ||
+            candidate.startsWith('/api/antigravity/v1')) &&
+          (res.status === 404 || res.status === 405)
+        ) {
+          lastRes = res;
+          continue;
+        }
+        return res;
+      } catch (err) {
+        lastErr = err;
+        if (abortSignal?.aborted || isLast) {
+          throw err;
+        }
+      }
+    }
+
+    if (lastRes) return lastRes;
+    throw lastErr || new Error(`Failed to fetch ${url}`);
+  }
+
+  /**
    * Queries the configured provider's model discovery endpoint (/models, /v1/models, /v1beta/models, or /api/tags).
    */
   public async fetchAvailableModels(overrideConfig?: Partial<AIAgentEndpointConfig>): Promise<string[]> {
@@ -714,7 +843,7 @@ export class AIAgentService {
     const fetchFn = this.customFetch || globalThis.fetch.bind(globalThis);
     let res: Response;
     try {
-      res = await fetchFn(url, {
+      res = await this.fetchWithEndpointProxy(fetchFn, url, {
         method: 'GET',
         headers,
       });
@@ -770,22 +899,31 @@ export class AIAgentService {
     const headers = buildProtocolHeaders(cfg, false);
 
     const fetchFn = this.customFetch || globalThis.fetch.bind(globalThis);
-    const timeoutMs = 20000;
+    const isCliBridgeTest =
+      /\/api\/copilot|\/api\/cli|\/api\/antigravity|localhost:8787|127\.0\.0\.1:8787|localhost:8788|127\.0\.0\.1:8788/i.test(
+        rawBaseUrl
+      );
+    const timeoutMs = isCliBridgeTest ? 60000 : 20000;
     const timeoutController = new AbortController();
     const timer = setTimeout(() => {
-      timeoutController.abort(new Error('Connection test timed out after 20s.'));
+      timeoutController.abort(new Error(`Connection test timed out after ${Math.round(timeoutMs / 1000)}s.`));
     }, timeoutMs);
 
     const startTime = Date.now();
     const postRequest = async (payload: Record<string, any>): Promise<Response> => {
       let res: Response;
       try {
-        res = await fetchFn(url, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify(payload),
-          signal: timeoutController.signal,
-        });
+        res = await this.fetchWithEndpointProxy(
+          fetchFn,
+          url,
+          {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(payload),
+            signal: timeoutController.signal,
+          },
+          timeoutController.signal
+        );
         if (res.status === 404 && url.startsWith('/api/antigravity/v1')) {
           res = await fetchFn(url.replace(/^\/api\/antigravity\/v1/, 'http://localhost:8787/v1'), {
             method: 'POST',
@@ -1938,6 +2076,9 @@ ${textureRule}
 
     // Current user message (multimodal if images are attached)
     if (images.length > 0) {
+      const resolvedImages = await Promise.all(
+        images.map((imgUrl) => this.resolveLocalImageToDataUrl(imgUrl))
+      );
       const defaultImagePrompt =
         'Analyze this reference image and recreate the corresponding 3D model in detail using the Babylon.js Modeler tools in the scene.';
       const imageTextPrompt =
@@ -1948,7 +2089,7 @@ ${textureRule}
           text: imageTextPrompt,
         },
       ];
-      for (const imgUrl of images) {
+      for (const imgUrl of resolvedImages) {
         contentParts.push({
           type: 'image_url',
           image_url: { url: imgUrl },
@@ -2487,12 +2628,17 @@ Fix EVERY issue listed above NOW using the appropriate \`modeler_*\` tools:
     }
 
     try {
-      res = await fetchFn(url, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(body),
-        signal: effectiveSignal,
-      });
+      res = await this.fetchWithEndpointProxy(
+        fetchFn,
+        url,
+        {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(body),
+          signal: effectiveSignal,
+        },
+        effectiveSignal
+      );
       if (res.status === 404 && url.startsWith('/api/antigravity/v1')) {
         res = await fetchFn(url.replace(/^\/api\/antigravity\/v1/, 'http://localhost:8787/v1'), {
           method: 'POST',

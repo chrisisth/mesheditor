@@ -34,7 +34,7 @@ Distributed under the **[Apache License 2.0](LICENSE)**.
   - [ToolRegistry & OpenAI Function Schemas](#toolregistry--openai-function-schemas)
 - [Bring-Your-Own-AI (BYO-AI) & Modeling Skills](#bring-your-own-ai-byo-ai--modeling-skills)
   - [Supported LLM / VLM Endpoints](#supported-llm--vlm-endpoints)
-  - [Antigravity Local CLI Bridge (`agy`)](#antigravity-local-cli-bridge-agy)
+  - [Local AI Bridge (`agy`, `copilot`, `claude`, `codex`, `gemini`)](#local-ai-bridge-agy-copilot-claude-codex-gemini)
   - [Domain-Specific Modeling Skills](#domain-specific-modeling-skills)
 - [Hybrid Neural 3D Generators (TRELLIS 2, Hunyuan3D, Hi3D)](#hybrid-neural-3d-generators-trellis-2-hunyuan3d-hi3d)
   - [Multi-Provider Protocols](#multi-provider-protocols)
@@ -133,7 +133,7 @@ mesheditor/
 │   ├── main.js                           # Electron main process (native menus, file I/O, IPC bridge)
 │   └── preload.js                        # Context-isolated secure preload bridge (`window.meshEditorElectron`)
 ├── scripts/
-│   ├── antigravity-bridge.js             # Local OpenAI-compatible proxy bridge to Antigravity CLI (`agy`)
+│   ├── local-ai-bridge.js                # Unified Local AI Bridge (`agy`, `copilot`, `claude`, `codex`, `gemini`, `/sdapi`)
 │   ├── sync-templates.js                 # Compiles decentralized `.ejs` views into `toolViews.ts` & `template.ts`
 │   ├── sync-skills.js                    # Injects markdown skills into `src/builtInSkills.ts`
 │   ├── sync-styles.js                    # Injects `src/mesheditor.css` into `src/styles.ts`
@@ -498,7 +498,7 @@ Open **Tools → AI Mesh Agent (`✨`)** and click **Settings (`⚙`)** to confi
 
 | Endpoint Preset | Base URL | Recommended Models | Description |
 | :--- | :--- | :--- | :--- |
-| **Antigravity Bridge** | `http://127.0.0.1:8317/v1` | `gemini-3.8-flash-high`, `claude-sonnet-5-5-high` | Direct zero-config bridge to authenticated local Antigravity CLI (`agy`) |
+| **Local AI Bridge** | `/api/copilot/v1`, `/api/antigravity/v1`, `/api/cli/v1` | `auto`, `claude-sonnet-5.5`, `gemini-3.8-flash-high` | Unified zero-CORS local bridge for GitHub Copilot CLI (`copilot`), Antigravity (`agy`), Claude Code (`claude`), Codex (`codex`), and Gemini CLI (`gemini`) |
 | **oMLX (Local)** | `http://localhost:8000/v1` | `mlx-community/Qwen2.5-Coder-32B-Instruct` | Local Apple Silicon MLX inference server |
 | **Ollama (Local)** | `http://localhost:11434/v1` | `qwen2.5-coder:32b`, `llama3.3:70b` | Local Ollama server |
 | **LM Studio** | `http://localhost:1234/v1` | Any loaded GGUF model | Local LM Studio OpenAI-compatible server |
@@ -506,16 +506,16 @@ Open **Tools → AI Mesh Agent (`✨`)** and click **Settings (`⚙`)** to confi
 | **OpenAI** | `https://api.openai.com/v1` | `gpt-4o`, `o3-mini` | Cloud OpenAI API |
 | **OpenRouter** | `https://openrouter.ai/api/v1` | `anthropic/claude-3.7-sonnet`, `deepseek/deepseek-r1` | Universal gateway for open and proprietary models |
 
-### Antigravity Local CLI Bridge (`agy`)
+### Local AI Bridge (`agy`, `copilot`, `claude`, `codex`, `gemini`)
 
-The repository includes a dedicated proxy script ([`scripts/antigravity-bridge.js`](scripts/antigravity-bridge.js)) that translates OpenAI `/v1/chat/completions` and `/v1/models` requests into local Antigravity CLI commands. This enables developers to run the AI Mesh Agent using their active Antigravity account without needing separate cloud API keys:
+The repository includes a unified local proxy script ([`scripts/local-ai-bridge.js`](scripts/local-ai-bridge.js)) that translates OpenAI `/v1/chat/completions` and `/v1/models` requests into local CLI commands (`copilot`, `agy`, `claude`, `codex`, `gemini`) and proxies local Stable Diffusion / Draw Things (`/sdapi`). This enables developers to run the AI Mesh Agent (including multimodal Vision reference images) using their active local CLI logins or a GitHub Fine-Grained PAT without browser CORS restrictions:
 
 ```bash
-# Run standalone Antigravity bridge server on port 8787
+# Run standalone Local AI Bridge server on port 8787
 npm run ai:bridge
 ```
 
-*(Note: During `npm run dev`, the Webpack Dev Server automatically mounts the bridge proxy at `/api/antigravity/v1/`).*
+*(Note: During `npm run dev`, the Webpack Dev Server automatically mounts all Local AI Bridge routes at `/api/copilot/v1/`, `/api/antigravity/v1/`, and `/api/cli/v1/`).*
 
 ### Domain-Specific Modeling Skills
 
@@ -875,7 +875,7 @@ npm run test:all
 | `npm run test:all` | `vitest run && playwright test` | Executes full test suite (Integration + E2E) |
 | `npm run sync:templates` | `node scripts/sync-templates.js` | Synchronizes decentralized `.ejs` views into `toolViews.ts` and `src/template.ts` |
 | `npm run sync:skills` | `node scripts/sync-skills.js` | Compiles markdown skills (`skills/*.md`) into `src/builtInSkills.ts` |
-| `npm run ai:bridge` | `node scripts/antigravity-bridge.js` | Starts local OpenAI-compatible bridge to Antigravity CLI (`agy`) on port 8787 |
+| `npm run ai:bridge` | `node scripts/local-ai-bridge.js` | Starts standalone Local AI Bridge (`copilot`, `agy`, `claude`, `codex`, `gemini`) on port 8787 |
 | `npm run desktop:dev` | `electron electron/main.js --dev` | Launches Electron connected to the live dev server |
 | `npm run desktop:start` | `npm run build && electron ...` | Builds web app and launches desktop app locally |
 | `npm run desktop:build:mac` | `electron-builder --mac ...` | Packages macOS application (`.dmg` & `.zip` for Apple Silicon & Intel) |

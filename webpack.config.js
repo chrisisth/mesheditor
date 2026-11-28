@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const HtmlWebpackPlugin = require('html-webpack-plugin');
 const CopyWebpackPlugin = require('copy-webpack-plugin');
-const { setupAntigravityBridgeRoutes } = require('./scripts/antigravity-bridge');
+const { setupLocalAIBridgeRoutes } = require('./scripts/local-ai-bridge');
 require('./scripts/sync-skills');
 const { getAppMetadata } = require('./scripts/sync-templates');
 
@@ -79,7 +79,7 @@ module.exports = (env, argv) => {
       ],
       setupMiddlewares: (middlewares, devServer) => {
         if (devServer && devServer.app) {
-          setupAntigravityBridgeRoutes(devServer.app);
+          setupLocalAIBridgeRoutes(devServer.app);
         }
         return middlewares;
       },

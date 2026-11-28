@@ -850,6 +850,8 @@ export class SettingsUIService {
       const lowerUrl = (cfg.baseUrl || '').toLowerCase();
       const isLocalEndpoint =
         lowerUrl.includes('/api/antigravity') ||
+        lowerUrl.includes('/api/copilot') ||
+        lowerUrl.includes('/api/cli') ||
         lowerUrl.includes('localhost') ||
         lowerUrl.includes('127.0.0.1') ||
         protocol === 'ollama_native';
@@ -1329,6 +1331,8 @@ export class SettingsUIService {
       // Auto-discover models for local bridges & local Ollama
       if (
         preset.baseUrl.includes('antigravity') ||
+        preset.baseUrl.includes('/api/copilot') ||
+        preset.baseUrl.includes('/api/cli') ||
         preset.baseUrl.includes('localhost:8787') ||
         preset.baseUrl.includes('localhost:8788') ||
         preset.protocol === 'ollama_native'

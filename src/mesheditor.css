@@ -1114,6 +1114,20 @@ body.layout-dock .dock-toolbar.is-empty,
   filter: grayscale(20%);
 }
 
+.dock-tool-btn.is-drag-removing {
+  opacity: 0.55;
+  transform: scale(0.84);
+  border-style: dashed;
+  border-color: var(--danger-color);
+  color: var(--danger-color);
+  background: radial-gradient(circle at 30% 24%, rgba(248, 81, 73, 0.28), rgba(33, 38, 45, 0.92) 72%);
+  box-shadow: 0 0 12px rgba(248, 81, 73, 0.35);
+}
+
+.dock-toolbar.is-drag-outside {
+  border-color: rgba(248, 81, 73, 0.48);
+}
+
 .dock-tool-btn.drag-target-before::before,
 .dock-tool-btn.drag-target-after::before {
   content: '';

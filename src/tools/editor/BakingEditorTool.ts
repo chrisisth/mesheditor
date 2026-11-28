@@ -14,7 +14,7 @@ export class BakingEditorTool extends AbstractEditorTool {
   public readonly category = 'Materials';
   public readonly icon = 'flame';
   public readonly order = 11;
-  public readonly defaultOpen = false;
+  public readonly defaultOpen = true;
   public readonly description =
     'Bake High-Poly surface detail into Tangent-Space Normal Maps and Ambient Occlusion with automatic Cage generation.';
 
