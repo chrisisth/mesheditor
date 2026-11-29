@@ -447,11 +447,14 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
         };
       });
 
-      // Open AI Agent dialog via dynamic Tools menu button
+      // Toggle AI Agent dialog via dynamic Tools menu button (starts open by default)
       const btnToggleAI = container.querySelector('#btnToggleAIAgent') as HTMLButtonElement | null;
       const aiDialog = container.querySelector('#dialog-ai-agent') as HTMLElement | null;
       expect(btnToggleAI).not.toBeNull();
       expect(aiDialog).not.toBeNull();
+      expect(aiDialog?.style.display).toBe('flex');
+      btnToggleAI?.click();
+      expect(aiDialog?.style.display).toBe('none');
       btnToggleAI?.click();
       expect(aiDialog?.style.display).toBe('flex');
 

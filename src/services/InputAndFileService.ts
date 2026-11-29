@@ -1,5 +1,7 @@
 import type { MeshEditorAppHost } from './MeshEditorAppHost';
 
+const forwardedNavigationEvents = new WeakSet<KeyboardEvent>();
+
 export class InputAndFileService {
   constructor(private readonly app: MeshEditorAppHost) {}
 
@@ -215,6 +217,16 @@ export class InputAndFileService {
   }
 
   public initKeyboardShortcuts(): void {
+    const isEditableElement = (el: EventTarget | null): boolean => {
+      if (!el || !(el instanceof HTMLElement)) return false;
+      return (
+        el.tagName === 'INPUT' ||
+        el.tagName === 'SELECT' ||
+        el.tagName === 'TEXTAREA' ||
+        el.isContentEditable
+      );
+    };
+
     const isNavigationKey = (key: string, e: KeyboardEvent): boolean => {
       if (e.ctrlKey || e.metaKey || e.altKey) return false;
       return (
@@ -230,6 +242,7 @@ export class InputAndFileService {
     };
 
     this.app.addGlobalListener(window, 'keydown', (e: KeyboardEvent) => {
+      if (forwardedNavigationEvents.has(e)) return;
       const settingsModal = this.app.getElement<HTMLDialogElement>('settingsModal');
       if (settingsModal?.open) {
         if (e.key === 'Escape') {
@@ -278,13 +291,7 @@ export class InputAndFileService {
       }
 
       const activeEl = document.activeElement;
-      if (
-        activeEl &&
-        (activeEl.tagName === 'INPUT' ||
-          activeEl.tagName === 'SELECT' ||
-          activeEl.tagName === 'TEXTAREA' ||
-          (activeEl as HTMLElement).isContentEditable)
-      ) {
+      if (isEditableElement(activeEl) || isEditableElement(e.target)) {
         return;
       }
 
@@ -302,22 +309,24 @@ export class InputAndFileService {
 
       // Ensure WASD / Arrow camera navigation works even if canvas lost focus (e.g. clicked toolbar button or UI)
       if (isNavigationKey(key, e)) {
-        if (document.activeElement !== this.app.canvas) {
+        const canvas = this.app.canvas;
+        if (canvas && canvas.isConnected && document.activeElement !== canvas) {
           try {
-            this.app.canvas?.focus();
+            canvas.focus();
           } catch {
             // Ignore
           }
-          if (e.target !== this.app.canvas) {
+          if (e.target !== canvas) {
             const forwardEvent = new KeyboardEvent(e.type, {
               key: e.key,
               code: e.code,
               keyCode: e.keyCode,
               which: e.which,
-              bubbles: true,
+              bubbles: false,
               cancelable: true,
             });
-            this.app.canvas?.dispatchEvent(forwardEvent);
+            forwardedNavigationEvents.add(forwardEvent);
+            canvas.dispatchEvent(forwardEvent);
           }
         }
         // Camera navigation takes absolute precedence: bare WASD and arrow keys never trigger tool shortcuts!
@@ -475,14 +484,9 @@ export class InputAndFileService {
     });
 
     this.app.addGlobalListener(window, 'keyup', (e: KeyboardEvent) => {
+      if (forwardedNavigationEvents.has(e)) return;
       const activeEl = document.activeElement;
-      if (
-        activeEl &&
-        (activeEl.tagName === 'INPUT' ||
-          activeEl.tagName === 'SELECT' ||
-          activeEl.tagName === 'TEXTAREA' ||
-          (activeEl as HTMLElement).isContentEditable)
-      ) {
+      if (isEditableElement(activeEl) || isEditableElement(e.target)) {
         return;
       }
 
@@ -490,16 +494,18 @@ export class InputAndFileService {
       if (e.key === 'Meta' || e.key === 'Control' || (!e.metaKey && !e.ctrlKey)) {
         this.app.service.setSnapModifierActive(false);
       }
-      if (isNavigationKey(key, e) && document.activeElement !== this.app.canvas && e.target !== this.app.canvas) {
+      const canvas = this.app.canvas;
+      if (isNavigationKey(key, e) && canvas && canvas.isConnected && document.activeElement !== canvas && e.target !== canvas) {
         const forwardEvent = new KeyboardEvent(e.type, {
           key: e.key,
           code: e.code,
           keyCode: e.keyCode,
           which: e.which,
-          bubbles: true,
+          bubbles: false,
           cancelable: true,
         });
-        this.app.canvas?.dispatchEvent(forwardEvent);
+        forwardedNavigationEvents.add(forwardEvent);
+        canvas.dispatchEvent(forwardEvent);
       }
     });
 

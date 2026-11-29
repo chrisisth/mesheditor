@@ -183,11 +183,13 @@ describe('Path Extrusion & Spline Extrusion Integration Tests', () => {
 
       const pathDialog = testContainer.querySelector('#dialog-path-extrusion') as HTMLElement;
       expect(pathDialog).not.toBeNull();
-      expect(pathDialog.style.display).toBe('none');
+      expect(pathDialog.style.display).toBe('flex');
 
-      // Open Path Extrusion via dynamic Tools menu button
+      // Toggle Path Extrusion closed then open via dynamic Tools menu button
       const btnMenu = testContainer.querySelector('#btnTogglePathExtrusion') as HTMLButtonElement;
       expect(btnMenu).not.toBeNull();
+      btnMenu.click();
+      expect(pathDialog.style.display).toBe('none');
       btnMenu.click();
 
       expect(pathDialog.style.display).not.toBe('none');
