@@ -757,7 +757,12 @@ export class AIAgentService {
       for (let i = 0; i < bytes.length; i += chunkSize) {
         binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
       }
-      const b64 = typeof btoa === 'function' ? btoa(binary) : Buffer.from(buf).toString('base64');
+      const nodeBuffer = (
+        globalThis as unknown as { Buffer?: { from(data: Uint8Array): { toString(enc: string): string } } }
+      ).Buffer;
+      const b64 =
+        typeof btoa === 'function' ? btoa(binary) : nodeBuffer ? nodeBuffer.from(bytes).toString('base64') : '';
+      if (!b64) return trimmed;
       return `data:${mimeType};base64,${b64}`;
     } catch {
       return trimmed;
