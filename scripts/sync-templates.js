@@ -33,6 +33,7 @@ const TOOLS = [
   { className: 'HeightmapEditorTool', file: 'HeightmapEditorTool.ejs', id: 'dialog-heightmap' },
   { className: 'GaussianSplatEditorTool', file: 'GaussianSplatEditorTool.ejs', id: 'dialog-gaussian-splat' },
   { className: 'MiniCadEditorTool', file: 'MiniCadEditorTool.ejs', id: 'dialog-minicad' },
+  { className: 'NodeGraphEditorTool', file: 'NodeGraphEditorTool.ejs', id: 'dialog-node-graph' },
 ];
 
 function getAppMetadata() {

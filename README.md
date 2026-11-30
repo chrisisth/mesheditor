@@ -490,7 +490,14 @@ const resultJson = await registry.execute(
 
 ## Bring-Your-Own-AI (BYO-AI) & Modeling Skills
 
-The Mesh Editor features a **Bring Your Own AI (BYO-AI)** architecture with zero proprietary lock-in. The built-in AI Mesh Agent (`✨`) acts as an intelligent co-pilot capable of reasoning about 3D space, planning multi-step modeling sequences, executing tool calls, and iteratively refining geometries based on visual feedback.
+The Mesh Editor features a **Bring Your Own AI (BYO-AI)** architecture with zero proprietary lock-in and supports **two complementary AI interaction workflows**:
+
+### Two Ways to Interact with AI
+
+| Workflow | Direction | Best For |
+| :--- | :--- | :--- |
+| **1. In-App AI Mesh Agent** | **Mesh Editor → (Local Bridge) → LLM** | Prompting directly inside Mesh Editor using Cloud APIs (Claude, Gemini, OpenAI), local Ollama/LM Studio, or local CLI accounts (`copilot`, `agy`, `claude`, `codex`, `gemini`) via the Local AI Bridge. Works in Browser, Web Component, and Desktop App. |
+| **2. Live MCP Server** | **External Agent → LLM → Mesh Editor** | Driving an open Mesh Editor session live from **Antigravity, Claude Desktop, Cursor, VS Code, Claude Code, or Codex** over the Model Context Protocol (MCP). Watch every 3D mesh, Node Geometry (NGE), and Node Material (NME) appear in real time in the viewport, complete with live viewport screenshots. |
 
 ### Supported LLM / VLM Endpoints
 
@@ -515,7 +522,29 @@ The repository includes a unified local proxy script ([`scripts/local-ai-bridge.
 npm run ai:bridge
 ```
 
-*(Note: During `npm run dev`, the Webpack Dev Server automatically mounts all Local AI Bridge routes at `/api/copilot/v1/`, `/api/antigravity/v1/`, and `/api/cli/v1/`).*
+*(Note: During `npm run dev`, the Webpack Dev Server automatically mounts all Local AI Bridge & MCP routes at `/api/copilot/v1/`, `/api/antigravity/v1/`, `/api/cli/v1/`, and `/api/mcp/`. In **Electron Desktop builds**, this entire bridge starts automatically in the background on `http://localhost:8787`.)*
+
+### Live Mesh Editor MCP Server & Babylon.js NGE / NME Integration
+
+Mesh Editor integrates the **Model Context Protocol (MCP)** in both directions:
+
+1. **Outbound Mesh Editor MCP Server (`scripts/mesheditor-mcp-server.js`):**
+   - Exposes your open Mesh Editor window (browser or Electron desktop app) as a standard stdio JSON-RPC 2.0 MCP server (`npm run mcp:server`).
+   - Open Mesh Editor tabs automatically connect via Server-Sent Events (`/api/mcp/relay/events`) so external AI agents can inspect the scene (`mesheditor_get_scene_info`), invoke any of the **56 built-in modeling tools** (`mesheditor_call_tool`), run Babylon.js scene scripts (`mesheditor_execute_babylon_code`), author Node Geometry / Node Material graphs, undo/redo, and take **live viewport PNG screenshots** (`mesheditor_capture_screenshot`) to visually inspect and iterate on 3D models.
+   - Example MCP configuration (or open **Help → How to Setup AI** inside a dev or desktop build for a 1-click **Copy Config** selector for Antigravity, Claude Desktop, Cursor, VS Code, Claude Code, and Codex):
+   ```json
+   {
+     "mcpServers": {
+       "mesheditor": {
+         "command": "node",
+         "args": ["/path/to/mesheditor/scripts/mesheditor-mcp-server.js"]
+       }
+     }
+   }
+   ```
+2. **Babylon.js Node Geometry (NGE) & Node Material (NME) + Official Babylon MCP Bridge:**
+   - Native browser support via **Tools → Creation → Node Graph (NGE / NME)** and built-in tools (`modeler_create_node_geometry`, `modeler_create_node_material`) for loading parametric NGE/NME JSON graphs, Babylon Snippet IDs, or offline presets and live-tweaking exposed `InputBlock` parameters.
+   - When the local bridge is active, both the in-app AI Agent (`modeler_babylon_mcp`) and external MCP clients (`babylon_mcp_list_tools`, `babylon_mcp_call_tool`) can lazily invoke the official `@babylonjs/mcp-servers` (`nge` & `nme`) for validated node-graph authoring.
 
 ### Domain-Specific Modeling Skills
 
@@ -762,6 +791,8 @@ The Mesh Editor includes a complete Electron desktop integration (`electron/main
 - Native OS File Open and Import dialogs with automatic companion file resolution (`.bin` and textures for `.gltf`)
 - Native OS File Save dialogs (`⌘S` / `Ctrl+S`) writing directly to local disk paths
 - Native macOS, Windows, and Linux Application Menu Bar with keyboard shortcuts
+- **Embedded Local AI & MCP Bridge (`http://localhost:8787`)**: Starts automatically on app launch with zero extra setup—powering local CLI AI logins (`copilot`, `agy`, `claude`, `codex`, `gemini`), local Stable Diffusion / Draw Things proxying, official Babylon.js `nge`/`nme` MCP server bridging, and the **Live Mesh Editor MCP Relay**
+- **Bundled Unpacked MCP Server (`app.asar.unpacked/scripts/mesheditor-mcp-server.js`)**: Packaged desktop apps include the runnable stdio MCP server and a 1-click **Copy Config** helper inside **Help → How to Setup AI** so you can connect Antigravity, Claude Desktop, Cursor, VS Code, Claude Code, or Codex directly to the installed Desktop app without cloning the repository
 - Secure context isolation (`contextIsolation: true`, `nodeIntegration: false`) via `window.meshEditorElectron` IPC bridge
 
 ```bash

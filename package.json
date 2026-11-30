@@ -42,6 +42,7 @@
     "dev": "webpack serve --mode development",
     "ai:bridge": "node scripts/local-ai-bridge.js",
     "ai:cli-bridge": "node scripts/local-ai-bridge.js",
+    "mcp:server": "node scripts/mesheditor-mcp-server.js",
     "build": "webpack --mode production",
     "build:pages": "npm run build:lib:bundle && npm run build && node scripts/prepare-pages.js",
     "build:itch": "npm run build && node scripts/prepare-itch.js",

@@ -19,6 +19,7 @@ const os = require('os');
 const path = require('path');
 const fs = require('fs');
 const { spawn, spawnSync } = require('child_process');
+const { handleMcpHttpRequest } = require('./mcp-bridge');
 
 /**
  * Ensures GUI-launched processes (such as macOS Finder / Electron `.app` bundles)
@@ -1524,6 +1525,29 @@ function listLocalCliModels() {
  * Express / webpack-dev-server middleware registration helper.
  */
 function setupLocalAIBridgeRoutes(app) {
+  // MCP Bridge routes (`/api/mcp/*`): Babylon NGE/NME MCP servers + live MeshEditor MCP relay
+  app.use('/api/mcp', async (req, res, next) => {
+    applyLocalBridgeCorsHeaders(req, res);
+    if (req.method === 'OPTIONS') {
+      res.statusCode = 204;
+      res.end();
+      return;
+    }
+    const fullUrl = `/api/mcp${req.url || ''}`;
+    const parsedUrl = new URL(fullUrl, 'http://localhost');
+    const handled = await handleMcpHttpRequest(
+      req,
+      res,
+      parsedUrl.pathname,
+      parsedUrl,
+      readRequestBody,
+      { env: ensureExtendedCliPath() }
+    );
+    if (!handled) {
+      next();
+    }
+  });
+
   // Transparent proxy for local Stable Diffusion WebUI & Draw Things API
   app.use('/sdapi', (req, res) => {
     proxyToLocalSdWebUI(req, res, `/sdapi${req.url || ''}`);
@@ -1700,6 +1724,19 @@ function startStandaloneBridgeServer(
 
     const urlPath = (req.url || '').split('?')[0];
 
+    if (urlPath.startsWith('/api/mcp')) {
+      const parsedUrl = new URL(req.url || urlPath, 'http://localhost');
+      const handled = await handleMcpHttpRequest(
+        req,
+        res,
+        urlPath,
+        parsedUrl,
+        readRequestBody,
+        { env: ensureExtendedCliPath() }
+      );
+      if (handled) return;
+    }
+
     if (urlPath.startsWith('/sdapi/') || urlPath === '/sdapi') {
       proxyToLocalSdWebUI(req, res, req.url || '/sdapi');
       return;
@@ -1847,7 +1884,7 @@ function startStandaloneBridgeServer(
   server.listen(port, '127.0.0.1', () => {
     if (!options.silent) {
       console.log(`[Local AI Bridge] OpenAI-compatible server listening on http://localhost:${port}`);
-      console.log(`[Local AI Bridge] Active routes: /api/copilot/v1, /api/antigravity/v1, /api/cli/v1, /sdapi`);
+      console.log(`[Local AI Bridge] Active routes: /api/copilot/v1, /api/antigravity/v1, /api/cli/v1, /api/mcp, /sdapi`);
     }
   });
 

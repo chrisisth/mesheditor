@@ -54,6 +54,9 @@ import {
   CadModifyPartTool,
   CadAlignAndMeasureTool,
   CadInspectAndCutListTool,
+  CreateNodeGeometryTool,
+  CreateNodeMaterialTool,
+  BabylonMcpTool,
 } from './builtin';
 
 /**
@@ -191,5 +194,8 @@ export function createDefaultToolRegistry(): ToolRegistry {
     new CadModifyPartTool(),
     new CadAlignAndMeasureTool(),
     new CadInspectAndCutListTool(),
+    new CreateNodeGeometryTool(),
+    new CreateNodeMaterialTool(),
+    new BabylonMcpTool(),
   ]);
 }

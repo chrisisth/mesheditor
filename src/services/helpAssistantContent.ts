@@ -51,6 +51,8 @@ export interface HelpCardItem {
 }
 
 export interface HelpSectionBlock {
+  sectionId?: string;
+  hiddenByDefault?: boolean;
   title: string;
   icon: string;
   layout?: 'grid' | 'stack' | 'steps';
@@ -499,8 +501,33 @@ export const HELP_ASSISTANT_TOPICS: HelpTopicDefinition[] = [
         variant: 'secondary',
       },
     ],
-    keywords: ['setup', 'ai', 'api key', 'ollama', 'lm studio', 'claude', 'anthropic', 'gemini', 'openai', 'chatgpt', 'antigravity', 'bridge', 'local', 'free', 'settings', 'test connection'],
+    keywords: ['setup', 'ai', 'api key', 'ollama', 'lm studio', 'claude', 'anthropic', 'gemini', 'openai', 'chatgpt', 'antigravity', 'bridge', 'local', 'free', 'settings', 'test connection', 'mcp', 'cursor', 'claude desktop', 'vscode', 'codex', 'node geometry', 'node material'],
     sections: [
+      {
+        title: 'Two Ways to Interact with AI',
+        icon: 'workflow',
+        layout: 'grid',
+        introHtml:
+          'You can either prompt <strong>inside Mesh Editor</strong> or let an <strong>external AI coding/chat agent</strong> drive your open 3D viewport live via MCP.',
+        items: [
+          {
+            title: '1. Mesh Editor → (Bridge) → LLM',
+            badge: 'In-App AI Mesh Agent',
+            icon: 'bot',
+            descriptionHtml:
+              'Prompt directly inside Mesh Editor’s <strong>AI Mesh Agent</strong> panel. Connect directly to Cloud APIs (Claude, Gemini, OpenAI), local Ollama/LM Studio, or local CLI accounts (GitHub Copilot, Antigravity, Claude Code, Codex, Gemini CLI) through the <strong>Local Bridge</strong>. Desktop builds start this bridge automatically on <code>localhost:8787</code>.',
+            tip: 'Best when you want everything in one window—including Quick Prompts, voice input, and automatic visual critique.',
+          },
+          {
+            title: '2. External Agent → LLM → Mesh Editor',
+            badge: 'Live MCP Server',
+            icon: 'plug',
+            descriptionHtml:
+              'Register Mesh Editor as an <strong>MCP Server</strong> in <strong>Antigravity, Claude Desktop, Cursor, VS Code, Claude Code, or Codex</strong>. Prompt from your IDE or chat client and watch every 3D mesh, Node Geometry (NGE), and Node Material (NME) build live in the open Mesh Editor viewport—complete with live viewport screenshots.',
+            tip: 'In Desktop builds and local dev builds, copy a ready-to-paste MCP config for your editor right at the bottom of this page.',
+          },
+        ],
+      },
       {
         title: 'Step-by-Step: Connect Your AI in 4 Clicks',
         icon: 'check-circle-2',
@@ -565,6 +592,39 @@ export const HELP_ASSISTANT_TOPICS: HelpTopicDefinition[] = [
               'Scroll down in <strong>Settings → AI</strong> to optionally enable <strong>External Image Generator</strong> (e.g. <em>Pollinations (Free)</em> works with zero key!) for custom AI textures, or connect <strong>TRELLIS 2 / Hunyuan3D / Hi3D</strong> for organic 3D sculptures.',
           },
         ],
+      },
+      {
+        sectionId: 'helpMcpConfigSection',
+        hiddenByDefault: true,
+        title: 'Connect External AI Editors (MCP Server)',
+        icon: 'plug',
+        introHtml:
+          'This local/desktop build includes the live <strong>Mesh Editor MCP Server</strong>. Copy a ready-to-paste configuration below to drive this 3D viewport directly from Antigravity, Claude Desktop, Cursor, VS Code, Claude Code, or Codex.',
+        customHtml: `
+          <div class="help-card" style="display: flex; flex-direction: column; gap: 10px;">
+            <div class="tool-row" style="flex-wrap: wrap; gap: 8px;">
+              <div style="display: flex; align-items: center; gap: 8px; flex: 1; min-width: 200px;">
+                <label class="tool-label" for="helpMcpEditorSelect" style="margin: 0; white-space: nowrap;">Target Editor</label>
+                <select id="helpMcpEditorSelect" class="tool-select" style="flex: 1;">
+                  <option value="antigravity">Antigravity (mcp_config.json)</option>
+                  <option value="claude-desktop">Claude Desktop (claude_desktop_config.json)</option>
+                  <option value="cursor">Cursor (mcp.json)</option>
+                  <option value="vscode">VS Code / GitHub Copilot (.vscode/mcp.json)</option>
+                  <option value="claude-code">Claude Code CLI (Terminal Command)</option>
+                  <option value="codex">OpenAI Codex CLI (config.toml)</option>
+                </select>
+              </div>
+              <button type="button" id="btnCopyHelpMcpConfig" class="tool-btn tool-btn-primary" style="height: 30px; padding: 0 12px; font-size: 12px;">
+                <i class="app-icon" data-lucide="copy"></i> Copy Config
+              </button>
+            </div>
+            <div class="tool-row" style="justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+              <span id="helpMcpConfigPathHint" class="tool-sublabel">Config file: ~/.gemini/config/mcp_config.json</span>
+              <span id="helpMcpBridgeBadge" class="tool-sublabel" style="color: #3fb950;">MCP Bridge: Online</span>
+            </div>
+            <pre id="helpMcpConfigCode" style="margin: 0; padding: 10px 12px; border-radius: 6px; background: rgba(13, 17, 23, 0.85); border: 1px solid rgba(255, 255, 255, 0.12); color: #e6edf3; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; line-height: 1.45; overflow-x: auto; white-space: pre;"></pre>
+          </div>
+        `,
       },
     ],
   },

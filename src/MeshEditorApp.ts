@@ -30,6 +30,7 @@ import {
   HelpModalService,
   InputAndFileService,
   InspectorGuiService,
+  MCPRelayService,
   MeshEditorAppHost,
   MeshEditorSettings,
   ModelingPanelUIService,
@@ -141,6 +142,7 @@ export class MeshEditorApp {
   public readonly sceneOutliner: SceneOutlinerService = new SceneOutlinerService(this as unknown as MeshEditorAppHost);
   public readonly inputAndFiles: InputAndFileService = new InputAndFileService(this as unknown as MeshEditorAppHost);
   public readonly modelingPanelsUI: ModelingPanelUIService = new ModelingPanelUIService(this as unknown as MeshEditorAppHost);
+  public readonly mcpRelayService: MCPRelayService = new MCPRelayService(this as unknown as MeshEditorAppHost);
 
   // Feature UI Services
   public readonly sculptUI: SculptUIService = new SculptUIService(this as unknown as MeshEditorAppHost);
@@ -361,6 +363,7 @@ export class MeshEditorApp {
         this.updateHeightmapUI();
         this.updateGaussianSplatUI();
         this.updateMiniCadUI();
+        this.updateNodeGraphUI();
         const statsSelection = this.getElement<HTMLElement>('statsSelection');
         if (statsSelection) {
           statsSelection.textContent = activeMesh
@@ -391,6 +394,7 @@ export class MeshEditorApp {
         this.updateHeightmapUI();
         this.updateGaussianSplatUI();
         this.updateMiniCadUI();
+        this.updateNodeGraphUI();
         this.renderPathExtrusionUI();
         const statsSelection = this.getElement<HTMLElement>('statsSelection');
         if (statsSelection) {
@@ -428,6 +432,7 @@ export class MeshEditorApp {
         this.updateHeightmapUI();
         this.updateGaussianSplatUI();
         this.updateMiniCadUI();
+        this.updateNodeGraphUI();
         this.adapter.onModelLoaded?.(filename, this);
         options.events?.onModelLoaded?.(filename);
       },
@@ -634,6 +639,7 @@ export class MeshEditorApp {
     this.tooltipManager?.dispose();
     this.tooltipManager = null;
     this.aiAgentUI.dispose();
+    this.mcpRelayService.dispose();
     for (const cleanup of this.globalListenerCleanups) {
       cleanup();
     }
@@ -972,6 +978,7 @@ export class MeshEditorApp {
 
     // Initialize AI Agent Panel UI
     this.initAIAgentUI();
+    this.mcpRelayService.start();
     this.initVoxelPainterUI();
     this.initEmbeddedTexturesUI();
     this.initPathExtrusionUI();
@@ -2047,6 +2054,10 @@ export class MeshEditorApp {
 
   public updateMiniCadUI(): void {
     this.miniCadUI.updateMiniCadUI();
+  }
+
+  public updateNodeGraphUI(): void {
+    this.getToolByName('node_graph_studio')?.onUpdateUI?.(this);
   }
 
   public initTexturePaintUI(): void {

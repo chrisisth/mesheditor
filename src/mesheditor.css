@@ -6841,6 +6841,26 @@ progress.loading-spinner:indeterminate {
   box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.2);
 }
 
+textarea.tool-input,
+textarea.form-input {
+  height: auto;
+  min-height: 76px;
+  padding: 6px 8px;
+  line-height: 1.4;
+}
+
+.node-graph-tool-body {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tool-row > .tool-btn-primary {
+  width: auto;
+  flex-shrink: 0;
+}
+
 .tool-input-sm,
 .tool-number,
 .form-input-sm,

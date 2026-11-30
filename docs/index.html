@@ -5,22 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Mesh Editor — Free Open-Source 3D Modeling Studio &amp; AI Mesh Workbench</title>
-  <meta name="description" content="Mesh Editor is a free, open-source 3D modeling studio for Browser, iPad/Mobile Touch, Desktop (Electron), and Web Components. Create, sculpt, unwrap, bake, rig, compress, and co-create 3D assets with your own local or cloud AI — zero installs and zero file uploads.">
+  <meta name="description" content="Mesh Editor is a free, open-source 3D modeling studio and Live MCP Server for Browser, iPad/Mobile Touch, Desktop (Electron), and Web Components. Create, sculpt, unwrap, bake, rig, compress, and co-create 3D assets with your own local/cloud AI or external MCP agents (Cursor, Claude Desktop, Antigravity) — zero file uploads.">
   <link rel="canonical" href="https://peer2p.github.io/mesheditor/">
 
   <!-- Open Graph / Social Sharing Preview -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Mesh Editor">
   <meta property="og:url" content="https://peer2p.github.io/mesheditor/">
-  <meta property="og:title" content="Mesh Editor — Free Open-Source 3D Modeling Studio &amp; AI Workbench">
-  <meta property="og:description" content="Turn ideas into game-ready, 3D-printable, and web-ready 3D models in your browser, on iPad/mobile, as a native desktop app, or embedded via &lt;mesh-editor&gt;. Sculpt, retopologize, unwrap UVs, bake maps, rig skeletons, and co-create with your own local or cloud AI.">
+  <meta property="og:title" content="Mesh Editor — Free Open-Source 3D Modeling Studio, AI Workbench &amp; Live MCP Server">
+  <meta property="og:description" content="Turn ideas into game-ready, 3D-printable, and web-ready 3D models in your browser, on iPad/mobile, as a native desktop app, or embedded via &lt;mesh-editor&gt;. Sculpt, unwrap UVs, bake maps, rig skeletons, and co-create with your own AI or drive the 3D viewport live via MCP (Cursor, Claude Desktop, Antigravity).">
   <meta property="og:image" content="https://peer2p.github.io/mesheditor/cover.jpg">
   <meta property="og:image:alt" content="Mesh Editor Cover">
 
   <!-- Twitter / X Card -->
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Mesh Editor — Free Open-Source 3D Modeling Studio &amp; AI Workbench">
-  <meta name="twitter:description" content="Create, sculpt, unwrap, bake, rig, compress, and co-create 3D assets in your browser, on iPad/mobile, or as a desktop app — with your own local or cloud AI and zero file uploads.">
+  <meta name="twitter:title" content="Mesh Editor — Free Open-Source 3D Modeling Studio, AI Workbench &amp; Live MCP Server">
+  <meta name="twitter:description" content="Create, sculpt, unwrap, bake, rig, compress, and co-create 3D assets in your browser, on iPad/mobile, or as a desktop app — with BYO-AI, a Live MCP Server for Cursor/Claude/Antigravity, and zero file uploads.">
   <meta name="twitter:image" content="https://peer2p.github.io/mesheditor/cover.jpg">
 
   <!-- Structured Data (Schema.org) -->
@@ -43,7 +43,7 @@
       "https://devhunt.org/tool/mesh-editor",
       "https://www.webcomponents.org/element/mesheditor"
     ],
-    "description": "Free, open-source 3D modeling studio and game asset pipeline powered by Babylon.js with Bring-Your-Own-AI co-creation, touch support, desktop builds, and an embeddable Web Component.",
+    "description": "Free, open-source 3D modeling studio, game asset pipeline, and Live MCP Server powered by Babylon.js with Bring-Your-Own-AI co-creation, touch support, desktop builds, and an embeddable Web Component.",
     "offers": {
       "@type": "Offer",
       "price": "0",
@@ -76,6 +76,7 @@
           <li><a href="#formats" class="nav-link">Formats</a></li>
           <li><a href="#ai-copilot" class="nav-link">Human + AI</a></li>
           <li><a href="#llm-integrations" class="nav-link">LLM APIs</a></li>
+          <li><a href="#mcp-integration" class="nav-link">MCP Server</a></li>
           <li><a href="#neural-3d" class="nav-link">Neural 3D</a></li>
           <li><a href="#ai-textures" class="nav-link">AI Textures</a></li>
           <li><a href="#adapters" class="nav-link">Adapters</a></li>
@@ -117,7 +118,7 @@
             3D Modeling Made Easy.<br/>No Subscription, No Costs.<br/>You and your AI - <span class="text-gradient">Together.</span>
           </h1>
           <p class="hero-subtitle">
-            A free, open-source 3D modeling studio that runs right in your browser, on iPad &amp; mobile touchscreens, as a native desktop app, or embedded in your own web app. Create game assets, 3D prints, terrains, and voxel worlds manually or side-by-side with your own local or cloud AI — with zero installs and zero file uploads.
+            A free, open-source 3D modeling studio that runs right in your browser, on iPad &amp; mobile touchscreens, as a native desktop app, or embedded in your own web app. Create game assets, 3D prints, terrains, and voxel worlds manually, side-by-side with your own local or cloud AI, or driven live from Cursor, Claude Desktop &amp; Antigravity via MCP — with zero file uploads.
           </p>
 
           <div class="hero-cta-group">
@@ -330,7 +331,7 @@
             </li>
             <li class="overview-bullet-item">
               <svg class="overview-bullet-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
-              <span><strong>Co-create with your own AI (BYO-AI):</strong> Connect across 6 native LLM protocols &amp; 26 presets — cloud (Claude, Gemini, OpenAI, Azure, OpenRouter, DeepSeek) or local (Ollama Native, oMLX, LM Studio, llama.cpp, CLI bridges) — plus optional Neural 3D generators (TRELLIS 2, Hunyuan3D, Hi3D) and AI PBR texture synthesis.</span>
+              <span><strong>Co-create with your own AI (BYO-AI &amp; Live MCP Server):</strong> Connect across 6 native LLM protocols &amp; 26 presets (Claude, Gemini, OpenAI, Azure, Ollama, oMLX, LM Studio, CLI bridges) — or drive the live 3D viewport directly from external MCP agents (Antigravity, Claude Desktop, Cursor, VS Code, Codex), plus optional Neural 3D generators (TRELLIS 2, Hunyuan3D, Hi3D) and AI PBR texture synthesis.</span>
             </li>
             <li class="overview-bullet-item">
               <svg class="overview-bullet-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
@@ -353,6 +354,7 @@
           <div class="overview-footer-note">
             <span>Choose GLB, OBJ, or STL export units to match your game engine, Blender, or 3D printing workflow.</span>
             <div class="overview-footer-badges">
+              <span class="overview-footer-badge">Live MCP Server</span>
               <span class="overview-footer-badge">Desktop &amp; Touch (iPad / iPhone / Android)</span>
               <span class="overview-footer-badge">macOS &bull; Windows &bull; Linux Native</span>
               <span class="overview-footer-badge">Zero-Install Web</span>
@@ -373,8 +375,8 @@
           <div class="stat-label">In-Browser &amp; Zero File Uploads</div>
         </div>
         <div class="stat-item">
-          <div class="stat-val text-gradient-cyan">6 LLM APIs + 3D</div>
-          <div class="stat-label">Claude, Gemini, OpenAI, Azure, Ollama + TRELLIS 2, Hunyuan3D, Hi3D</div>
+          <div class="stat-val text-gradient-cyan">6 LLM APIs + MCP</div>
+          <div class="stat-label">Claude, Gemini, OpenAI, Ollama, Live MCP Server + TRELLIS 2, Hunyuan3D, Hi3D</div>
         </div>
         <div class="stat-item">
           <div class="stat-val text-gradient-cyan">Desktop &amp; Touch</div>
@@ -804,16 +806,16 @@
             <div class="card-icon">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a8 8 0 0 0-8 8c0 3.36 2.08 6.23 5 7.42V20a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-2.58c2.92-1.19 5-4.06 5-7.42a8 8 0 0 0-8-8z"></path><line x1="9" y1="9" x2="9.01" y2="9"></line><line x1="15" y1="9" x2="15.01" y2="9"></line><path d="M10 13a2 2 0 0 0 4 0"></path></svg>
             </div>
-            <h3 class="card-title">Bring Your Own AI (BYO-AI)</h3>
+            <h3 class="card-title">Bring Your Own AI (BYO-AI &amp; MCP)</h3>
             <p class="card-desc">
-              Connect natively across <strong>6 API protocols</strong> and <strong>26 built-in presets</strong> with zero vendor lock-in. Use native <strong>Anthropic Claude</strong>, <strong>Google Gemini</strong>, <strong>OpenAI Chat &amp; Responses</strong>, or <strong>Azure OpenAI</strong>, or run 100% private and offline via <strong>Ollama Native</strong>, <strong>oMLX</strong>, <strong>LM Studio</strong>, <strong>llama.cpp</strong>, <strong>vLLM</strong>, and local CLI bridges.
+              Connect natively across <strong>6 API protocols</strong> and <strong>26 built-in presets</strong> with zero vendor lock-in. Use native <strong>Anthropic Claude</strong>, <strong>Google Gemini</strong>, <strong>OpenAI Chat &amp; Responses</strong>, or <strong>Azure OpenAI</strong>, run offline via <strong>Ollama Native</strong>, <strong>oMLX</strong>, or <strong>LM Studio</strong>, or control the live 3D viewport from external <strong>MCP agents</strong> (Antigravity, Claude Desktop, Cursor, VS Code, Codex).
             </p>
             <div class="card-tags">
+              <span class="card-tag">Live MCP Server</span>
               <span class="card-tag">Claude Native</span>
               <span class="card-tag">Gemini Native</span>
               <span class="card-tag">OpenAI &amp; Responses</span>
               <span class="card-tag">Ollama Native</span>
-              <span class="card-tag">Azure OpenAI</span>
               <span class="card-tag">Local CLI Bridges</span>
             </div>
           </div>
@@ -1464,9 +1466,115 @@ editor.service.aiAgent.<span class="code-fn">saveConfig</span>({
   ollamaNumCtx: <span class="code-num">32768</span>
 });
 
-<span class="code-cm">// Example 3: Optional local CLI bridges (zero API keys)</span>
-<span class="code-cm">// $ npm run ai:bridge      -&gt; Antigravity CLI  (http://localhost:8787/v1)</span>
-<span class="code-cm">// $ npm run ai:cli-bridge  -&gt; Claude/Codex/Gemini CLI (http://localhost:8788/v1)</span></code></pre>
+<span class="code-cm">// Example 3: Unified Local AI &amp; MCP Bridge (zero API keys)</span>
+<span class="code-cm">// $ npm run ai:bridge   -&gt; Copilot / Antigravity / Claude / Codex / Gemini CLI + /api/mcp (localhost:8787)</span>
+<span class="code-cm">// $ npm run mcp:server  -&gt; Outbound stdio MCP Server driving your live Mesh Editor viewport</span></code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================================
+         LIVE MCP SERVER & MODEL CONTEXT PROTOCOL INTEGRATION
+         ========================================================================= -->
+    <section id="mcp-integration" class="section" style="background: rgba(12, 18, 28, 0.55); border-top: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color);">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-tag">Model Context Protocol (MCP) &bull; Live 3D Viewport Control &bull; Babylon NGE &amp; NME</span>
+          <h2 class="section-title">Drive Mesh Editor Live From Any AI Agent via MCP.</h2>
+          <p class="section-desc">
+            Prompt inside Mesh Editor or connect external MCP clients &mdash; <strong>Antigravity, Claude Desktop, Cursor, VS Code, Claude Code, and Codex</strong> &mdash; to sculpt, build parametric geometry, inspect live viewport screenshots, and iterate on 3D scenes directly from your IDE or chat.
+          </p>
+        </div>
+
+        <div class="plugin-section-grid" style="gap: 24px; align-items: stretch; margin-bottom: 48px;">
+          <div class="feature-card">
+            <div class="card-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"></rect><circle cx="12" cy="5" r="2"></circle><path d="M12 7v4"></path><line x1="8" y1="16" x2="8" y2="16"></line><line x1="16" y1="16" x2="16" y2="16"></line></svg>
+            </div>
+            <h3 class="card-title">1. Built-In Agent (Mesh Editor &rarr; LLM)</h3>
+            <p class="card-desc">
+              Use the built-in <strong>AI Mesh Agent</strong> inside Mesh Editor. Connect directly to Cloud APIs (Claude, Gemini, OpenAI), local Ollama/LM Studio, or local CLI logins (Copilot, Antigravity, Claude Code, Codex, Gemini CLI) via the Local Bridge &mdash; plus on-demand access to official <code>@babylonjs/mcp-servers</code> (<code>nge</code> &amp; <code>nme</code>).
+            </p>
+            <div class="card-tags">
+              <span class="card-tag">In-App AI Chat</span>
+              <span class="card-tag">26 Provider Presets</span>
+              <span class="card-tag">Babylon NGE &amp; NME</span>
+            </div>
+          </div>
+
+          <div class="feature-card">
+            <div class="card-icon" style="color: #34d399; background: rgba(52, 211, 153, 0.12); border-color: rgba(52, 211, 153, 0.3);">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22v-5"></path><path d="M9 8V2"></path><path d="M15 8V2"></path><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"></path></svg>
+            </div>
+            <h3 class="card-title">2. External MCP Agent (IDE / Chat &rarr; Mesh Editor)</h3>
+            <p class="card-desc">
+              Register Mesh Editor as a <strong>Live MCP Server</strong> in <strong>Antigravity, Claude Desktop, Cursor, VS Code, Claude Code, or Codex</strong>. Prompt from your IDE or chat client and watch all 56+ modeling tools, parametric NGE meshes, and NME shaders execute live in the 3D viewport &mdash; with live PNG viewport screenshots for visual verification.
+            </p>
+            <div class="card-tags">
+              <span class="card-tag">Cursor / Claude / Antigravity</span>
+              <span class="card-tag">56+ Live 3D Tools</span>
+              <span class="card-tag">Live PNG Screenshots</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="plugin-section-grid">
+          <div>
+            <span class="section-tag">Zero Extra Daemons in Desktop Builds</span>
+            <h3 class="section-title" style="font-size: 28px;">Open the Desktop App &mdash; Your MCP Bridge Is Already Live.</h3>
+            <p class="section-desc" style="margin-bottom: 18px;">
+              The Electron Desktop app automatically launches the embedded Local AI &amp; MCP Bridge on <code>localhost:8787</code> on startup. Just register the bundled stdio MCP server in your AI client (or copy the pre-filled config in one click via <strong>Help &rarr; How to Setup AI</strong>).
+            </p>
+            <ul class="adapter-list" style="margin-bottom: 20px;">
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span><strong>56+ Live Modeling Tools:</strong> Discover and invoke every modeling, CSG boolean, bevel, sculpt, UV, PBR material, and rigging action via <code>mesheditor_list_tools</code> &amp; <code>mesheditor_call_tool</code>.</span>
+              </li>
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span><strong>Visual Verification Loop:</strong> Capture live viewport PNG renders with <code>mesheditor_capture_screenshot</code> and inspect scene hierarchy &amp; bounds via <code>mesheditor_get_scene_info</code>.</span>
+              </li>
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span><strong>Parametric NGE, NME &amp; Babylon.js Scripting:</strong> Build procedural node geometries (<code>mesheditor_create_node_geometry</code>), node shaders (<code>mesheditor_create_node_material</code>), or run custom scripts (<code>mesheditor_execute_babylon_code</code>).</span>
+              </li>
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span><strong>Official Babylon MCP Relay &amp; Safe Undo:</strong> Access <code>@babylonjs/mcp-servers</code> (<code>babylon_mcp_list_tools</code> / <code>babylon_mcp_call_tool</code>) and step cleanly with <code>mesheditor_undo</code> &amp; <code>mesheditor_redo</code>.</span>
+              </li>
+            </ul>
+          </div>
+
+          <div class="code-window">
+            <div class="code-header">
+              <div class="code-dots">
+                <span class="dot dot-red"></span>
+                <span class="dot dot-yellow"></span>
+                <span class="dot dot-green"></span>
+              </div>
+              <span class="code-title">mcp_config.json</span>
+              <span style="font-size: 11px; color: #34d399;">stdio JSON-RPC 2.0</span>
+            </div>
+            <pre class="code-body"><code>{
+  <span class="code-str">"mcpServers"</span>: {
+    <span class="code-str">"mesheditor"</span>: {
+      <span class="code-str">"command"</span>: <span class="code-str">"node"</span>,
+      <span class="code-str">"args"</span>: [
+        <span class="code-str">"/path/to/mesheditor/scripts/mesheditor-mcp-server.js"</span>
+      ]
+    }
+  }
+}
+
+<span class="code-cm">// Desktop App (macOS / Windows / Linux):</span>
+<span class="code-cm">//   1. Launch Mesh Editor Desktop (auto-starts Bridge on localhost:8787)</span>
+<span class="code-cm">//   2. Open Help -&gt; How to Setup AI -&gt; 1-Click Copy MCP Config</span>
+<span class="code-cm">//   3. Paste into Antigravity, Claude Desktop, Cursor, VS Code, or Codex</span>
+<span class="code-cm">//</span>
+<span class="code-cm">// Browser / Dev Mode:</span>
+<span class="code-cm">//   $ npm run dev   (or npm run ai:bridge)</span>
+<span class="code-cm">//   Auto-probes http://localhost:8787 and http://localhost:8080</span></code></pre>
           </div>
         </div>
       </div>
@@ -1809,9 +1917,13 @@ editor.service.aiAgent.<span class="code-fn">saveConfig</span>({
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
                 <span>Multi-window support with isolated 3D viewports</span>
               </li>
-               <li>
+              <li>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                <span>Local AI Bridges to Claude Code, Codex, Gemini and Copilot</span>
+                <span><strong>Embedded Local AI &amp; MCP Bridge</strong> (auto-starts on <code>localhost:8787</code> for Copilot, Antigravity, Claude Code, Codex, Gemini CLI &amp; Babylon NGE/NME MCP)</span>
+              </li>
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span><strong>Bundled Live MCP Server</strong> with 1-click config copy in <em>Help &rarr; How to Setup AI</em> for Antigravity, Claude Desktop, Cursor, VS Code, Claude Code &amp; Codex</span>
               </li>
             </ul>
             <a href="https://github.com/peer2p/mesheditor/releases" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" style="margin-top: auto;">Download Installer</a>

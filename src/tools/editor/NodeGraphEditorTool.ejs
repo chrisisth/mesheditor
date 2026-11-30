@@ -1,0 +1,158 @@
+<div id="dialog-node-graph" class="floating-dialog" style="top: 120px; right: 365px; width: 360px; display: none">
+  <div class="dialog-header">
+    <span class="dialog-title"><i class="app-icon" data-lucide="workflow"></i> Node Graph (NGE / NME)</span>
+    <div class="dialog-actions">
+      <button class="dialog-btn btn-help" title="Help &amp; Tool Guide" aria-label="Help"><i class="app-icon" data-lucide="help-circle"></i></button>
+      <button class="dialog-btn btn-min" title="Minimize"><i class="app-icon" data-lucide="minus"></i></button>
+      <button class="dialog-btn btn-close" title="Close"><i class="app-icon" data-lucide="x"></i></button>
+    </div>
+  </div>
+  <div class="dialog-body node-graph-tool-body">
+    <div id="nodeGraphStatusBadge" class="tool-help-box">
+      Build parametric 3D meshes with <strong>Node Geometry (NGE)</strong> or procedural shaders with <strong>Node Material (NME)</strong>.
+    </div>
+
+    <div id="nodeGraphMcpStatusRow" class="tool-row" style="padding: 6px 8px; border-radius: 6px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08);">
+      <span id="nodeGraphMcpStatusText" class="tool-sublabel" style="flex: 1;">MCP Bridge: Checking...</span>
+      <button type="button" id="btnRefreshNodeGraphMcp" class="tool-btn" style="height: 24px; padding: 0 8px; font-size: 10px;">
+        Refresh
+      </button>
+    </div>
+
+    <!-- Mode Tabs -->
+    <div class="tool-control-group">
+      <div style="display: flex; gap: 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.12); padding-bottom: 8px; margin-bottom: 8px;">
+        <button type="button" id="nodeGraphTabNge" class="tool-btn tool-btn-primary" style="flex: 1; height: 28px; font-size: 11px;">
+          <i class="app-icon" data-lucide="boxes"></i> Geometry (NGE)
+        </button>
+        <button type="button" id="nodeGraphTabNme" class="tool-btn" style="flex: 1; height: 28px; font-size: 11px;">
+          <i class="app-icon" data-lucide="sparkles"></i> Material (NME)
+        </button>
+      </div>
+
+      <!-- NGE Pane -->
+      <div id="nodeGraphPaneNge" style="display: flex; flex-direction: column; gap: 8px;">
+        <div class="tool-control-group">
+          <label class="tool-label" for="ngeMeshNameInput">Mesh Name</label>
+          <input type="text" id="ngeMeshNameInput" class="tool-input" value="ProceduralMesh" placeholder="Mesh name" />
+        </div>
+
+        <div class="tool-control-group">
+          <label class="tool-label" for="ngePresetSelect">Built-in Preset</label>
+          <div class="tool-row">
+            <select id="ngePresetSelect" class="tool-select" style="flex: 1; min-width: 0;">
+              <option value="default_box">Parametric Box</option>
+              <option value="procedural_sphere">Procedural Sphere</option>
+              <option value="procedural_icosphere">Procedural IcoSphere</option>
+              <option value="procedural_torus">Procedural Torus</option>
+            </select>
+            <button type="button" id="btnBuildNgePreset" class="tool-btn tool-btn-primary" style="width: auto; height: 28px; padding: 0 12px; font-size: 11px;">
+              Build
+            </button>
+          </div>
+        </div>
+
+        <div class="tool-control-group">
+          <label class="tool-label" for="ngeSnippetInput">Babylon Snippet ID</label>
+          <div class="tool-row">
+            <input type="text" id="ngeSnippetInput" class="tool-input" style="flex: 1;" placeholder="#ABC123" />
+            <button type="button" id="btnLoadNgeSnippet" class="tool-btn" style="height: 28px; padding: 0 12px; font-size: 11px;">
+              Load
+            </button>
+          </div>
+        </div>
+
+        <div class="tool-control-group">
+          <div class="tool-row" style="justify-content: space-between;">
+            <label class="tool-label" for="ngeJsonTextarea">NGE Graph JSON</label>
+            <a href="https://nge.babylonjs.com" target="_blank" rel="noopener noreferrer" class="tool-sublabel" style="color: #58a6ff; text-decoration: none;">Open nge.babylonjs.com &nearr;</a>
+          </div>
+          <textarea id="ngeJsonTextarea" class="tool-input" rows="4" placeholder="Paste NodeGeometry JSON here..." style="width: 100%; font-family: monospace; font-size: 11px; resize: vertical;"></textarea>
+          <input type="file" id="ngeJsonFileInput" accept=".json,application/json" style="display: none;" />
+          <div class="tool-row" style="margin-top: 4px;">
+            <button type="button" id="btnDownloadNgeJson" class="tool-btn" style="flex: 1; height: 26px; font-size: 10px;" title="Download .json file to open in nge.babylonjs.com (File -> Load)">
+              <i class="app-icon" data-lucide="download"></i> Download .json
+            </button>
+            <button type="button" id="btnUploadNgeJson" class="tool-btn" style="flex: 1; height: 26px; font-size: 10px;" title="Load a .json file exported from nge.babylonjs.com">
+              <i class="app-icon" data-lucide="upload"></i> Load .json
+            </button>
+          </div>
+          <div class="tool-row" style="margin-top: 4px;">
+            <button type="button" id="btnBuildNgeJson" class="tool-btn tool-btn-primary" style="flex: 1; height: 28px; font-size: 11px;">
+              Build New Mesh
+            </button>
+            <button type="button" id="btnUpdateNgeSelected" class="tool-btn" style="flex: 1; height: 28px; font-size: 11px;">
+              Update Selected
+            </button>
+          </div>
+        </div>
+
+        <div class="tool-control-group">
+          <label class="tool-label">Exposed Input Parameters</label>
+          <div id="ngeParametersContainer" class="tool-help-box" style="max-height: 180px; overflow-y: auto;">
+            Select a NodeGeometry mesh or build one above to tweak its InputBlock parameters live.
+          </div>
+        </div>
+      </div>
+
+      <!-- NME Pane -->
+      <div id="nodeGraphPaneNme" style="display: none; flex-direction: column; gap: 8px;">
+        <div class="tool-control-group">
+          <label class="tool-label" for="nmeMaterialNameInput">Material Name</label>
+          <input type="text" id="nmeMaterialNameInput" class="tool-input" value="ProceduralNodeMat" placeholder="Material name" />
+        </div>
+
+        <div class="tool-control-group">
+          <label class="tool-label" for="nmePresetSelect">Starter Preset</label>
+          <div class="tool-row">
+            <select id="nmePresetSelect" class="tool-select" style="flex: 1; min-width: 0;">
+              <option value="default_lit">Default Node Material</option>
+              <option value="fresnel_glow">Cyan Glow Tint</option>
+              <option value="two_tone_gradient">Warm Amber Tint</option>
+            </select>
+            <button type="button" id="btnApplyNmePreset" class="tool-btn tool-btn-primary" style="width: auto; height: 28px; padding: 0 12px; font-size: 11px;">
+              Apply
+            </button>
+          </div>
+        </div>
+
+        <div class="tool-control-group">
+          <label class="tool-label" for="nmeSnippetInput">Babylon Snippet ID</label>
+          <div class="tool-row">
+            <input type="text" id="nmeSnippetInput" class="tool-input" style="flex: 1;" placeholder="#XYZ789" />
+            <button type="button" id="btnLoadNmeSnippet" class="tool-btn" style="height: 28px; padding: 0 12px; font-size: 11px;">
+              Load &amp; Apply
+            </button>
+          </div>
+        </div>
+
+        <div class="tool-control-group">
+          <div class="tool-row" style="justify-content: space-between;">
+            <label class="tool-label" for="nmeJsonTextarea">NME Graph JSON</label>
+            <a href="https://nme.babylonjs.com" target="_blank" rel="noopener noreferrer" class="tool-sublabel" style="color: #58a6ff; text-decoration: none;">Open nme.babylonjs.com &nearr;</a>
+          </div>
+          <textarea id="nmeJsonTextarea" class="tool-input" rows="4" placeholder="Paste NodeMaterial JSON here..." style="width: 100%; font-family: monospace; font-size: 11px; resize: vertical;"></textarea>
+          <input type="file" id="nmeJsonFileInput" accept=".json,application/json" style="display: none;" />
+          <div class="tool-row" style="margin-top: 4px;">
+            <button type="button" id="btnDownloadNmeJson" class="tool-btn" style="flex: 1; height: 26px; font-size: 10px;" title="Download .json file to open in nme.babylonjs.com (File -> Load)">
+              <i class="app-icon" data-lucide="download"></i> Download .json
+            </button>
+            <button type="button" id="btnUploadNmeJson" class="tool-btn" style="flex: 1; height: 26px; font-size: 10px;" title="Load a .json file exported from nme.babylonjs.com">
+              <i class="app-icon" data-lucide="upload"></i> Load .json
+            </button>
+          </div>
+          <button type="button" id="btnApplyNmeJson" class="tool-btn tool-btn-primary" style="width: 100%; height: 28px; font-size: 11px; margin-top: 4px;">
+            Compile &amp; Apply to Selected Mesh
+          </button>
+        </div>
+
+        <div class="tool-control-group">
+          <label class="tool-label">Exposed Shader Uniforms</label>
+          <div id="nmeParametersContainer" class="tool-help-box" style="max-height: 180px; overflow-y: auto;">
+            Select a mesh with a NodeMaterial to tweak its exposed InputBlock uniforms live.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

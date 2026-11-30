@@ -323,8 +323,10 @@ export class HelpModalService {
       `;
     }
 
+    const idAttr = section.sectionId ? ` id="${this.escapeHtml(section.sectionId)}"` : '';
+    const styleAttr = section.hiddenByDefault ? ' style="display: none;"' : '';
     return `
-      <section class="help-section">
+      <section class="help-section"${idAttr}${styleAttr}>
         <h4><i class="app-icon" data-lucide="${section.icon}"></i> ${this.escapeHtml(section.title)}</h4>
         ${section.introHtml ? `<p class="help-prose">${section.introHtml}</p>` : ''}
         ${bodyHtml}
@@ -656,6 +658,227 @@ export class HelpModalService {
     }
     helpModal.classList.add('active');
     this.app.refreshIcons(helpModal);
+    void this.refreshHelpMcpConfigSection(helpModal);
+  }
+
+  /**
+   * Builds a ready-to-paste MCP server configuration snippet for the chosen external AI editor.
+   */
+  public buildMcpEditorConfig(
+    editorId: string,
+    serverInfo: { scriptPath: string; nodeCommand?: string; platform?: string }
+  ): { configPathHint: string; snippet: string } {
+    const nodeCmd = serverInfo.nodeCommand || 'node';
+    const scriptPath = serverInfo.scriptPath;
+    const platform = serverInfo.platform || 'darwin';
+
+    switch (editorId) {
+      case 'claude-desktop': {
+        const configPath =
+          platform === 'win32'
+            ? '%APPDATA%\\Claude\\claude_desktop_config.json'
+            : platform === 'linux'
+              ? '~/.config/Claude/claude_desktop_config.json'
+              : '~/Library/Application Support/Claude/claude_desktop_config.json';
+        return {
+          configPathHint: `Config file: ${configPath}`,
+          snippet: JSON.stringify(
+            {
+              mcpServers: {
+                mesheditor: {
+                  command: nodeCmd,
+                  args: [scriptPath],
+                },
+              },
+            },
+            null,
+            2
+          ),
+        };
+      }
+      case 'cursor':
+        return {
+          configPathHint: 'Config file: ~/.cursor/mcp.json (global) or .cursor/mcp.json (project)',
+          snippet: JSON.stringify(
+            {
+              mcpServers: {
+                mesheditor: {
+                  command: nodeCmd,
+                  args: [scriptPath],
+                },
+              },
+            },
+            null,
+            2
+          ),
+        };
+      case 'vscode':
+        return {
+          configPathHint: 'Config file: .vscode/mcp.json (workspace) or User Settings (mcp.json)',
+          snippet: JSON.stringify(
+            {
+              servers: {
+                mesheditor: {
+                  type: 'stdio',
+                  command: nodeCmd,
+                  args: [scriptPath],
+                },
+              },
+            },
+            null,
+            2
+          ),
+        };
+      case 'claude-code':
+        return {
+          configPathHint: 'Run this command in your terminal:',
+          snippet: `claude mcp add mesheditor -- ${nodeCmd} "${scriptPath}"`,
+        };
+      case 'codex': {
+        const escapedPath = scriptPath.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+        return {
+          configPathHint: 'Config file: ~/.codex/config.toml',
+          snippet: [
+            '[mcp_servers.mesheditor]',
+            `command = "${nodeCmd}"`,
+            `args = ["${escapedPath}"]`,
+          ].join('\n'),
+        };
+      }
+      case 'antigravity':
+      default:
+        return {
+          configPathHint: 'Config file: ~/.gemini/config/mcp_config.json',
+          snippet: JSON.stringify(
+            {
+              mcpServers: {
+                mesheditor: {
+                  command: nodeCmd,
+                  args: [scriptPath],
+                },
+              },
+            },
+            null,
+            2
+          ),
+        };
+    }
+  }
+
+  /**
+   * Probes the local MCP Bridge (dev build or Electron desktop build).
+   * If available, reveals the interactive MCP config copy section inside Help -> How to Setup AI.
+   * On static web builds without a local bridge, the section stays hidden.
+   */
+  public async refreshHelpMcpConfigSection(helpModal: HTMLElement): Promise<void> {
+    const section = helpModal.querySelector<HTMLElement>('#helpMcpConfigSection');
+    if (!section) return;
+
+    const candidates: string[] = [];
+    if (typeof window !== 'undefined' && window.location?.origin && /^https?:/i.test(window.location.origin)) {
+      if (/localhost|127\.0\.0\.1/i.test(window.location.hostname)) {
+        candidates.push(`${window.location.origin}/api/mcp/status`);
+      }
+    }
+    candidates.push('http://localhost:8787/api/mcp/status');
+
+    let statusData: any = null;
+    for (const url of candidates) {
+      try {
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = controller ? setTimeout(() => controller.abort(), 1500) : null;
+        const res = await fetch(url, {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+          signal: controller?.signal,
+        });
+        if (timer) clearTimeout(timer);
+        if (res.ok) {
+          const parsed = await res.json();
+          if (parsed?.ok && parsed?.serverConfig?.scriptPath && parsed?.serverConfig?.exists) {
+            statusData = parsed;
+            break;
+          }
+        }
+      } catch {
+        // Local bridge not available at this URL
+      }
+    }
+
+    if (!statusData) {
+      section.style.display = 'none';
+      return;
+    }
+
+    section.style.display = '';
+    const select = section.querySelector<HTMLSelectElement>('#helpMcpEditorSelect');
+    const codeEl = section.querySelector<HTMLElement>('#helpMcpConfigCode');
+    const hintEl = section.querySelector<HTMLElement>('#helpMcpConfigPathHint');
+    const badgeEl = section.querySelector<HTMLElement>('#helpMcpBridgeBadge');
+    const copyBtn = section.querySelector<HTMLButtonElement>('#btnCopyHelpMcpConfig');
+
+    const serverInfo = statusData.serverConfig;
+    const relayConnected = Boolean(statusData?.relay?.connected);
+    const buildLabel = serverInfo.isElectron ? 'Desktop Build' : 'Local Dev Build';
+    if (badgeEl) {
+      badgeEl.textContent = `${buildLabel} • MCP Bridge: Online • Live Relay: ${relayConnected ? 'Connected' : 'Standby'}`;
+    }
+
+    const updateSnippet = () => {
+      const editorId = select?.value || 'antigravity';
+      const { configPathHint, snippet } = this.buildMcpEditorConfig(editorId, serverInfo);
+      if (hintEl) hintEl.textContent = configPathHint;
+      if (codeEl) codeEl.textContent = snippet;
+    };
+
+    updateSnippet();
+
+    if (select && !select.dataset.mcpBound) {
+      select.dataset.mcpBound = '1';
+      select.addEventListener('change', updateSnippet);
+    }
+
+    if (copyBtn && !copyBtn.dataset.mcpBound) {
+      copyBtn.dataset.mcpBound = '1';
+      copyBtn.addEventListener('click', async () => {
+        const text = codeEl?.textContent || '';
+        if (!text) return;
+        let copied = false;
+        try {
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            await navigator.clipboard.writeText(text);
+            copied = true;
+          }
+        } catch {
+          copied = false;
+        }
+        if (!copied && typeof document !== 'undefined') {
+          try {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            copied = true;
+          } catch {
+            copied = false;
+          }
+        }
+
+        const originalHtml = copyBtn.innerHTML;
+        copyBtn.innerHTML = copied
+          ? '<i class="app-icon" data-lucide="check"></i> Copied!'
+          : '<i class="app-icon" data-lucide="alert-circle"></i> Copy Failed';
+        this.app.refreshIcons(copyBtn);
+        setTimeout(() => {
+          copyBtn.innerHTML = originalHtml;
+          this.app.refreshIcons(copyBtn);
+        }, 1800);
+      });
+    }
   }
 
   public closeHelpModal(): void {

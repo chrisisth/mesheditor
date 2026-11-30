@@ -16,3 +16,4 @@ export { ExportAndScreenshotService } from './ExportAndScreenshotService';
 export { SceneOutlinerService } from './SceneOutlinerService';
 export { InputAndFileService } from './InputAndFileService';
 export { ModelingPanelUIService } from './ModelingPanelUIService';
+export { MCPRelayService } from './MCPRelayService';

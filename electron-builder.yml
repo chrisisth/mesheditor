@@ -13,11 +13,16 @@ files:
   - dist/**/*
   - electron/**/*
   - scripts/local-ai-bridge.js
+  - scripts/mcp-bridge.js
+  - scripts/mesheditor-mcp-server.js
   - scripts/sync-skills.js
   - skills/**/*
   - build/**/*
   - package.json
   - "!node_modules/**/*"
+
+asarUnpack:
+  - scripts/mesheditor-mcp-server.js
 
 artifactName: "MeshEditor-${version}-${os}-${arch}.${ext}"
 

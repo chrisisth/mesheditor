@@ -48,4 +48,7 @@ export * from './CheckZFightingTool';
 export * from './ManageGaussianSplatTool';
 export * from './MeshToSplatsTool';
 export * from './MiniCadTools';
+export * from './CreateNodeGeometryTool';
+export * from './CreateNodeMaterialTool';
+export * from './BabylonMcpTool';
 
