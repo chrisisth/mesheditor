@@ -191,7 +191,7 @@ describe('Scene Hierarchy Tree, Selection-Aware Operations & Loose Parts Separat
       const chevrons = outliner?.querySelectorAll('.outliner-chevron');
       expect(chevrons?.length).toBeGreaterThan(0);
 
-      // Child meshes should have greater indentation than parent root
+      // Child meshes should have additional guide space while keeping row padding fixed
       const items = Array.from(outliner?.querySelectorAll('.outliner-item') || []) as HTMLElement[];
       const rootItem = items.find((el) => el.textContent?.includes('RootModel'));
       const childItem = items.find((el) => el.textContent?.includes('ChildMeshA'));
@@ -199,9 +199,43 @@ describe('Scene Hierarchy Tree, Selection-Aware Operations & Loose Parts Separat
       expect(rootItem).toBeDefined();
       expect(childItem).toBeDefined();
 
-      const rootPadding = parseInt(rootItem!.style.paddingLeft || '0', 10);
-      const childPadding = parseInt(childItem!.style.paddingLeft || '0', 10);
-      expect(childPadding).toBeGreaterThan(rootPadding);
+      expect(rootItem!.style.paddingLeft).toBe('6px');
+      expect(childItem!.style.paddingLeft).toBe('6px');
+      expect(rootItem!.querySelector('.outliner-depth-guides')?.getAttribute('style')).toContain('width: 0px');
+      expect(childItem!.querySelector('.outliner-depth-guides')?.getAttribute('style')).toContain('width: 12px');
+    });
+
+    it('caps indentation, collapses deep branches by default, and keeps them searchable', () => {
+      let parent: TransformNode | null = null;
+      for (let depth = 0; depth <= 6; depth++) {
+        const node = new TransformNode(`RigNode${depth}`, service.scene);
+        node.parent = parent;
+        parent = node;
+      }
+
+      app.updateOutliner();
+
+      const outliner = container.querySelector('#outlinerTreeContainer') as HTMLElement;
+      expect(outliner.textContent).toContain('RigNode4');
+      expect(outliner.textContent).not.toContain('RigNode5');
+
+      const depthFourRow = outliner.querySelector('.outliner-item[data-depth="4"]') as HTMLElement;
+      expect(depthFourRow.style.paddingLeft).toBe('6px');
+      expect(depthFourRow.querySelector('.outliner-depth-guides')?.getAttribute('style')).toContain('width: 48px');
+      depthFourRow.querySelector('.outliner-chevron')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+      expect(outliner.textContent).toContain('RigNode5');
+      expect(outliner.textContent).not.toContain('RigNode6');
+      const depthFiveName = Array.from(outliner.querySelectorAll('.outliner-item-name')).find(
+        (name) => name.textContent === 'RigNode5',
+      ) as HTMLElement;
+      expect(depthFiveName.title).toBe('RigNode5');
+      expect(depthFiveName.parentElement?.parentElement?.querySelector('.outliner-depth-guides')?.getAttribute('style')).toContain(
+        'width: 48px',
+      );
+
+      app.sceneOutliner.setSearchFilter('RigNode6');
+      expect(outliner.textContent).toContain('RigNode6');
     });
 
     it('deleting a parent node in the hierarchy also deletes all its children and descendants', () => {

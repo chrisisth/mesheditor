@@ -4,7 +4,7 @@ const path = require('path');
 const cssPath = path.resolve(__dirname, '../src/mesheditor.css');
 const outPath = path.resolve(__dirname, '../src/styles.ts');
 
-const css = fs.readFileSync(cssPath, 'utf8');
+const css = fs.readFileSync(cssPath, 'utf8').replace(/\r\n?/g, '\n');
 const ts = `/**
  * Auto-generated inline CSS styles for Mesh Editor.
  * Allows Web Components (<mesh-editor>) and NPM library consumers

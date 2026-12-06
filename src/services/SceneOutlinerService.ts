@@ -2,9 +2,12 @@ import { Material, Mesh, Node, TransformNode } from '@babylonjs/core';
 import { getSplatCount, isGaussianSplatMesh } from '../splatting/GaussianSplatUtils';
 import type { MeshEditorAppHost } from './MeshEditorAppHost';
 
+const MAX_VISIBLE_OUTLINER_DEPTH = 4;
+
 export class SceneOutlinerService {
   public searchFilter: string = '';
   public collapsedNodeIds: Set<string> = new Set<string>();
+  public expandedNodeIds: Set<string> = new Set<string>();
 
   constructor(private readonly app: MeshEditorAppHost) {}
 
@@ -119,17 +122,25 @@ export class SceneOutlinerService {
       const hasChildren = children.length > 0;
       const isGroup = this.app.service.isGroupNode(node);
       const isSelected = this.app.service.selectedNodes.includes(node as any) || this.app.service.selectedMesh === node;
+      const idStr = node.uniqueId.toString();
 
       const isForcedOpen = filter.length > 0;
-      const isCollapsed = !isForcedOpen && this.collapsedNodeIds.has(node.uniqueId.toString());
+      const isDefaultCollapsed = depth >= MAX_VISIBLE_OUTLINER_DEPTH && !this.expandedNodeIds.has(idStr);
+      const isCollapsed = !isForcedOpen && (this.collapsedNodeIds.has(idStr) || isDefaultCollapsed);
       const isExpanded = !isCollapsed;
 
       const row = document.createElement('div');
       row.className = `outliner-item ${isSelected ? 'selected' : ''} ${isGroup ? 'outliner-item-group' : ''}`;
-      row.style.paddingLeft = `${6 + depth * 14}px`;
+      row.dataset.depth = String(depth);
+      row.style.paddingLeft = '6px';
 
       const left = document.createElement('div');
       left.className = 'outliner-item-left';
+
+      const depthGuides = document.createElement('span');
+      depthGuides.className = 'outliner-depth-guides';
+      depthGuides.style.width = `${Math.min(depth, MAX_VISIBLE_OUTLINER_DEPTH) * 12}px`;
+      left.appendChild(depthGuides);
 
       // Chevron or spacer
       if (hasChildren) {
@@ -139,11 +150,12 @@ export class SceneOutlinerService {
         chevron.innerHTML = `<i class="app-icon" data-lucide="${isExpanded ? 'chevron-down' : 'chevron-right'}"></i>`;
         chevron.addEventListener('click', (e) => {
           e.stopPropagation();
-          const idStr = node.uniqueId.toString();
-          if (this.collapsedNodeIds.has(idStr)) {
+          if (isCollapsed) {
             this.collapsedNodeIds.delete(idStr);
+            this.expandedNodeIds.add(idStr);
           } else {
             this.collapsedNodeIds.add(idStr);
+            this.expandedNodeIds.delete(idStr);
           }
           this.updateOutliner();
         });
@@ -175,7 +187,7 @@ export class SceneOutlinerService {
       const name = document.createElement('span');
       name.className = 'outliner-item-name';
       name.textContent = node.name || 'Unnamed';
-      name.title = node.name || '';
+      name.title = node.name || 'Unnamed';
       left.appendChild(name);
 
       // Badges

@@ -521,6 +521,12 @@ mesh-editor {
   transition: box-shadow 0.2s ease;
 }
 
+#dialog-outliner {
+  min-width: 290px;
+  max-width: min(85vw, 760px);
+  resize: horizontal;
+}
+
 .floating-dialog.active-focus {
   border-color: rgba(88, 166, 255, 0.6);
   box-shadow:
@@ -1320,6 +1326,7 @@ body.layout-dock #dialog-outliner,
   bottom: 42px !important;
   width: 350px !important;
   max-height: calc(100% - 108px) !important;
+  resize: none;
   transform: none !important;
   box-shadow: none !important;
   outline: none !important;
@@ -1882,6 +1889,19 @@ body.layout-dock #dialog-outliner .dialog-body,
   min-width: 0;
 }
 
+.outliner-depth-guides {
+  align-self: stretch;
+  flex-shrink: 0;
+  margin: -4px 0;
+  background-image: repeating-linear-gradient(
+    to right,
+    transparent 0,
+    transparent 11px,
+    rgba(255, 255, 255, 0.16) 11px,
+    rgba(255, 255, 255, 0.16) 12px
+  );
+}
+
 .outliner-item-name {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1904,6 +1924,19 @@ body.layout-dock #dialog-outliner .dialog-body,
   display: flex;
   align-items: center;
   gap: 2px;
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: max-width 0.15s ease, opacity 0.15s ease;
+}
+
+.outliner-item:hover .outliner-item-actions,
+.outliner-item:focus-within .outliner-item-actions,
+.outliner-item.selected .outliner-item-actions {
+  max-width: 180px;
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .outliner-btn {

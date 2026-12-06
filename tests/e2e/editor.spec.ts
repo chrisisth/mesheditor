@@ -25,6 +25,34 @@ test.describe('Mesh Editor E2E Tests', () => {
     expect(pageErrors).toHaveLength(0);
   });
 
+  test('outliner dialog can be resized horizontally in floating layout', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.clear();
+      localStorage.setItem('mesheditor_help_assistant_seen', '1');
+    });
+    await page.goto('/');
+
+    await page.locator('#btnDropdownView').click();
+    await page.locator('#btnLayoutFloating').click();
+    await expect(page.locator('#btnLayoutFloating')).toHaveClass(/active/);
+
+    const dialog = page.locator('#dialog-outliner');
+    await expect(dialog).toBeVisible();
+    expect(await dialog.evaluate((element) => getComputedStyle(element).resize)).toBe('horizontal');
+
+    const initialBounds = await dialog.boundingBox();
+    expect(initialBounds).not.toBeNull();
+    await page.mouse.move(initialBounds!.x + initialBounds!.width - 2, initialBounds!.y + initialBounds!.height - 2);
+    await page.mouse.down();
+    await page.mouse.move(initialBounds!.x + initialBounds!.width + 80, initialBounds!.y + initialBounds!.height - 2, {
+      steps: 5,
+    });
+    await page.mouse.up();
+
+    const resizedBounds = await dialog.boundingBox();
+    expect(resizedBounds!.width).toBeGreaterThan(initialBounds!.width + 40);
+  });
+
   test('2. activates all tools by default on first run and creates a 3D primitive via Create Mesh dialog', async ({
     page,
   }) => {
