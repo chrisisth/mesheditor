@@ -733,6 +733,38 @@ describe('MeshEditorService Integration Tests (Babylon NullEngine)', () => {
       );
     });
 
+    it('shows Create Face vertices with distinct colors in selection order', () => {
+      const mesh = createFaceTestMesh();
+      service.selectMesh(mesh);
+      service.setFacetEditMode('vertex');
+      service.beginCreateFaceSelection();
+
+      const getVertexColor = (vertexIndex: number) => {
+        const handle = service.vertexHandles.find(
+          (candidate) => (candidate as any).metadata?.vertexIndex === vertexIndex
+        );
+        return (handle?.material as any).emissiveColor.toHexString().toLowerCase();
+      };
+
+      clickVertexHandle(0, false);
+      clickVertexHandle(1, true);
+      clickVertexHandle(3, true);
+
+      expect([getVertexColor(0), getVertexColor(1), getVertexColor(3)]).toEqual([
+        '#ff4d4d',
+        '#ffd24d',
+        '#53d769',
+      ]);
+
+      service.refreshVertexHandles();
+
+      expect([getVertexColor(0), getVertexColor(1), getVertexColor(3)]).toEqual([
+        '#ff4d4d',
+        '#ffd24d',
+        '#53d769',
+      ]);
+    });
+
     it('creates a consistently wound face from Shift-selected vertices and supports undo/redo', () => {
       const mesh = createFaceTestMesh();
       service.selectMesh(mesh);

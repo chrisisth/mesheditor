@@ -1664,15 +1664,26 @@ export class MeshEditorService {
   }
 
   public refreshVertexHandleColors(): void {
-    const unselectedColor = this.getVertexColor3();
-    const selectedColor = this.getVertexSelectionColor3();
     for (const handle of this.vertexHandles) {
       if (handle.isDisposed() || !(handle.material instanceof StandardMaterial)) continue;
       const indices: number[] = (handle as any).metadata?.vertexIndices || [];
-      const isSelected =
-        this.selectedVertexIndex !== null && indices.includes(this.selectedVertexIndex);
-      handle.material.emissiveColor = (isSelected ? selectedColor : unselectedColor).clone();
+      handle.material.emissiveColor = this.getVertexHandleColor(indices);
     }
+  }
+
+  private getVertexHandleColor(indices: number[]): Color3 {
+    const createFaceSelectionOrder = this.createFaceSelectionActive
+      ? this.selectedFaceVertexIndices.findIndex((index) => indices.includes(index))
+      : -1;
+    const createFaceColors = ['#ff4d4d', '#ffd24d', '#53d769'];
+    if (createFaceSelectionOrder >= 0 && createFaceSelectionOrder < createFaceColors.length) {
+      return Color3.FromHexString(createFaceColors[createFaceSelectionOrder]);
+    }
+
+    const isSelected =
+      (this.selectedVertexIndex !== null && indices.includes(this.selectedVertexIndex)) ||
+      this.selectedFaceVertexIndices.some((index) => indices.includes(index));
+    return (isSelected ? this.getVertexSelectionColor3() : this.getVertexColor3()).clone();
   }
 
   public selectNodes(nodes: TransformNode[], preserveSelection: boolean = false, subMeshId?: number | null): void {
@@ -4686,7 +4697,7 @@ export class MeshEditorService {
 
       const mat = new StandardMaterial(`editor_vh_mat_${group.primaryIndex}`, this.scene);
       mat.disableLighting = true;
-      mat.emissiveColor = (isSelected ? this.getVertexSelectionColor3() : this.getVertexColor3()).clone();
+      mat.emissiveColor = this.getVertexHandleColor(group.indices);
       handle.material = mat;
 
       (handle as any).metadata = {
