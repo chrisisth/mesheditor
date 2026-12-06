@@ -791,6 +791,76 @@ describe('MeshEditorService Integration Tests (Babylon NullEngine)', () => {
       expect(() => service.sculptController.analyzeTopology(mesh)).not.toThrow();
     });
 
+    it('extends byte-packed skin attributes when extruding a facet', () => {
+      const mesh = new Mesh('SkinnedExtrudeMesh', service.scene);
+      mesh.setVerticesData(VertexBuffer.PositionKind, [0, 0, 0, 1, 0, 0, 0, 1, 0]);
+      mesh.setVerticesData(VertexBuffer.NormalKind, [0, 0, 1, 0, 0, 1, 0, 0, 1]);
+      mesh.setVerticesData(VertexBuffer.UVKind, [0, 0, 1, 0, 0, 1]);
+      mesh.setVerticesBuffer(
+        new VertexBuffer(
+          engine,
+          new Uint8Array(12),
+          VertexBuffer.MatricesIndicesKind,
+          false,
+          false,
+          4,
+          false,
+          0,
+          4,
+          VertexBuffer.UNSIGNED_BYTE
+        )
+      );
+      mesh.setVerticesData(
+        VertexBuffer.MatricesWeightsKind,
+        new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]),
+        false,
+        4
+      );
+      mesh.setIndices([0, 1, 2]);
+      service.selectMesh(mesh);
+      service.selectedFaceId = 0;
+
+      expect(() => service.extrudeSelectedFacet(0.5)).not.toThrow();
+
+      expect(mesh.getTotalVertices()).toBe(6);
+      expect(mesh.getVerticesData(VertexBuffer.MatricesIndicesKind)).toHaveLength(24);
+      expect(mesh.getVerticesData(VertexBuffer.MatricesWeightsKind)).toHaveLength(24);
+      expect(mesh.getVertexBuffer(VertexBuffer.MatricesIndicesKind)?.type).toBe(VertexBuffer.UNSIGNED_BYTE);
+    });
+
+    it('extends byte-packed skin attributes when extruding a quad', () => {
+      const mesh = service.createPrimitive(defaultPrimitiveConfig({ shape: 'Box', name: 'SkinnedQuadExtrudeMesh' }));
+      const originalVertexCount = mesh.getTotalVertices();
+      mesh.setVerticesBuffer(
+        new VertexBuffer(
+          engine,
+          new Uint8Array(originalVertexCount * 4),
+          VertexBuffer.MatricesIndicesKind,
+          false,
+          false,
+          4,
+          false,
+          0,
+          4,
+          VertexBuffer.UNSIGNED_BYTE
+        )
+      );
+      const weights = new Float32Array(originalVertexCount * 4);
+      for (let vertexIndex = 0; vertexIndex < originalVertexCount; vertexIndex++) {
+        weights[vertexIndex * 4] = 1;
+      }
+      mesh.setVerticesData(VertexBuffer.MatricesWeightsKind, weights, false, 4);
+      service.selectMesh(mesh);
+      service.selectedFaceId = 0;
+
+      expect(() => service.extrudeSelectedFacet(0.5)).not.toThrow();
+
+      expect(mesh.getTotalVertices()).toBe(originalVertexCount + 4);
+      expect(mesh.getVerticesData(VertexBuffer.MatricesIndicesKind)).toHaveLength((originalVertexCount + 4) * 4);
+      expect(mesh.getVerticesData(VertexBuffer.MatricesWeightsKind)).toHaveLength((originalVertexCount + 4) * 4);
+      expect(mesh.getVertexBuffer(VertexBuffer.MatricesIndicesKind)?.type).toBe(VertexBuffer.UNSIGNED_BYTE);
+    });
+
     it('analyzes topology without reading a stale auxiliary vertex stream', () => {
       const mesh = new Mesh('StaleSkinStreamMesh', service.scene);
       mesh.setVerticesData(VertexBuffer.PositionKind, [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]);

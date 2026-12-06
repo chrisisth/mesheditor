@@ -233,6 +233,34 @@ function setExtendedVertexBuffer(
   );
 }
 
+function extendVertexAttributes(mesh: Mesh, sourceVertexIndices: number[]): void {
+  const positions = mesh.getVerticesData(VertexBuffer.PositionKind);
+  if (!positions || sourceVertexIndices.length === 0) return;
+  const originalVertexCount = Math.floor(positions.length / 3);
+
+  for (const kind of mesh.getVerticesDataKinds()) {
+    if (
+      kind === VertexBuffer.PositionKind ||
+      kind === VertexBuffer.NormalKind ||
+      kind === VertexBuffer.UVKind
+    ) {
+      continue;
+    }
+    const buffer = mesh.getVertexBuffer(kind);
+    if (!buffer || buffer.getIsInstanced()) continue;
+    const stride = buffer.getSize();
+    const data = mesh.getVerticesData(kind);
+    if (!data || stride <= 0 || data.length !== originalVertexCount * stride) continue;
+
+    const values = Array.from(data);
+    for (const vertexIndex of sourceVertexIndices) {
+      const start = vertexIndex * stride;
+      values.push(...Array.from(data.slice(start, start + stride)));
+    }
+    setExtendedVertexBuffer(mesh, kind, buffer, values, stride);
+  }
+}
+
 export class MeshEditorService {
   // Babylon Core
   public canvas: HTMLCanvasElement;
@@ -5173,6 +5201,7 @@ export class MeshEditorService {
         ...side3A, ...side3B
       );
 
+      extendVertexAttributes(mesh, [idx0, idx1, idx2, idx3]);
       mesh.setVerticesData(VertexBuffer.PositionKind, positions);
       mesh.setIndices(indices);
       if (uvs.length > 0) mesh.setVerticesData(VertexBuffer.UVKind, uvs);
@@ -5242,6 +5271,7 @@ export class MeshEditorService {
 
     indices.push(...s0A, ...s0B, ...s1A, ...s1B, ...s2A, ...s2B);
 
+    extendVertexAttributes(mesh, [i0, i1, i2]);
     mesh.setVerticesData(VertexBuffer.PositionKind, positions);
     mesh.setIndices(indices);
     if (uvs.length > 0) mesh.setVerticesData(VertexBuffer.UVKind, uvs);
