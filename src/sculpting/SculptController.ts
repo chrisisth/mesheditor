@@ -2054,8 +2054,13 @@ export class SculptController {
   public analyzeTopology(mesh: Mesh): TopologyAnalysis {
     const vertexCount = mesh.getTotalVertices();
     const triangleCount = mesh.getTotalIndices() > 0 ? mesh.getTotalIndices() / 3 : 0;
-    const vd = VertexData.ExtractFromMesh(mesh);
-    const hasUVs = !!(vd.uvs && vd.uvs.length >= vertexCount * 2);
+    let hasUVs = false;
+    try {
+      const uvs = mesh.getVerticesData(VertexBuffer.UVKind);
+      hasUVs = !!(uvs && uvs.length >= vertexCount * 2);
+    } catch {
+      hasUVs = false;
+    }
 
     let gameReadiness: TopologyAnalysis['gameReadiness'] = 'Standard Game Ready';
     let gameReadinessClass: TopologyAnalysis['gameReadinessClass'] = 'success';

@@ -754,6 +754,69 @@ describe('MeshEditorService Integration Tests (Babylon NullEngine)', () => {
       expect(service.facetEditorActive).toBe(false);
     });
 
+    it('analyzes topology after knife-splitting a mesh with byte-packed skin indices', () => {
+      const mesh = new Mesh('SkinnedKnifeMesh', service.scene);
+      mesh.setVerticesData(VertexBuffer.PositionKind, [0, 0, 0, 1, 0, 0, 0, 1, 0]);
+      mesh.setVerticesData(VertexBuffer.NormalKind, [0, 0, 1, 0, 0, 1, 0, 0, 1]);
+      mesh.setVerticesData(VertexBuffer.UVKind, [0, 0, 1, 0, 0, 1]);
+      mesh.setVerticesBuffer(
+        new VertexBuffer(
+          engine,
+          new Uint8Array(12),
+          VertexBuffer.MatricesIndicesKind,
+          false,
+          false,
+          4,
+          false,
+          0,
+          4,
+          VertexBuffer.UNSIGNED_BYTE
+        )
+      );
+      mesh.setVerticesData(
+        VertexBuffer.MatricesWeightsKind,
+        new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]),
+        false,
+        4
+      );
+      mesh.setIndices([0, 1, 2]);
+      service.selectMesh(mesh);
+      service.selectedFaceId = 0;
+
+      service.knifeSplitFacet();
+
+      expect(mesh.getTotalVertices()).toBe(4);
+      expect(mesh.getVerticesData(VertexBuffer.MatricesIndicesKind)).toHaveLength(16);
+      expect(mesh.getVerticesData(VertexBuffer.MatricesWeightsKind)).toHaveLength(16);
+      expect(() => service.sculptController.analyzeTopology(mesh)).not.toThrow();
+    });
+
+    it('analyzes topology without reading a stale auxiliary vertex stream', () => {
+      const mesh = new Mesh('StaleSkinStreamMesh', service.scene);
+      mesh.setVerticesData(VertexBuffer.PositionKind, [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]);
+      mesh.setVerticesData(VertexBuffer.UVKind, [0, 0, 1, 0, 1, 1, 0, 1]);
+      mesh.setVerticesBuffer(
+        new VertexBuffer(
+          engine,
+          new Uint8Array(12),
+          VertexBuffer.MatricesIndicesKind,
+          false,
+          false,
+          4,
+          false,
+          0,
+          4,
+          VertexBuffer.UNSIGNED_BYTE
+        )
+      );
+      mesh.setIndices([0, 1, 2, 0, 2, 3]);
+
+      const analysis = service.sculptController.analyzeTopology(mesh);
+
+      expect(analysis.vertexCount).toBe(4);
+      expect(analysis.hasUVs).toBe(true);
+    });
+
     it('detects quad faces on cubes and supports quad inset and vertex translation with undo', () => {
       const box = service.createPrimitive(defaultPrimitiveConfig({ shape: 'Box', width: 2, height: 2, depth: 2 }));
       service.selectMesh(box);
