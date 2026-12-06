@@ -1,3 +1,34 @@
+## Fork changes vs. upstream
+
+This fork contains several fixes and editor improvements, with separate upstream-facing branches prepared for clean pull requests. The overview below reflects the branch refs in this checkout; it describes branch contents, not whether a pull request is open or merged.
+
+### Current `main`
+
+- **Safer topology edits:** keeps per-vertex attributes, including packed skinning data, aligned when mesh tools add or change vertices. This covers operations such as knife cuts, extrusion, facets, bevels, UV unwrap, sculpt retopology, and MiniCAD edits, including undo/redo.
+- **Create Face and selection feedback:** creates a triangle from three selected vertices with validation and undo/redo; adds adjustable vertex-handle sizing, improves vertex picking and handle feedback, and previews the hovered face without changing the selection.
+- **More reliable import/export:** avoids exporting editor-only camera and light objects, clears leftover rig/root transforms when loading another file, and supports glTF/GLB export in wireframe mode.
+- **Clearer outliner hierarchy:** improves readability of deeply nested trees while keeping nodes accessible.
+
+### Upstream-facing branches
+
+| Branch | Scope |
+| --- | --- |
+| `Create-Face-upstream` | Create Face from three selected vertices, adjustable vertex-handle sizing, improved vertex picking/handle feedback, face-hover preview, and wireframe glTF/GLB export. Single-commit export of the work developed on `Create-Face`. |
+| `fix/skinning-buffers-topology-edits` | Preserves per-vertex attributes, including packed skinning data, across topology-changing edits and undo/redo. |
+
+These two branches both touch vertex-attribute alignment code. Review that overlap when merging or sequencing the pull requests to avoid applying the same supporting changes twice.
+
+### Additional fixes without a dedicated upstream branch
+
+These changes are already part of this fork's `main`, but they arent ready yet, maybe someone can find a better fix for these:
+
+| Problem | Fix | Current branch |
+| --- | --- | --- |
+| Editor-only cameras or lights could be included in exported models, and rig/root transforms from a previous import could remain after loading another file. | Exclude editor-only objects from exports and reset stale imported transforms. | `Fix-Export`; included in `main`. |
+| Deeply nested outliner hierarchies were difficult to navigate in the  Scene Objects dialog. | Improve tree readability while keeping every node accessible. | `dialog-header-resize`; included in `main`. |
+
+---
+
 # 3D Mesh Editor
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
