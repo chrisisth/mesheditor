@@ -299,6 +299,7 @@ export class MeshEditorService {
   // Model & Selection state
   public currentModelRoot: TransformNode | null = null;
   public importedMeshes: Mesh[] = [];
+  private importedSceneEntities: any[] = [];
   public selectedNodes: TransformNode[] = [];
   public groups: TransformNode[] = [];
   private groupCounter: number = 0;
@@ -9665,6 +9666,15 @@ export class MeshEditorService {
   public shouldExportNode(node: any, selectedOnly: boolean = false): boolean {
     if (!node) return false;
     if (node.isDisposed && node.isDisposed()) return false;
+    if (node === this.camera || node === this.ambientLight || node === this.sunLight) return false;
+    const nodeClassName = String(node.getClassName?.() || '').toLowerCase();
+    const nodeName = node.name || '';
+    if (
+      (nodeClassName.includes('camera') && /^editorCamera(?:_\d+)?$/i.test(nodeName)) ||
+      (nodeClassName.includes('light') && /^(?:ambientLight|sunLight)(?:_\d+)?$/i.test(nodeName))
+    ) {
+      return false;
+    }
     if (this.isEditorHelper(node)) return false;
     if (node.isEnabled && !node.isEnabled(true)) return false;
     if (node instanceof AbstractMesh && !this.importedMeshes.includes(node as Mesh)) return false;
@@ -9820,6 +9830,8 @@ export class MeshEditorService {
           this.gridMesh,
           this.facetHighlightMesh,
           this.selectionProxyNode,
+          ...this.scene.cameras,
+          ...this.scene.lights,
           ...this.scene.meshes,
           ...this.scene.transformNodes,
         ];
@@ -10179,7 +10191,7 @@ export class MeshEditorService {
 
       const result = await SceneLoader.ImportMeshAsync('', 'file:', primaryFile, this.scene);
 
-      this.processLoadedScene(result.meshes as Mesh[]);
+      this.processLoadedScene(result);
 
       // Restore embedded project tool state if loading a .babylon project file
       if (primaryFile.name.toLowerCase().endsWith('.babylon')) {
@@ -10276,6 +10288,7 @@ export class MeshEditorService {
       this.currentFilename = displayName;
       FilesInputStore.FilesToLoad[file.name.toLowerCase()] = file;
       const result = await SceneLoader.ImportMeshAsync('', 'file:', file, this.scene);
+      this.trackImportedSceneEntities(result);
       this.processImportedMeshes(result.meshes as Mesh[], displayName);
 
       if (file.name.toLowerCase().endsWith('.babylon')) {
@@ -10326,7 +10339,7 @@ export class MeshEditorService {
 
         result = await SceneLoader.ImportMeshAsync('', rootUrl, file, this.scene);
       }
-      this.processLoadedScene(result.meshes as Mesh[]);
+      this.processLoadedScene(result);
 
       if (filename.toLowerCase().endsWith('.babylon')) {
         try {
@@ -10370,6 +10383,7 @@ export class MeshEditorService {
 
         result = await SceneLoader.ImportMeshAsync('', rootUrl, file, this.scene);
       }
+      this.trackImportedSceneEntities(result);
       this.processImportedMeshes(result.meshes as Mesh[], filename);
 
       if (filename.toLowerCase().endsWith('.babylon')) {
@@ -10434,7 +10448,34 @@ export class MeshEditorService {
     this.events.onSceneModified?.();
   }
 
-  private processLoadedScene(newMeshes?: Mesh[]): void {
+  private trackImportedSceneEntities(result: any): void {
+    if (!result) return;
+    const entities = [
+      ...(result.meshes || []),
+      ...(result.transformNodes || []),
+      ...(result.cameras || []),
+      ...(result.lights || []),
+      ...(result.skeletons || []),
+      ...(result.particleSystems || []),
+    ];
+    for (const entity of entities) {
+      if (
+        entity &&
+        entity !== this.camera &&
+        entity !== this.ambientLight &&
+        entity !== this.sunLight &&
+        !this.importedSceneEntities.includes(entity)
+      ) {
+        this.importedSceneEntities.push(entity);
+      }
+    }
+  }
+
+  private processLoadedScene(result?: any): void {
+    if (result && !Array.isArray(result)) {
+      this.trackImportedSceneEntities(result);
+    }
+    const newMeshes = Array.isArray(result) ? result : result?.meshes;
     const meshes = (newMeshes || (this.scene.meshes as Mesh[])).filter(
       (m) => !this.isEditorHelper(m) && m !== this.gridMesh
     );
@@ -10612,6 +10653,26 @@ export class MeshEditorService {
       this.currentModelRoot = null;
     }
 
+    for (const entity of this.importedSceneEntities) {
+      const isDisposed =
+        typeof entity?.isDisposed === 'function' ? entity.isDisposed() : entity?.isDisposed === true;
+      if (!isDisposed) entity?.dispose?.();
+    }
+    this.importedSceneEntities = [];
+
+    const orphanedSkeletons = this.scene.skeletons.filter(
+      (skeleton) => !this.scene.meshes.some((mesh) => mesh.skeleton === skeleton && !mesh.isDisposed())
+    );
+    const orphanedSkeletonIds = new Set(orphanedSkeletons.map((skeleton) => skeleton.id));
+    for (const node of this.scene.transformNodes) {
+      if (node.metadata?.isBoneNode && orphanedSkeletonIds.has(node.metadata.skeletonId) && !node.isDisposed()) {
+        node.dispose();
+      }
+    }
+    for (const skeleton of orphanedSkeletons) {
+      skeleton.dispose();
+    }
+
     if (this.voxelPainter && this.voxelPainter.blocks.size > 0) {
       this.voxelPainter.clear();
     }
@@ -10645,6 +10706,7 @@ export class MeshEditorService {
     this.objectUrls.clear();
     this.inMemoryFiles.clear();
 
+    this.scene.activeCamera = this.camera;
     this.resetCamera();
     this.updateStats();
     this.events.onSceneModified?.();

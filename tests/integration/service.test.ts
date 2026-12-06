@@ -1,11 +1,17 @@
 import {
+  DirectionalLight,
+  HemisphericLight,
   Material,
   Mesh,
   MultiMaterial,
   NullEngine,
   PBRMaterial,
   PointerEventTypes,
+  SceneLoader,
+  Skeleton,
   SubMesh,
+  TransformNode,
+  UniversalCamera,
   Vector3,
   VertexBuffer,
   VertexData,
@@ -1732,6 +1738,52 @@ describe('MeshEditorService Integration Tests (Babylon NullEngine)', () => {
   });
 
   describe('10. Babylon Scene & Project State Serialization', () => {
+    it('excludes editor cameras and lights from model exports', () => {
+      const importedCamera = new UniversalCamera('editorCamera_1', Vector3.Zero(), service.scene);
+      const importedAmbientLight = new HemisphericLight('ambientLight_1', Vector3.Up(), service.scene);
+      const importedSunLight = new DirectionalLight('sunLight_1', Vector3.Down(), service.scene);
+
+      expect(service.shouldExportNode(service.camera)).toBe(false);
+      expect(service.shouldExportNode(service.ambientLight)).toBe(false);
+      expect(service.shouldExportNode(service.sunLight)).toBe(false);
+      expect(service.shouldExportNode(importedCamera)).toBe(false);
+      expect(service.shouldExportNode(importedAmbientLight)).toBe(false);
+      expect(service.shouldExportNode(importedSunLight)).toBe(false);
+    });
+
+    it('clears imported rig transform nodes and skeletons when loading another model', async () => {
+      const importedMesh = new Mesh('LoadedMesh', service.scene);
+      const spine = new TransformNode('Spine', service.scene);
+      const skeleton = new Skeleton('LoadedRig', 'loaded-rig', service.scene);
+      const generatedSpine = new TransformNode('SpineGeneratedAfterLoad', service.scene);
+      const generatedSkeleton = new Skeleton('GeneratedRig', 'generated-rig', service.scene);
+      generatedSpine.metadata = { isBoneNode: true, skeletonId: generatedSkeleton.id };
+      importedMesh.skeleton = generatedSkeleton;
+      const importedCamera = new UniversalCamera('editorCamera_1', Vector3.Zero(), service.scene);
+      const importedAmbientLight = new HemisphericLight('ambientLight_1', Vector3.Up(), service.scene);
+      const importedSunLight = new DirectionalLight('sunLight_1', Vector3.Down(), service.scene);
+
+      vi.spyOn(SceneLoader, 'ImportMeshAsync').mockResolvedValue({
+        meshes: [importedMesh],
+        transformNodes: [spine],
+        skeletons: [skeleton],
+        cameras: [importedCamera],
+        lights: [importedAmbientLight, importedSunLight],
+        particleSystems: [],
+      } as any);
+
+      await service.loadFile(new File(['model'], 'model.glb'));
+      service.clearModel();
+
+      expect(spine.isDisposed()).toBe(true);
+      expect(generatedSpine.isDisposed()).toBe(true);
+      expect(service.scene.skeletons).not.toContain(skeleton);
+      expect(service.scene.skeletons).not.toContain(generatedSkeleton);
+      expect(importedCamera.isDisposed()).toBe(true);
+      expect(importedAmbientLight.isDisposed()).toBe(true);
+      expect(importedSunLight.isDisposed()).toBe(true);
+    });
+
     it('exports clean .babylon project JSON excluding helper meshes and preserving tool metadata', async () => {
       // 1. Create a user mesh
       const box = service.createPrimitive(defaultPrimitiveConfig({ shape: 'Box', name: 'UserBox' }));
@@ -1830,6 +1882,9 @@ describe('MeshEditorService Integration Tests (Babylon NullEngine)', () => {
 
       expect(nodeNames).toContain(boxA.name);
       expect(nodeNames).not.toContain(boxB.name);
+      expect(nodeNames).not.toContain(service.camera.name);
+      expect(nodeNames).not.toContain(service.ambientLight.name);
+      expect(nodeNames).not.toContain(service.sunLight.name);
 
       // Verify shouldExportNode directly
       expect(service.shouldExportNode(boxA)).toBe(true);
