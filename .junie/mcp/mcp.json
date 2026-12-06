@@ -1,0 +1,10 @@
+{
+    "mcpServers": {
+        "MeshEditor": {
+            "command": "node",
+            "args": [
+                "I:\\Grafton\\Research\\mesheditor-main\\scripts\\mesheditor-mcp-server.js"
+            ]
+        }
+    }
+}

@@ -19,6 +19,8 @@ import {
   VertexData,
 } from '@babylonjs/core';
 import { MeshEditorService } from '../MeshEditorService';
+import { captureMeshSurfaceSnapshot } from '../geometry/facetSurfaceUtils';
+import { ensureVertexAttributesMatchPositions } from '../geometry/vertexAttributeUtils';
 
 export interface UVAnalysisResult {
   meshName: string;
@@ -478,6 +480,7 @@ export class UVUnwrapController {
     const marginPx = options.marginPx ?? this.marginPx;
     const rotateOptimal = options.rotateOptimal ?? this.rotateOptimal;
 
+    const preSurfaceSnapshot = captureMeshSurfaceSnapshot(mesh);
     const prePositions = Array.from(mesh.getVerticesData(VertexBuffer.PositionKind) || []);
     const preIndices = Array.from(mesh.getIndices() || []);
     const preNormals = Array.from(mesh.getVerticesData(VertexBuffer.NormalKind) || []);
@@ -722,6 +725,7 @@ export class UVUnwrapController {
       vd.colors = newColors;
     }
     vd.applyToMesh(mesh, true);
+    ensureVertexAttributesMatchPositions(mesh, preSurfaceSnapshot);
 
     // Pack the UV islands with uniform texel density and margin padding (suppressed from separate undo)
     const packAnalysis = this.service.runWithoutRecording(() => {
@@ -746,6 +750,7 @@ export class UVUnwrapController {
       ? Array.from(mesh.getVerticesData(VertexBuffer.ColorKind)!)
       : null;
     const postSeams = Array.isArray(mesh.metadata?.uvSeams) ? [...mesh.metadata.uvSeams] : [];
+    const postSurfaceSnapshot = captureMeshSurfaceSnapshot(mesh);
 
     this.service.recordAction({
       name: `UV Unwrap (${mesh.name})`,
@@ -758,6 +763,7 @@ export class UVUnwrapController {
           if (preUVs) uVd.uvs = preUVs;
           if (preColors) uVd.colors = preColors;
           uVd.applyToMesh(mesh, true);
+          ensureVertexAttributesMatchPositions(mesh, preSurfaceSnapshot, true);
           if (!mesh.metadata) mesh.metadata = {};
           mesh.metadata.uvSeams = [...preSeams];
           this.refreshSeamOverlay(mesh);
@@ -773,6 +779,7 @@ export class UVUnwrapController {
           rVd.uvs = postUVs;
           if (postColors) rVd.colors = postColors;
           rVd.applyToMesh(mesh, true);
+          ensureVertexAttributesMatchPositions(mesh, postSurfaceSnapshot, true);
           if (!mesh.metadata) mesh.metadata = {};
           mesh.metadata.uvSeams = [...postSeams];
           this.refreshSeamOverlay(mesh);

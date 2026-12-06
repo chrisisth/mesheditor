@@ -61,6 +61,7 @@ import {
   transformFacetUVs,
 } from './geometry/facetSurfaceUtils';
 import { subdivideCatmullClarkMesh } from './geometry/organicGeometry';
+import { ensureVertexAttributesMatchPositions } from './geometry/vertexAttributeUtils';
 import { ColladaConverter } from './loaders/ColladaConverter';
 import { createProceduralEnvironmentTexture } from './utils/proceduralEnvironment';
 import { GridMaterial, TerrainMaterial } from '@babylonjs/materials';
@@ -3943,12 +3944,15 @@ export class MeshEditorService {
     }
 
     const preBevelSnap = captureMeshSnapshot(mesh);
+    const preBevelSurfaceSnapshot = captureMeshSurfaceSnapshot(mesh);
     const { snapshot: beveledSnap, sharpEdgeCount } = computeBeveledSnapshot(
       ndMeta.unbeveledBaseSnapshot,
       options
     );
 
     restoreMeshSnapshot(mesh, beveledSnap);
+    ensureVertexAttributesMatchPositions(mesh, preBevelSurfaceSnapshot);
+    const postBevelSurfaceSnapshot = captureMeshSurfaceSnapshot(mesh);
     ndMeta.bevel = {
       enabled: options.width > 0,
       width: options.width,
@@ -3962,6 +3966,7 @@ export class MeshEditorService {
       undo: () => {
         if (!mesh.isDisposed()) {
           restoreMeshSnapshot(mesh, preBevelSnap);
+          ensureVertexAttributesMatchPositions(mesh, preBevelSurfaceSnapshot, true);
           this.updateStats();
           this.events.onSceneModified?.();
         }
@@ -3969,6 +3974,7 @@ export class MeshEditorService {
       redo: () => {
         if (!mesh.isDisposed()) {
           restoreMeshSnapshot(mesh, beveledSnap);
+          ensureVertexAttributesMatchPositions(mesh, postBevelSurfaceSnapshot, true);
           this.updateStats();
           this.events.onSceneModified?.();
         }
@@ -3995,7 +4001,10 @@ export class MeshEditorService {
     if (!targetSnap) return false;
 
     const preRevertSnap = captureMeshSnapshot(mesh);
+    const preRevertSurfaceSnapshot = captureMeshSurfaceSnapshot(mesh);
     restoreMeshSnapshot(mesh, targetSnap);
+    ensureVertexAttributesMatchPositions(mesh, preRevertSurfaceSnapshot);
+    const postRevertSurfaceSnapshot = captureMeshSurfaceSnapshot(mesh);
     ndMeta.bevel.enabled = false;
     ndMeta.bevel.width = 0;
 
@@ -4004,6 +4013,7 @@ export class MeshEditorService {
       undo: () => {
         if (!mesh.isDisposed()) {
           restoreMeshSnapshot(mesh, preRevertSnap);
+          ensureVertexAttributesMatchPositions(mesh, preRevertSurfaceSnapshot, true);
           this.updateStats();
           this.events.onSceneModified?.();
         }
@@ -4011,6 +4021,7 @@ export class MeshEditorService {
       redo: () => {
         if (!mesh.isDisposed()) {
           restoreMeshSnapshot(mesh, targetSnap);
+          ensureVertexAttributesMatchPositions(mesh, postRevertSurfaceSnapshot, true);
           this.updateStats();
           this.events.onSceneModified?.();
         }
@@ -4897,6 +4908,7 @@ export class MeshEditorService {
     faceIdBefore: number | null,
     faceIdAfter: number | null
   ): void {
+    ensureVertexAttributesMatchPositions(mesh, beforeSnap);
     const afterSnap = captureMeshSurfaceSnapshot(mesh);
     const applySurfaceState = (snap: MeshSurfaceSnapshot, targetFaceId: number | null) => {
       restoreMeshSurfaceSnapshot(mesh, snap);

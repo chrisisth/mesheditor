@@ -39,6 +39,11 @@
 
 The Mesh Editor employs a **Decentralized Modular Tools Architecture**. Every editor tool is completely self-contained with its TypeScript logic, metadata, in-app help guide, lifecycle hooks, and dedicated EJS view template.
 
+## Mesh Editor MCP
+
+- When a task involves the live editor or scene, check the Mesh Editor MCP connection and use its tools to inspect or operate on the active session where helpful.
+- Treat MCP results as session-specific: confirm the relevant mesh or scene is loaded and selected before drawing conclusions; an empty viewport cannot validate mesh-specific behavior.
+
 ## Dynamic Tools Menu
 
 The **Tools** dropdown menu (`#menuTools`) is **built 100% dynamically** at runtime from registered `ToolInterface` instances via `MeshEditorApp.renderToolsMenu()`.
