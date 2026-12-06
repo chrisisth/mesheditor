@@ -61,6 +61,7 @@ import {
   transformFacetUVs,
 } from './geometry/facetSurfaceUtils';
 import { subdivideCatmullClarkMesh } from './geometry/organicGeometry';
+import { ensureVertexAttributesMatchPositions } from './geometry/vertexAttributeUtils';
 import { ColladaConverter } from './loaders/ColladaConverter';
 import { createProceduralEnvironmentTexture } from './utils/proceduralEnvironment';
 import { GridMaterial, TerrainMaterial } from '@babylonjs/materials';
@@ -166,6 +167,101 @@ import { createZipArchive, ZipEntryInput } from './utils/zipBuilder';
 // Register WebP extension for GLTF serializer
 RegisterEXT_texture_webp();
 
+function setExtendedVertexBuffer(
+  mesh: Mesh,
+  kind: string,
+  source: VertexBuffer,
+  values: number[],
+  stride: number
+): void {
+  let type = source.type;
+  let normalized = source.normalized;
+  let data: Float32Array | Uint8Array | Int8Array | Uint16Array | Int16Array | Uint32Array | Int32Array;
+
+  switch (type) {
+    case VertexBuffer.BYTE:
+      data = Int8Array.from(values, (value) =>
+        normalized ? Math.round(Math.max(-1, Math.min(1, value)) * 127) : Math.round(value)
+      );
+      break;
+    case VertexBuffer.UNSIGNED_BYTE:
+      data = Uint8Array.from(values, (value) =>
+        normalized ? Math.round(Math.max(0, Math.min(1, value)) * 255) : Math.round(value)
+      );
+      break;
+    case VertexBuffer.SHORT:
+      data = Int16Array.from(values, (value) =>
+        normalized ? Math.round(Math.max(-1, Math.min(1, value)) * 32767) : Math.round(value)
+      );
+      break;
+    case VertexBuffer.UNSIGNED_SHORT:
+      data = Uint16Array.from(values, (value) =>
+        normalized ? Math.round(Math.max(0, Math.min(1, value)) * 65535) : Math.round(value)
+      );
+      break;
+    case VertexBuffer.INT:
+      data = Int32Array.from(values, Math.round);
+      break;
+    case VertexBuffer.UNSIGNED_INT:
+      data = Uint32Array.from(values, Math.round);
+      break;
+    case VertexBuffer.HALF_FLOAT:
+      data = Float32Array.from(values);
+      type = VertexBuffer.FLOAT;
+      normalized = false;
+      break;
+    default:
+      data = Float32Array.from(values);
+      type = VertexBuffer.FLOAT;
+      normalized = false;
+      break;
+  }
+
+  mesh.setVerticesBuffer(
+    new VertexBuffer(
+      mesh.getEngine(),
+      data,
+      kind,
+      source.isUpdatable(),
+      false,
+      stride,
+      source.getIsInstanced(),
+      0,
+      stride,
+      type,
+      normalized
+    )
+  );
+}
+
+function extendVertexAttributes(mesh: Mesh, sourceVertexIndices: number[]): void {
+  const positions = mesh.getVerticesData(VertexBuffer.PositionKind);
+  if (!positions || sourceVertexIndices.length === 0) return;
+  const originalVertexCount = Math.floor(positions.length / 3);
+
+  for (const kind of mesh.getVerticesDataKinds()) {
+    if (
+      kind === VertexBuffer.PositionKind ||
+      kind === VertexBuffer.NormalKind ||
+      kind === VertexBuffer.UVKind
+    ) {
+      continue;
+    }
+    const buffer = mesh.getVertexBuffer(kind);
+    if (!buffer || buffer.getIsInstanced()) continue;
+    const stride = buffer.getSize();
+    const data = mesh.getVerticesData(kind);
+    if (!data || stride <= 0 || data.length !== originalVertexCount * stride) continue;
+
+    const values = Array.from(data);
+    for (const vertexIndex of sourceVertexIndices) {
+      const start = vertexIndex * stride;
+      values.push(...Array.from(data.slice(start, start + stride)));
+    }
+    setExtendedVertexBuffer(mesh, kind, buffer, values, stride);
+  }
+}
+
 export class MeshEditorService {
   // Babylon Core
   public canvas: HTMLCanvasElement;
@@ -250,7 +346,15 @@ export class MeshEditorService {
   public facetHighlightMesh: Nullable<LinesMesh> = null;
   public selectedVertexIndex: number | null = null;
   public selectedVertexIndices: number[] = [];
+  public selectedFaceVertexIndices: number[] = [];
+  private hoveredVertexMesh: Mesh | null = null;
+  private hoveredVertexFaceId: number | null = null;
+  private hoveredFaceMesh: Mesh | null = null;
+  private hoveredFaceId: number | null = null;
+  private hoveredFaceHighlightMesh: LinesMesh | null = null;
+  public createFaceSelectionActive: boolean = false;
   public vertexHandles: Mesh[] = [];
+  public vertexHandleSizeMultiplier: number = 1;
   public activeVertexHandle: Mesh | null = null;
   public vertexGizmoNode: TransformNode | null = null;
   public isDraggingVertex: boolean = false;
@@ -945,6 +1049,9 @@ export class MeshEditorService {
           return;
         }
 
+        this.updateHoveredFaceHighlight(pointerInfo);
+        this.updateHoveredVertexHandles(pointerInfo);
+
         if (
           this.isMarqueeCandidate &&
           !this.isAnyGizmoDragging() &&
@@ -1557,15 +1664,26 @@ export class MeshEditorService {
   }
 
   public refreshVertexHandleColors(): void {
-    const unselectedColor = this.getVertexColor3();
-    const selectedColor = this.getVertexSelectionColor3();
     for (const handle of this.vertexHandles) {
       if (handle.isDisposed() || !(handle.material instanceof StandardMaterial)) continue;
       const indices: number[] = (handle as any).metadata?.vertexIndices || [];
-      const isSelected =
-        this.selectedVertexIndex !== null && indices.includes(this.selectedVertexIndex);
-      handle.material.emissiveColor = (isSelected ? selectedColor : unselectedColor).clone();
+      handle.material.emissiveColor = this.getVertexHandleColor(indices);
     }
+  }
+
+  private getVertexHandleColor(indices: number[]): Color3 {
+    const createFaceSelectionOrder = this.createFaceSelectionActive
+      ? this.selectedFaceVertexIndices.findIndex((index) => indices.includes(index))
+      : -1;
+    const createFaceColors = ['#ff4d4d', '#ffd24d', '#53d769'];
+    if (createFaceSelectionOrder >= 0 && createFaceSelectionOrder < createFaceColors.length) {
+      return Color3.FromHexString(createFaceColors[createFaceSelectionOrder]);
+    }
+
+    const isSelected =
+      (this.selectedVertexIndex !== null && indices.includes(this.selectedVertexIndex)) ||
+      this.selectedFaceVertexIndices.some((index) => indices.includes(index));
+    return (isSelected ? this.getVertexSelectionColor3() : this.getVertexColor3()).clone();
   }
 
   public selectNodes(nodes: TransformNode[], preserveSelection: boolean = false, subMeshId?: number | null): void {
@@ -3848,12 +3966,15 @@ export class MeshEditorService {
     }
 
     const preBevelSnap = captureMeshSnapshot(mesh);
+    const preBevelSurfaceSnapshot = captureMeshSurfaceSnapshot(mesh);
     const { snapshot: beveledSnap, sharpEdgeCount } = computeBeveledSnapshot(
       ndMeta.unbeveledBaseSnapshot,
       options
     );
 
     restoreMeshSnapshot(mesh, beveledSnap);
+    ensureVertexAttributesMatchPositions(mesh, preBevelSurfaceSnapshot);
+    const postBevelSurfaceSnapshot = captureMeshSurfaceSnapshot(mesh);
     ndMeta.bevel = {
       enabled: options.width > 0,
       width: options.width,
@@ -3867,6 +3988,7 @@ export class MeshEditorService {
       undo: () => {
         if (!mesh.isDisposed()) {
           restoreMeshSnapshot(mesh, preBevelSnap);
+          ensureVertexAttributesMatchPositions(mesh, preBevelSurfaceSnapshot, true);
           this.updateStats();
           this.events.onSceneModified?.();
         }
@@ -3874,6 +3996,7 @@ export class MeshEditorService {
       redo: () => {
         if (!mesh.isDisposed()) {
           restoreMeshSnapshot(mesh, beveledSnap);
+          ensureVertexAttributesMatchPositions(mesh, postBevelSurfaceSnapshot, true);
           this.updateStats();
           this.events.onSceneModified?.();
         }
@@ -3900,7 +4023,10 @@ export class MeshEditorService {
     if (!targetSnap) return false;
 
     const preRevertSnap = captureMeshSnapshot(mesh);
+    const preRevertSurfaceSnapshot = captureMeshSurfaceSnapshot(mesh);
     restoreMeshSnapshot(mesh, targetSnap);
+    ensureVertexAttributesMatchPositions(mesh, preRevertSurfaceSnapshot);
+    const postRevertSurfaceSnapshot = captureMeshSurfaceSnapshot(mesh);
     ndMeta.bevel.enabled = false;
     ndMeta.bevel.width = 0;
 
@@ -3909,6 +4035,7 @@ export class MeshEditorService {
       undo: () => {
         if (!mesh.isDisposed()) {
           restoreMeshSnapshot(mesh, preRevertSnap);
+          ensureVertexAttributesMatchPositions(mesh, preRevertSurfaceSnapshot, true);
           this.updateStats();
           this.events.onSceneModified?.();
         }
@@ -3916,6 +4043,7 @@ export class MeshEditorService {
       redo: () => {
         if (!mesh.isDisposed()) {
           restoreMeshSnapshot(mesh, targetSnap);
+          ensureVertexAttributesMatchPositions(mesh, postRevertSurfaceSnapshot, true);
           this.updateStats();
           this.events.onSceneModified?.();
         }
@@ -3940,6 +4068,10 @@ export class MeshEditorService {
     }
     this.facetEditorActive = nextActive;
     if (!this.facetEditorActive) {
+      this.createFaceSelectionActive = false;
+      this.hoveredVertexMesh = null;
+      this.hoveredVertexFaceId = null;
+      this.clearHoveredFaceHighlight();
       if (this.facetHighlightMesh) {
         this.facetHighlightMesh.dispose();
         this.facetHighlightMesh = null;
@@ -3976,6 +4108,14 @@ export class MeshEditorService {
 
   public setFacetEditMode(mode: 'face' | 'vertex'): void {
     this.facetEditMode = mode;
+    if (mode !== 'vertex') {
+      this.createFaceSelectionActive = false;
+      this.hoveredVertexMesh = null;
+      this.hoveredVertexFaceId = null;
+    }
+    if (mode !== 'face') {
+      this.clearHoveredFaceHighlight();
+    }
     if (mode === 'vertex') {
       if (this.selectedMesh) {
         this.refreshVertexHandles();
@@ -3995,17 +4135,32 @@ export class MeshEditorService {
   }
 
   public handleFacetPointer(pointerInfo: PointerInfo): void {
-    const pick = pointerInfo.pickInfo;
-    if (!pick || !pick.hit || !pick.pickedMesh) return;
-    const picked = pick.pickedMesh as Mesh;
+    let pick = pointerInfo.pickInfo;
+    let picked = pick?.pickedMesh as Mesh | null | undefined;
+    const additiveSelection = !!(pointerInfo.event as PointerEvent | undefined)?.shiftKey;
 
     // Check if clicked an interactive vertex handle directly
-    if (this.isEditorHelper(picked) && (picked as any).metadata?.vertexIndex !== undefined) {
-      this.selectVertex((picked as any).metadata.vertexIndex);
+    if (picked && this.isEditorHelper(picked) && (picked as any).metadata?.vertexIndex !== undefined) {
+      this.selectVertex((picked as any).metadata.vertexIndex, additiveSelection);
       return;
     }
 
-    if (this.isEditorHelper(picked) || picked === this.gridMesh) return;
+    if (picked && this.isGizmoMesh(picked)) return;
+    if (
+      !pick?.hit ||
+      !picked ||
+      picked === this.facetHighlightMesh
+    ) {
+      pick = this.scene.pick(
+        this.scene.pointerX,
+        this.scene.pointerY,
+        (mesh) => mesh !== this.gridMesh && !this.isEditorHelper(mesh) && mesh.isPickable,
+        false,
+        this.camera
+      );
+      picked = pick?.pickedMesh as Mesh | null | undefined;
+    }
+    if (!pick?.hit || !picked || this.isEditorHelper(picked) || picked === this.gridMesh) return;
 
     if (!this.selectedMesh || this.selectedMesh !== picked) {
       this.selectMesh(picked);
@@ -4013,7 +4168,7 @@ export class MeshEditorService {
 
     if (this.facetEditMode === 'vertex') {
       if (pick.pickedPoint) {
-        this.selectClosestVertex(picked, pick.pickedPoint, pick.faceId);
+        this.selectClosestVertex(picked, pick.pickedPoint, pick.faceId, additiveSelection);
       }
     } else {
       if (pick.faceId !== undefined) {
@@ -4032,11 +4187,106 @@ export class MeshEditorService {
     }
   }
 
-  public selectVertex(vertexIndex: number): void {
+  private updateHoveredVertexHandles(pointerInfo: PointerInfo): void {
+    if (!this.facetEditorActive || this.facetEditMode !== 'vertex' || !this.selectedMesh) return;
+
+    let pick = pointerInfo.pickInfo;
+    if (!pick?.hit || pick.pickedMesh !== this.selectedMesh || !Number.isInteger(pick.faceId)) {
+      pick = this.scene.pick(
+        this.scene.pointerX,
+        this.scene.pointerY,
+        (mesh) => mesh === this.selectedMesh,
+        false,
+        this.camera
+      );
+    }
+
+    const faceId =
+      pick?.hit && pick.pickedMesh === this.selectedMesh && Number.isInteger(pick.faceId) ? pick.faceId! : null;
+    const hoveredMesh = faceId === null ? null : this.selectedMesh;
+    if (this.hoveredVertexMesh === hoveredMesh && this.hoveredVertexFaceId === faceId) return;
+
+    this.hoveredVertexMesh = hoveredMesh;
+    this.hoveredVertexFaceId = faceId;
+    this.refreshVertexHandles();
+  }
+
+  private updateHoveredFaceHighlight(pointerInfo: PointerInfo): void {
+    if (!this.facetEditorActive || this.facetEditMode !== 'face') {
+      this.clearHoveredFaceHighlight();
+      return;
+    }
+
+    let pick = pointerInfo.pickInfo;
+    if (
+      !pick?.hit ||
+      !(pick.pickedMesh instanceof Mesh) ||
+      this.isEditorHelper(pick.pickedMesh) ||
+      !Number.isInteger(pick.faceId)
+    ) {
+      pick = this.scene.pick(
+        this.scene.pointerX,
+        this.scene.pointerY,
+        (mesh) => mesh instanceof Mesh && mesh !== this.gridMesh && !this.isEditorHelper(mesh) && mesh.isPickable,
+        false,
+        this.camera
+      );
+    }
+
+    const mesh = pick?.hit && pick.pickedMesh instanceof Mesh ? pick.pickedMesh : null;
+    const faceId = mesh && Number.isInteger(pick?.faceId) ? pick!.faceId! : null;
+    const indices = mesh?.getIndices();
+    const isValidFace =
+      mesh !== null &&
+      faceId !== null &&
+      faceId >= 0 &&
+      !!indices &&
+      faceId * 3 + 2 < indices.length;
+    const hoveredMesh = isValidFace ? mesh : null;
+    const hoveredFaceId = isValidFace ? faceId : null;
+
+    if (
+      hoveredMesh === this.selectedMesh &&
+      hoveredFaceId !== null &&
+      (hoveredFaceId === this.selectedFaceId ||
+        (!this.facetSingleTriangleMode &&
+          this.selectedFaceId !== null &&
+          this.getQuadFaceInfo(hoveredMesh, hoveredFaceId)?.faceIds.includes(this.selectedFaceId)))
+    ) {
+      this.clearHoveredFaceHighlight();
+      return;
+    }
+
+    if (this.hoveredFaceMesh === hoveredMesh && this.hoveredFaceId === hoveredFaceId) return;
+    this.clearHoveredFaceHighlight();
+    if (!hoveredMesh || hoveredFaceId === null) return;
+
+    const outline = this.createFacetOutline(hoveredMesh, hoveredFaceId, 'editor_facet_hover');
+    if (!outline) return;
+    this.hoveredFaceMesh = hoveredMesh;
+    this.hoveredFaceId = hoveredFaceId;
+    this.hoveredFaceHighlightMesh = outline.mesh;
+    this.hoveredFaceHighlightMesh.color = Color3.FromHexString('#66d9ef');
+  }
+
+  private clearHoveredFaceHighlight(): void {
+    this.hoveredFaceHighlightMesh?.dispose();
+    this.hoveredFaceHighlightMesh = null;
+    this.hoveredFaceMesh = null;
+    this.hoveredFaceId = null;
+  }
+
+  public selectVertex(vertexIndex: number, additiveSelection: boolean = false): void {
     if (!this.selectedMesh) return;
     const mesh = this.selectedMesh;
     const positions = mesh.getVerticesData(VertexBuffer.PositionKind);
-    if (!positions || vertexIndex * 3 + 2 >= positions.length) return;
+    if (!positions || !Number.isInteger(vertexIndex) || vertexIndex < 0 || vertexIndex * 3 + 2 >= positions.length) return;
+
+    if (!additiveSelection) {
+      this.selectedFaceVertexIndices = [vertexIndex];
+    } else if (!this.selectedFaceVertexIndices.includes(vertexIndex)) {
+      this.selectedFaceVertexIndices.push(vertexIndex);
+    }
 
     this.selectedVertexIndex = vertexIndex;
     const targetPos = new Vector3(
@@ -4070,7 +4320,12 @@ export class MeshEditorService {
     );
   }
 
-  public selectClosestVertex(mesh: Mesh, worldPoint: Vector3, faceId?: number): void {
+  public selectClosestVertex(
+    mesh: Mesh,
+    worldPoint: Vector3,
+    faceId?: number,
+    additiveSelection: boolean = false
+  ): void {
     const positions = mesh.getVerticesData(VertexBuffer.PositionKind);
     const indices = mesh.getIndices();
     if (!positions) return;
@@ -4106,15 +4361,216 @@ export class MeshEditorService {
     }
 
     if (closestIdx !== undefined) {
-      this.selectVertex(closestIdx);
+      this.selectVertex(closestIdx, additiveSelection);
     }
   }
 
   public clearVertexSelection(): void {
     this.selectedVertexIndex = null;
     this.selectedVertexIndices = [];
+    this.selectedFaceVertexIndices = [];
     this.detachVertexGizmo();
     this.events.onVertexSelected?.(null);
+  }
+
+  public beginCreateFaceSelection(): boolean {
+    if (!this.selectedMesh || this.selectedMesh.isDisposed()) {
+      this.events.onToast?.('Select a mesh before creating a face.', 'warning');
+      return false;
+    }
+    if (this.facetEditMode !== 'vertex') {
+      this.events.onToast?.('Switch to Vertex Mode to select vertices for a new face.', 'warning');
+      return false;
+    }
+
+    this.createFaceSelectionActive = true;
+    this.refreshVertexHandles();
+    this.events.onToast?.('Nearby vertices are visible. Shift-click three vertices, then click Create Face again.', 'info');
+    return true;
+  }
+
+  public createFaceFromSelectedVertices(): boolean {
+    const mesh = this.selectedMesh;
+    if (!mesh || mesh.isDisposed()) {
+      this.events.onToast?.('Select a mesh before creating a face.', 'warning');
+      return false;
+    }
+    if (this.facetEditMode !== 'vertex') {
+      this.events.onToast?.('Switch to Vertex Mode and select three vertices first.', 'warning');
+      return false;
+    }
+    if (this.selectedFaceVertexIndices.length !== 3) {
+      this.events.onToast?.('Select exactly three vertices to create a face.', 'warning');
+      return false;
+    }
+
+    const positions = mesh.getVerticesData(VertexBuffer.PositionKind);
+    const indices = Array.from(mesh.getIndices() || []);
+    const selected = [...this.selectedFaceVertexIndices];
+    if (
+      !positions ||
+      selected.some((index) => !Number.isInteger(index) || index < 0 || index * 3 + 2 >= positions.length)
+    ) {
+      this.events.onToast?.('The selected vertices are no longer valid.', 'warning');
+      return false;
+    }
+
+    const points = selected.map(
+      (index) => new Vector3(positions[index * 3], positions[index * 3 + 1], positions[index * 3 + 2])
+    );
+    if (points.some((point) => !Number.isFinite(point.x) || !Number.isFinite(point.y) || !Number.isFinite(point.z))) {
+      this.events.onToast?.('The selected vertices do not form a valid triangle.', 'warning');
+      return false;
+    }
+
+    const positionToleranceSquared = 1e-10;
+    if (
+      Vector3.DistanceSquared(points[0], points[1]) <= positionToleranceSquared ||
+      Vector3.DistanceSquared(points[1], points[2]) <= positionToleranceSquared ||
+      Vector3.DistanceSquared(points[2], points[0]) <= positionToleranceSquared
+    ) {
+      this.events.onToast?.('The selected vertices do not form a valid triangle.', 'warning');
+      return false;
+    }
+
+    const edgeScaleSquared = Math.max(
+      Vector3.DistanceSquared(points[0], points[1]),
+      Vector3.DistanceSquared(points[1], points[2]),
+      Vector3.DistanceSquared(points[2], points[0])
+    );
+    const areaVector = Vector3.Cross(points[1].subtract(points[0]), points[2].subtract(points[0]));
+    if (edgeScaleSquared <= 0 || areaVector.lengthSquared() <= edgeScaleSquared * edgeScaleSquared * 1e-12) {
+      this.events.onToast?.('The selected vertices do not form a valid triangle.', 'warning');
+      return false;
+    }
+
+    const samePosition = (a: number, b: number): boolean => {
+      const dx = positions[a * 3] - positions[b * 3];
+      const dy = positions[a * 3 + 1] - positions[b * 3 + 1];
+      const dz = positions[a * 3 + 2] - positions[b * 3 + 2];
+      return dx * dx + dy * dy + dz * dz <= positionToleranceSquared;
+    };
+    for (let faceOffset = 0; faceOffset + 2 < indices.length; faceOffset += 3) {
+      const existingFace = indices.slice(faceOffset, faceOffset + 3);
+      const matched = new Set<number>();
+      const isDuplicate = selected.every((selectedIndex) => {
+        const match = existingFace.findIndex(
+          (existingIndex, corner) => !matched.has(corner) && samePosition(selectedIndex, existingIndex)
+        );
+        if (match < 0) return false;
+        matched.add(match);
+        return true;
+      });
+      if (isDuplicate && matched.size === 3) {
+        this.events.onToast?.('A face already exists between these vertices.', 'warning');
+        return false;
+      }
+    }
+
+    const faceIdBefore = this.selectedFaceId;
+    let orientedIndices: [number, number, number] = [selected[0], selected[1], selected[2]];
+    const candidateEdges: Array<[number, number]> = [[0, 1], [1, 2], [2, 0]];
+    let windingScore = 0;
+    let selectedFaceWindingScore = 0;
+    for (let faceOffset = 0; faceOffset + 2 < indices.length; faceOffset += 3) {
+      const existingFace = indices.slice(faceOffset, faceOffset + 3);
+      let faceWindingScore = 0;
+      for (let edge = 0; edge < 3; edge++) {
+        const start = existingFace[edge];
+        const end = existingFace[(edge + 1) % 3];
+        const startSlot = points.findIndex((point, slot) => {
+          const dx = positions[start * 3] - point.x;
+          const dy = positions[start * 3 + 1] - point.y;
+          const dz = positions[start * 3 + 2] - point.z;
+          return dx * dx + dy * dy + dz * dz <= positionToleranceSquared;
+        });
+        const endSlot = points.findIndex((point) => {
+          const dx = positions[end * 3] - point.x;
+          const dy = positions[end * 3 + 1] - point.y;
+          const dz = positions[end * 3 + 2] - point.z;
+          return dx * dx + dy * dy + dz * dz <= positionToleranceSquared;
+        });
+        if (startSlot < 0 || endSlot < 0 || startSlot === endSlot) continue;
+        const candidateEdge = candidateEdges.find(
+          ([a, b]) => (a === startSlot && b === endSlot) || (a === endSlot && b === startSlot)
+        );
+        if (!candidateEdge) continue;
+        const edgeScore = candidateEdge[0] === startSlot && candidateEdge[1] === endSlot ? -1 : 1;
+        windingScore += edgeScore;
+        faceWindingScore += edgeScore;
+      }
+      if (Math.floor(faceOffset / 3) === faceIdBefore) selectedFaceWindingScore = faceWindingScore;
+    }
+    const preferredWindingScore = selectedFaceWindingScore !== 0 ? selectedFaceWindingScore : windingScore;
+    if (preferredWindingScore < 0) {
+      orientedIndices = [orientedIndices[0], orientedIndices[2], orientedIndices[1]];
+    }
+
+    const sourceMaterialIndex =
+      faceIdBefore !== null && faceIdBefore * 3 + 2 < indices.length
+        ? getFacetMaterialInfo(mesh, faceIdBefore).materialIndex
+        : 0;
+    const beforeSnap = captureMeshSurfaceSnapshot(mesh);
+    const preEditSubMeshContext = this.capturePreEditSubMeshContext(mesh);
+    const newFaceIdBeforeSubMeshRebuild = Math.floor(indices.length / 3);
+    indices.push(...orientedIndices);
+    mesh.setIndices(indices);
+
+    const normals: number[] = [];
+    VertexData.ComputeNormals(Array.from(positions), indices, normals);
+    mesh.setVerticesData(VertexBuffer.NormalKind, normals);
+    mesh.refreshBoundingInfo();
+
+    const explicitTriMaterials = preEditSubMeshContext
+      ? [...preEditSubMeshContext.triMaterials, sourceMaterialIndex]
+      : undefined;
+    const faceIdMap = this.finalizeSubMeshesAfterTopologyEdit(
+      mesh,
+      preEditSubMeshContext,
+      sourceMaterialIndex,
+      undefined,
+      explicitTriMaterials
+    );
+    if (!preEditSubMeshContext) {
+      const oldSubMesh = mesh.subMeshes?.[0];
+      mesh.subMeshes = [];
+      new SubMesh(
+        oldSubMesh?.materialIndex ?? sourceMaterialIndex,
+        oldSubMesh?.verticesStart ?? 0,
+        Math.max(0, mesh.getTotalVertices() - (oldSubMesh?.verticesStart ?? 0)),
+        oldSubMesh?.indexStart ?? 0,
+        indices.length - (oldSubMesh?.indexStart ?? 0),
+        mesh
+      );
+    }
+
+    const newFaceId = faceIdMap?.[newFaceIdBeforeSubMeshRebuild] ?? newFaceIdBeforeSubMeshRebuild;
+    this.selectedFaceId = newFaceId;
+    this.selectedFaceIsQuad = false;
+    this.createFaceSelectionActive = false;
+    this.highlightFace(mesh, newFaceId);
+    const materialInfo = getFacetMaterialInfo(mesh, newFaceId);
+    this.selectedSubMeshId = materialInfo.subMeshIndex;
+    if (this.facetEditMode === 'vertex') {
+      this.refreshVertexHandles();
+    }
+    this.events.onFaceSelected?.(newFaceId, false);
+    this.events.onSelectionChanged?.(this.selectedNodes, mesh, this.selectedSubMeshId);
+    this.recordMeshSurfaceEdit(mesh, 'Create Face', beforeSnap, faceIdBefore, newFaceId);
+    this.events.onSceneModified?.();
+    this.events.onToast?.('Created a triangle from the selected vertices.', 'success');
+    return true;
+  }
+
+  public setVertexHandleSizeMultiplier(multiplier: number): void {
+    if (!Number.isFinite(multiplier)) return;
+    const nextMultiplier = Math.max(0.05, Math.min(2, multiplier));
+    if (nextMultiplier === this.vertexHandleSizeMultiplier) return;
+
+    this.vertexHandleSizeMultiplier = nextMultiplier;
+    if (this.facetEditMode === 'vertex' && this.selectedMesh) {
+      this.refreshVertexHandles();
+    }
   }
 
   public refreshVertexHandles(): void {
@@ -4129,16 +4585,54 @@ export class MeshEditorService {
 
     // Determine target vertex indices to show
     const targetIndices = new Set<number>();
-    if (this.selectedFaceId !== null) {
-      const quad = this.getQuadFaceInfo(mesh, this.selectedFaceId);
+    const indices = mesh.getIndices();
+    const selectedFaceId = this.selectedFaceId;
+    if (selectedFaceId !== null) {
+      const quad = this.getQuadFaceInfo(mesh, selectedFaceId);
       if (quad) {
         quad.quadIndices.forEach((i) => targetIndices.add(i));
       } else {
-        const indices = mesh.getIndices();
-        if (indices && this.selectedFaceId * 3 + 2 < indices.length) {
-          targetIndices.add(indices[this.selectedFaceId * 3]);
-          targetIndices.add(indices[this.selectedFaceId * 3 + 1]);
-          targetIndices.add(indices[this.selectedFaceId * 3 + 2]);
+        if (indices && selectedFaceId * 3 + 2 < indices.length) {
+          targetIndices.add(indices[selectedFaceId * 3]);
+          targetIndices.add(indices[selectedFaceId * 3 + 1]);
+          targetIndices.add(indices[selectedFaceId * 3 + 2]);
+        }
+      }
+
+      if (this.createFaceSelectionActive && indices) {
+        const getPositionKey = (vertexIndex: number): string | null => {
+          const offset = vertexIndex * 3;
+          if (!Number.isInteger(vertexIndex) || vertexIndex < 0 || offset + 2 >= positions.length) return null;
+          return `${positions[offset].toFixed(5)},${positions[offset + 1].toFixed(5)},${positions[offset + 2].toFixed(5)}`;
+        };
+        const getEdgeKey = (start: number, end: number): string | null => {
+          const startKey = getPositionKey(start);
+          const endKey = getPositionKey(end);
+          if (startKey === null || endKey === null) return null;
+          return startKey < endKey ? `${startKey}|${endKey}` : `${endKey}|${startKey}`;
+        };
+        const selectedFaceIds = quad?.faceIds ?? [selectedFaceId];
+        const selectedFaceEdges = new Set<string>();
+
+        for (const faceId of selectedFaceIds) {
+          const offset = faceId * 3;
+          if (offset < 0 || offset + 2 >= indices.length) continue;
+          const faceVertices = [indices[offset], indices[offset + 1], indices[offset + 2]];
+          for (let edge = 0; edge < 3; edge++) {
+            const edgeKey = getEdgeKey(faceVertices[edge], faceVertices[(edge + 1) % 3]);
+            if (edgeKey !== null) selectedFaceEdges.add(edgeKey);
+          }
+        }
+
+        for (let offset = 0; offset + 2 < indices.length && targetIndices.size < 500; offset += 3) {
+          const faceVertices = [indices[offset], indices[offset + 1], indices[offset + 2]];
+          const sharesEdge = faceVertices.some((vertexIndex, corner) => {
+            const edgeKey = getEdgeKey(vertexIndex, faceVertices[(corner + 1) % 3]);
+            return edgeKey !== null && selectedFaceEdges.has(edgeKey);
+          });
+          if (sharesEdge) {
+            faceVertices.forEach((vertexIndex) => targetIndices.add(vertexIndex));
+          }
         }
       }
     } else {
@@ -4146,6 +4640,21 @@ export class MeshEditorService {
       const limit = Math.min(totalVerts, 500);
       for (let i = 0; i < limit; i++) {
         targetIndices.add(i);
+      }
+    }
+
+    if (this.hoveredVertexMesh === mesh && this.hoveredVertexFaceId !== null && indices) {
+      const hoveredFaceId = this.hoveredVertexFaceId;
+      const hoveredQuad = this.facetSingleTriangleMode ? null : this.getQuadFaceInfo(mesh, hoveredFaceId);
+      if (hoveredQuad) {
+        hoveredQuad.quadIndices.forEach((i) => targetIndices.add(i));
+      } else {
+        const offset = hoveredFaceId * 3;
+        if (offset >= 0 && offset + 2 < indices.length) {
+          targetIndices.add(indices[offset]);
+          targetIndices.add(indices[offset + 1]);
+          targetIndices.add(indices[offset + 2]);
+        }
       }
     }
 
@@ -4171,11 +4680,12 @@ export class MeshEditorService {
 
     const ext = mesh.getBoundingInfo().boundingBox.extendSize;
     const diag = Math.max(ext.x, ext.y, ext.z);
-    const diameter = Math.max(0.06, Math.min(0.24, diag * 0.05));
+    const diameter = Math.max(0.06, Math.min(0.24, diag * 0.05)) * this.vertexHandleSizeMultiplier;
 
     for (const group of spatialMap.values()) {
       const isSelected =
-        this.selectedVertexIndex !== null && group.indices.includes(this.selectedVertexIndex);
+        (this.selectedVertexIndex !== null && group.indices.includes(this.selectedVertexIndex)) ||
+        this.selectedFaceVertexIndices.some((index) => group.indices.includes(index));
 
       const handle = MeshBuilder.CreateSphere(
         `editor_vertex_handle_${group.primaryIndex}`,
@@ -4187,7 +4697,7 @@ export class MeshEditorService {
 
       const mat = new StandardMaterial(`editor_vh_mat_${group.primaryIndex}`, this.scene);
       mat.disableLighting = true;
-      mat.emissiveColor = (isSelected ? this.getVertexSelectionColor3() : this.getVertexColor3()).clone();
+      mat.emissiveColor = this.getVertexHandleColor(group.indices);
       handle.material = mat;
 
       (handle as any).metadata = {
@@ -4594,59 +5104,59 @@ export class MeshEditorService {
   }
 
   public highlightFace(mesh: Mesh, faceId: number): void {
+    this.clearHoveredFaceHighlight();
     if (this.facetHighlightMesh) {
       this.facetHighlightMesh.dispose();
       this.facetHighlightMesh = null;
     }
 
-    mesh.computeWorldMatrix(true);
-    const wm = mesh.getWorldMatrix();
-
-    const quad = this.facetSingleTriangleMode ? null : this.getQuadFaceInfo(mesh, faceId);
-    if (quad) {
-      this.selectedFaceIsQuad = true;
-      const [p0, p1, p2, p3] = quad.quadPositions;
-      const w0 = Vector3.TransformCoordinates(p0, wm);
-      const w1 = Vector3.TransformCoordinates(p1, wm);
-      const w2 = Vector3.TransformCoordinates(p2, wm);
-      const w3 = Vector3.TransformCoordinates(p3, wm);
-
-      this.facetHighlightMesh = MeshBuilder.CreateLines(
-        'editor_facet_highlight',
-        { points: [w0, w1, w2, w3, w0] },
-        this.scene
-      );
-    } else {
-      this.selectedFaceIsQuad = false;
-      const indices = mesh.getIndices();
-      const positions = mesh.getVerticesData(VertexBuffer.PositionKind);
-      if (!indices || !positions || faceId * 3 + 2 >= indices.length) return;
-
-      const i0 = indices[faceId * 3];
-      const i1 = indices[faceId * 3 + 1];
-      const i2 = indices[faceId * 3 + 2];
-
-      const p0 = new Vector3(positions[i0 * 3], positions[i0 * 3 + 1], positions[i0 * 3 + 2]);
-      const p1 = new Vector3(positions[i1 * 3], positions[i1 * 3 + 1], positions[i1 * 3 + 2]);
-      const p2 = new Vector3(positions[i2 * 3], positions[i2 * 3 + 1], positions[i2 * 3 + 2]);
-
-      const w0 = Vector3.TransformCoordinates(p0, wm);
-      const w1 = Vector3.TransformCoordinates(p1, wm);
-      const w2 = Vector3.TransformCoordinates(p2, wm);
-
-      this.facetHighlightMesh = MeshBuilder.CreateLines(
-        'editor_facet_highlight',
-        { points: [w0, w1, w2, w0] },
-        this.scene
-      );
+    const outline = this.createFacetOutline(mesh, faceId, 'editor_facet_highlight');
+    this.facetHighlightMesh = outline?.mesh ?? null;
+    this.selectedFaceIsQuad = outline?.isQuad ?? false;
+    if (this.facetHighlightMesh) {
+      this.facetHighlightMesh.color = this.getFaceSelectionColor3();
     }
-
-    this.facetHighlightMesh.color = this.getFaceSelectionColor3();
-    (this.facetHighlightMesh as any).metadata = { isEditorHelper: true };
 
     if (this.facetEditMode === 'vertex') {
       this.refreshVertexHandles();
     }
+  }
+
+  private createFacetOutline(
+    mesh: Mesh,
+    faceId: number,
+    name: string
+  ): { mesh: LinesMesh; isQuad: boolean } | null {
+    if (mesh.isDisposed() || !Number.isInteger(faceId) || faceId < 0) return null;
+
+    mesh.computeWorldMatrix(true);
+    const worldMatrix = mesh.getWorldMatrix();
+    const quad = this.facetSingleTriangleMode ? null : this.getQuadFaceInfo(mesh, faceId);
+    let points: Vector3[];
+
+    if (quad) {
+      points = quad.quadPositions.map((position) => Vector3.TransformCoordinates(position, worldMatrix));
+      points.push(points[0]);
+    } else {
+      const indices = mesh.getIndices();
+      const positions = mesh.getVerticesData(VertexBuffer.PositionKind);
+      if (!indices || !positions || faceId * 3 + 2 >= indices.length) return null;
+
+      const faceIndices = [indices[faceId * 3], indices[faceId * 3 + 1], indices[faceId * 3 + 2]];
+      if (faceIndices.some((index) => !Number.isInteger(index) || index < 0 || index * 3 + 2 >= positions.length)) {
+        return null;
+      }
+      points = faceIndices.map((index) => {
+        const position = new Vector3(positions[index * 3], positions[index * 3 + 1], positions[index * 3 + 2]);
+        return Vector3.TransformCoordinates(position, worldMatrix);
+      });
+      points.push(points[0]);
+    }
+
+    const outline = MeshBuilder.CreateLines(name, { points }, this.scene);
+    outline.isPickable = false;
+    (outline as any).metadata = { isEditorHelper: true };
+    return { mesh: outline, isQuad: !!quad };
   }
 
   private orientTriangle(
@@ -4802,6 +5312,7 @@ export class MeshEditorService {
     faceIdBefore: number | null,
     faceIdAfter: number | null
   ): void {
+    ensureVertexAttributesMatchPositions(mesh, beforeSnap);
     const afterSnap = captureMeshSurfaceSnapshot(mesh);
     const applySurfaceState = (snap: MeshSurfaceSnapshot, targetFaceId: number | null) => {
       restoreMeshSurfaceSnapshot(mesh, snap);
@@ -5045,7 +5556,6 @@ export class MeshEditorService {
     const indices = Array.from(mesh.getIndices() || []);
     const positions = Array.from(mesh.getVerticesData(VertexBuffer.PositionKind) || []);
     const uvs = Array.from(mesh.getVerticesData(VertexBuffer.UVKind) || []);
-
     const quad = this.facetSingleTriangleMode ? null : this.getQuadFaceInfo(mesh, faceId);
 
     if (quad) {
@@ -5107,6 +5617,7 @@ export class MeshEditorService {
         ...side3A, ...side3B
       );
 
+      extendVertexAttributes(mesh, [idx0, idx1, idx2, idx3]);
       mesh.setVerticesData(VertexBuffer.PositionKind, positions);
       mesh.setIndices(indices);
       if (uvs.length > 0) mesh.setVerticesData(VertexBuffer.UVKind, uvs);
@@ -5176,6 +5687,7 @@ export class MeshEditorService {
 
     indices.push(...s0A, ...s0B, ...s1A, ...s1B, ...s2A, ...s2B);
 
+    extendVertexAttributes(mesh, [i0, i1, i2]);
     mesh.setVerticesData(VertexBuffer.PositionKind, positions);
     mesh.setIndices(indices);
     if (uvs.length > 0) mesh.setVerticesData(VertexBuffer.UVKind, uvs);
@@ -5829,6 +6341,27 @@ export class MeshEditorService {
     const indices = Array.from(mesh.getIndices() || []);
     const positions = Array.from(mesh.getVerticesData(VertexBuffer.PositionKind) || []);
     const uvs = Array.from(mesh.getVerticesData(VertexBuffer.UVKind) || []);
+    const vertexAttributes = new Map<
+      string,
+      { buffer: VertexBuffer; stride: number; values: number[] }
+    >();
+    const originalVertexCount = Math.floor(positions.length / 3);
+    for (const kind of mesh.getVerticesDataKinds()) {
+      if (
+        kind === VertexBuffer.PositionKind ||
+        kind === VertexBuffer.NormalKind ||
+        kind === VertexBuffer.UVKind
+      ) {
+        continue;
+      }
+      const buffer = mesh.getVertexBuffer(kind);
+      if (!buffer || buffer.getIsInstanced()) continue;
+      const stride = buffer.getSize();
+      const data = mesh.getVerticesData(kind);
+      if (data && stride > 0 && data.length === originalVertexCount * stride) {
+        vertexAttributes.set(kind, { buffer, stride, values: Array.from(data) });
+      }
+    }
 
     if (faceId * 3 + 2 >= indices.length) return;
 
@@ -5845,27 +6378,96 @@ export class MeshEditorService {
     const d20 = Vector3.Distance(p2, p0);
 
     let m: Vector3;
+    let edgeStart: number;
+    let edgeEnd: number;
     const mIdx = positions.length / 3;
     let triA: [number, number, number];
     let triB: [number, number, number];
 
     if (d01 >= d12 && d01 >= d20) {
       m = p0.add(p1).scale(0.5);
+      edgeStart = i0;
+      edgeEnd = i1;
       triA = [i0, mIdx, i2];
       triB = [mIdx, i1, i2];
     } else if (d12 >= d01 && d12 >= d20) {
       m = p1.add(p2).scale(0.5);
+      edgeStart = i1;
+      edgeEnd = i2;
       triA = [i0, i1, mIdx];
       triB = [i0, mIdx, i2];
     } else {
       m = p2.add(p0).scale(0.5);
+      edgeStart = i2;
+      edgeEnd = i0;
       triA = [i0, i1, mIdx];
       triB = [mIdx, i1, i2];
     }
 
     positions.push(m.x, m.y, m.z);
     if (uvs.length > 0) {
-      uvs.push(((uvs[i0 * 2] ?? 0) + (uvs[i1 * 2] ?? 0)) * 0.5, ((uvs[i0 * 2 + 1] ?? 0) + (uvs[i1 * 2 + 1] ?? 0)) * 0.5);
+      uvs.push(
+        ((uvs[edgeStart * 2] ?? 0) + (uvs[edgeEnd * 2] ?? 0)) * 0.5,
+        ((uvs[edgeStart * 2 + 1] ?? 0) + (uvs[edgeEnd * 2 + 1] ?? 0)) * 0.5
+      );
+    }
+
+    const jointInfluences = new Map<number, number>();
+    const skinAttributePairs = [
+      [VertexBuffer.MatricesIndicesKind, VertexBuffer.MatricesWeightsKind],
+      [VertexBuffer.MatricesIndicesExtraKind, VertexBuffer.MatricesWeightsExtraKind],
+    ] as const;
+    for (const [indicesKind, weightsKind] of skinAttributePairs) {
+      const indexAttribute = vertexAttributes.get(indicesKind);
+      const weightAttribute = vertexAttributes.get(weightsKind);
+      if (!indexAttribute || !weightAttribute) continue;
+      const componentCount = Math.min(indexAttribute.stride, weightAttribute.stride);
+      for (const vertexIndex of [edgeStart, edgeEnd]) {
+        for (let component = 0; component < componentCount; component++) {
+          const weight = weightAttribute.values[vertexIndex * weightAttribute.stride + component] * 0.5;
+          if (weight <= 0) continue;
+          const joint = Math.round(indexAttribute.values[vertexIndex * indexAttribute.stride + component]);
+          jointInfluences.set(joint, (jointInfluences.get(joint) ?? 0) + weight);
+        }
+      }
+    }
+    const influenceCapacity = skinAttributePairs.reduce((capacity, [indicesKind, weightsKind]) => {
+      const indicesStride = vertexAttributes.get(indicesKind)?.stride ?? 0;
+      const weightsStride = vertexAttributes.get(weightsKind)?.stride ?? 0;
+      return capacity + Math.min(indicesStride, weightsStride);
+    }, 0);
+    const sortedInfluences = Array.from(jointInfluences.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, influenceCapacity);
+    const totalInfluenceWeight = sortedInfluences.reduce((sum, [, weight]) => sum + weight, 0);
+    const midpointAttributes = new Map<string, number[]>();
+    let influenceOffset = 0;
+    for (const [indicesKind, weightsKind] of skinAttributePairs) {
+      const indexAttribute = vertexAttributes.get(indicesKind);
+      const weightAttribute = vertexAttributes.get(weightsKind);
+      if (!indexAttribute || !weightAttribute || totalInfluenceWeight <= 0) continue;
+      const componentCount = Math.min(indexAttribute.stride, weightAttribute.stride);
+      const jointValues = new Array(indexAttribute.stride).fill(0);
+      const weightValues = new Array(weightAttribute.stride).fill(0);
+      for (let component = 0; component < componentCount; component++) {
+        const influence = sortedInfluences[influenceOffset + component];
+        if (influence) {
+          jointValues[component] = influence[0];
+          weightValues[component] = influence[1] / totalInfluenceWeight;
+        }
+      }
+      midpointAttributes.set(indicesKind, jointValues);
+      midpointAttributes.set(weightsKind, weightValues);
+      influenceOffset += componentCount;
+    }
+    for (const [kind, attribute] of vertexAttributes) {
+      const midpoint = midpointAttributes.get(kind);
+      const values = midpoint ?? Array.from({ length: attribute.stride }, (_, component) => {
+        const a = attribute.values[edgeStart * attribute.stride + component] ?? 0;
+        const b = attribute.values[edgeEnd * attribute.stride + component] ?? 0;
+        return (a + b) * 0.5;
+      });
+      setExtendedVertexBuffer(mesh, kind, attribute.buffer, [...attribute.values, ...values], attribute.stride);
     }
 
     indices[faceId * 3] = triA[0];
@@ -9097,6 +9699,23 @@ export class MeshEditorService {
     const shouldExport = (node: any) =>
       this.shouldExportNode(node, opts.selectedOnly) &&
       (format === 'babylon' || (!isGaussianSplatMesh(node) && !isGaussianSplatProxyMesh(node)));
+    const originalWireframeMaterialFillModes = new Map<Material, number>();
+    const originalWireframeMeshFillModes = new Map<AbstractMesh, number | null>();
+    if (format === 'glb' || format === 'gltf') {
+      for (const material of this.scene.materials) {
+        if (material.fillMode === Material.WireFrameFillMode) {
+          originalWireframeMaterialFillModes.set(material, material.fillMode);
+          material.fillMode = Material.TriangleFillMode;
+        }
+      }
+      for (const mesh of this.scene.meshes) {
+        const overrideFillMode = (mesh as any).overrideRenderingFillMode as number | null | undefined;
+        if (overrideFillMode === Material.WireFrameFillMode) {
+          originalWireframeMeshFillModes.set(mesh, overrideFillMode);
+          (mesh as any).overrideRenderingFillMode = Material.TriangleFillMode;
+        }
+      }
+    }
 
     try {
       let exportedBlob: Blob | null = null;
@@ -9255,6 +9874,12 @@ export class MeshEditorService {
       this.events.onToast?.(`Export failed: ${err.message || err}`, 'error');
       this.events.onStatusChanged?.('Export error');
     } finally {
+      for (const [material, fillMode] of originalWireframeMaterialFillModes) {
+        material.fillMode = fillMode;
+      }
+      for (const [mesh, fillMode] of originalWireframeMeshFillModes) {
+        (mesh as any).overrideRenderingFillMode = fillMode;
+      }
       this.heightmapController?.restoreMeshesAfterExport();
       this.texturePaintController?.restoreAfterExport();
       this.weightPaintController?.restoreMeshesAfterExport();

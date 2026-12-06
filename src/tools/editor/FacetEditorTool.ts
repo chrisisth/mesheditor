@@ -36,6 +36,7 @@ export class FacetEditorTool extends AbstractEditorTool {
   <li><strong>Relax (V):</strong> Applies Laplacian vertex relaxation to even out polygon proportions.</li>
   <li><strong>Subdivide (K):</strong> Splits selected faces into 4 smaller equilateral subtriangles.</li>
   <li><strong>Sub-D (Shift+S):</strong> Smooth subdivision surface with organic Laplacian curvature smoothing.</li>
+  <li><strong>Create Face:</strong> In Vertex Mode, click a vertex and Shift-click two more, then choose Create Face to add a triangle.</li>
   <li><strong>Invert Normal (N):</strong> Flips polygon winding order to fix inside-out or transparent faces.</li>
   <li><strong>Delete Face (Del):</strong> Removes selected face geometry.</li>
 </ul>
@@ -56,8 +57,8 @@ export class FacetEditorTool extends AbstractEditorTool {
 
 <h4><i class="app-icon" data-lucide="mouse-pointer"></i> Viewport Controls</h4>
 <ul>
-  <li><strong>Face Mode:</strong> Click any face to select. On cubes and planar meshes, adjacent coplanar triangles sharing the same material are paired as a Quad unless <em>Single Tri</em> is enabled.</li>
-  <li><strong>Vertex Mode:</strong> Click interactive sphere handles or click on the mesh to select vertices and drag them with the 3D Move Gizmo.</li>
+  <li><strong>Face Mode:</strong> Hover over a face to preview its outline, then click to select. On cubes and planar meshes, adjacent coplanar triangles sharing the same material are paired as a Quad unless <em>Single Tri</em> is enabled.</li>
+  <li><strong>Vertex Mode:</strong> Move the pointer over a face to reveal its vertex handles. Click a handle or the mesh to select a vertex and drag it with the 3D Move Gizmo; Shift-click adds vertices to the current selection.</li>
   <li><strong>WASD Navigation:</strong> Camera navigation (W, A, S, D, Arrow keys) always works smoothly in the 3D viewport without interfering with modeling tools.</li>
   <li><strong>Keyboard Shortcuts:</strong> Press X, I, C, H, T, K, Shift+A, Shift+E, Shift+S while editing to trigger operations instantly.</li>
 </ul>

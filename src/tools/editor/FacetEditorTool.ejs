@@ -13,7 +13,7 @@
       <button id="btnFacetModeFace" class="facet-mode-btn active" title="Face Selection Mode (Quads &amp; Triangles)">
         <i class="app-icon" data-lucide="box-select"></i> Face
       </button>
-      <button id="btnFacetModeVertex" class="facet-mode-btn" title="Vertex Selection &amp; Translation Mode">
+      <button id="btnFacetModeVertex" class="facet-mode-btn" title="Vertex Mode: Hover a face to reveal its vertex handles">
         <i class="app-icon" data-lucide="circle-dot"></i> Vertex
       </button>
     </div>
@@ -21,6 +21,14 @@
       <i class="app-icon" data-lucide="mouse-pointer"></i>
       <span id="lblFacetPickState">Pick: OFF</span>
     </button>
+  </div>
+
+  <div class="sculpt-slider-row" style="margin: 6px 12px;">
+    <div class="sculpt-slider-header">
+      <label class="sculpt-slider-label" for="facetVertexHandleSize">Vertex Handle Size</label>
+      <span id="facetVertexHandleSizeValue" class="sculpt-slider-val">100%</span>
+    </div>
+    <input id="facetVertexHandleSize" type="range" min="5" max="200" step="5" value="100" class="tool-range" aria-label="Vertex handle size" />
   </div>
 
   <div class="facet-badge-bar">
@@ -77,6 +85,16 @@
       </summary>
 
       <div class="mesh-edit-list">
+      <!-- Create Face -->
+      <div class="mesh-edit-item" id="btnFacetCreateFace" title="Create a triangle from three selected vertices">
+        <div class="mesh-edit-icon-wrap" style="color: #3fb950"><i class="app-icon" data-lucide="triangle"></i></div>
+        <div class="mesh-edit-info">
+          <div class="mesh-edit-name">Create Face</div>
+          <div class="mesh-edit-desc">Hover faces to reveal vertices; Shift-click three, then click again.</div>
+        </div>
+        <div class="mesh-edit-key">3 Vertices</div>
+      </div>
+
       <!-- Extrude -->
       <div class="mesh-edit-item" id="btnFacetExtrude" title="Extrude selected face along normal">
         <div class="mesh-edit-icon-wrap" style="color: #58a6ff"><i class="app-icon" data-lucide="box-select"></i></div>
