@@ -4,6 +4,7 @@ import {
   NullEngine,
   PBRMaterial,
   PointerEventTypes,
+  SubMesh,
   Vector3,
   VertexBuffer,
   VertexData,
@@ -680,6 +681,31 @@ describe('MeshEditorService Integration Tests (Babylon NullEngine)', () => {
   });
 
   describe('7. Facet & Vertex Editing Operations', () => {
+    function createFaceTestMesh(fourthVertex: [number, number, number] = [0, 0, 1]): Mesh {
+      const mesh = new Mesh('CreateFaceTestMesh', service.scene);
+      mesh.setVerticesData(VertexBuffer.PositionKind, [
+        0, 0, 0,
+        1, 0, 0,
+        0, 1, 0,
+        ...fourthVertex,
+      ]);
+      mesh.setIndices([0, 1, 2]);
+      mesh.subMeshes = [];
+      new SubMesh(0, 0, 4, 0, 3, mesh);
+      return mesh;
+    }
+
+    function clickVertexHandle(vertexIndex: number, shiftKey: boolean): void {
+      const handle = service.vertexHandles.find(
+        (candidate) => (candidate as any).metadata?.vertexIndex === vertexIndex
+      );
+      expect(handle).toBeDefined();
+      service.handleFacetPointer({
+        pickInfo: { hit: true, pickedMesh: handle },
+        event: { shiftKey },
+      } as any);
+    }
+
     it('scales vertex handles relative to mesh bounds and refreshes them when the multiplier changes', () => {
       const box = service.createPrimitive(defaultPrimitiveConfig({ shape: 'Box' }));
       service.selectMesh(box);
@@ -704,6 +730,92 @@ describe('MeshEditorService Integration Tests (Babylon NullEngine)', () => {
         0.06 * 0.05,
         3
       );
+    });
+
+    it('creates a consistently wound face from Shift-selected vertices and supports undo/redo', () => {
+      const mesh = createFaceTestMesh();
+      service.selectMesh(mesh);
+      service.setFacetEditMode('vertex');
+
+      clickVertexHandle(0, false);
+      clickVertexHandle(1, true);
+      clickVertexHandle(3, true);
+
+      expect(service.selectedFaceVertexIndices).toEqual([0, 1, 3]);
+      expect(service.createFaceFromSelectedVertices()).toBe(true);
+      expect(Array.from(mesh.getIndices()!)).toEqual([0, 1, 2, 0, 3, 1]);
+      expect(mesh.getVerticesData(VertexBuffer.NormalKind)).toHaveLength(12);
+      expect(mesh.subMeshes[0].indexCount).toBe(6);
+      expect(service.selectedFaceId).toBe(1);
+
+      service.undo();
+      expect(Array.from(mesh.getIndices()!)).toEqual([0, 1, 2]);
+      expect(mesh.subMeshes[0].indexCount).toBe(3);
+
+      service.redo();
+      expect(Array.from(mesh.getIndices()!)).toEqual([0, 1, 2, 0, 3, 1]);
+      expect(mesh.subMeshes[0].indexCount).toBe(6);
+    });
+
+    it('assigns a new face to the selected material group on multi-material meshes', () => {
+      const mesh = new Mesh('CreateFaceMultiMaterialTestMesh', service.scene);
+      mesh.setVerticesData(VertexBuffer.PositionKind, [
+        0, 0, 0,
+        1, 0, 0,
+        0, 1, 0,
+        0, 0, 1,
+        1, 0, 1,
+      ]);
+      mesh.setIndices([0, 1, 2, 0, 3, 4]);
+      mesh.subMeshes = [];
+      const multiMaterial = new MultiMaterial('CreateFaceTestMultiMaterial', service.scene);
+      multiMaterial.subMaterials = [
+        new PBRMaterial('CreateFaceTestMaterial0', service.scene),
+        new PBRMaterial('CreateFaceTestMaterial1', service.scene),
+      ];
+      mesh.material = multiMaterial;
+      new SubMesh(0, 0, 5, 0, 3, mesh);
+      new SubMesh(1, 0, 5, 3, 3, mesh);
+
+      service.selectMesh(mesh);
+      service.setFacetEditMode('vertex');
+      service.selectFace(mesh, 1);
+      expect(service.selectedFaceId).toBe(1);
+      expect(mesh.subMeshes.map((subMesh) => [subMesh.materialIndex, subMesh.indexStart, subMesh.indexCount])).toEqual([
+        [0, 0, 3],
+        [1, 3, 3],
+      ]);
+      service.selectVertex(0);
+      service.selectVertex(3, true);
+      service.selectVertex(1, true);
+
+      expect(service.createFaceFromSelectedVertices()).toBe(true);
+      expect(mesh.subMeshes.map((subMesh) => [subMesh.materialIndex, subMesh.indexCount])).toEqual([
+        [0, 3],
+        [1, 6],
+      ]);
+      expect(Array.from(mesh.getIndices()!).slice(6)).toEqual([0, 1, 3]);
+      expect(mesh.getVerticesData(VertexBuffer.NormalKind)).toHaveLength(15);
+    });
+
+    it('rejects duplicate and degenerate faces without changing the mesh or history', () => {
+      const mesh = createFaceTestMesh([2, 0, 0]);
+      service.selectMesh(mesh);
+      service.setFacetEditMode('vertex');
+      const initialIndices = Array.from(mesh.getIndices()!);
+      const initialUndoCount = service.undoStack.length;
+
+      service.selectVertex(0);
+      service.selectVertex(1, true);
+      service.selectVertex(2, true);
+      expect(service.createFaceFromSelectedVertices()).toBe(false);
+
+      service.selectVertex(0);
+      service.selectVertex(1, true);
+      service.selectVertex(3, true);
+      expect(service.createFaceFromSelectedVertices()).toBe(false);
+      expect(Array.from(mesh.getIndices()!)).toEqual(initialIndices);
+      expect(service.undoStack).toHaveLength(initialUndoCount);
     });
 
     it('toggles facet editor and extrudes, flips, or deletes a selected facet', () => {

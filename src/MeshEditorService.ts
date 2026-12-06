@@ -346,6 +346,7 @@ export class MeshEditorService {
   public facetHighlightMesh: Nullable<LinesMesh> = null;
   public selectedVertexIndex: number | null = null;
   public selectedVertexIndices: number[] = [];
+  public selectedFaceVertexIndices: number[] = [];
   public vertexHandles: Mesh[] = [];
   public vertexHandleSizeMultiplier: number = 1;
   public activeVertexHandle: Mesh | null = null;
@@ -4105,10 +4106,11 @@ export class MeshEditorService {
     const pick = pointerInfo.pickInfo;
     if (!pick || !pick.hit || !pick.pickedMesh) return;
     const picked = pick.pickedMesh as Mesh;
+    const additiveSelection = !!(pointerInfo.event as PointerEvent | undefined)?.shiftKey;
 
     // Check if clicked an interactive vertex handle directly
     if (this.isEditorHelper(picked) && (picked as any).metadata?.vertexIndex !== undefined) {
-      this.selectVertex((picked as any).metadata.vertexIndex);
+      this.selectVertex((picked as any).metadata.vertexIndex, additiveSelection);
       return;
     }
 
@@ -4120,7 +4122,7 @@ export class MeshEditorService {
 
     if (this.facetEditMode === 'vertex') {
       if (pick.pickedPoint) {
-        this.selectClosestVertex(picked, pick.pickedPoint, pick.faceId);
+        this.selectClosestVertex(picked, pick.pickedPoint, pick.faceId, additiveSelection);
       }
     } else {
       if (pick.faceId !== undefined) {
@@ -4139,11 +4141,17 @@ export class MeshEditorService {
     }
   }
 
-  public selectVertex(vertexIndex: number): void {
+  public selectVertex(vertexIndex: number, additiveSelection: boolean = false): void {
     if (!this.selectedMesh) return;
     const mesh = this.selectedMesh;
     const positions = mesh.getVerticesData(VertexBuffer.PositionKind);
-    if (!positions || vertexIndex * 3 + 2 >= positions.length) return;
+    if (!positions || !Number.isInteger(vertexIndex) || vertexIndex < 0 || vertexIndex * 3 + 2 >= positions.length) return;
+
+    if (!additiveSelection) {
+      this.selectedFaceVertexIndices = [vertexIndex];
+    } else if (!this.selectedFaceVertexIndices.includes(vertexIndex)) {
+      this.selectedFaceVertexIndices.push(vertexIndex);
+    }
 
     this.selectedVertexIndex = vertexIndex;
     const targetPos = new Vector3(
@@ -4177,7 +4185,12 @@ export class MeshEditorService {
     );
   }
 
-  public selectClosestVertex(mesh: Mesh, worldPoint: Vector3, faceId?: number): void {
+  public selectClosestVertex(
+    mesh: Mesh,
+    worldPoint: Vector3,
+    faceId?: number,
+    additiveSelection: boolean = false
+  ): void {
     const positions = mesh.getVerticesData(VertexBuffer.PositionKind);
     const indices = mesh.getIndices();
     if (!positions) return;
@@ -4213,15 +4226,185 @@ export class MeshEditorService {
     }
 
     if (closestIdx !== undefined) {
-      this.selectVertex(closestIdx);
+      this.selectVertex(closestIdx, additiveSelection);
     }
   }
 
   public clearVertexSelection(): void {
     this.selectedVertexIndex = null;
     this.selectedVertexIndices = [];
+    this.selectedFaceVertexIndices = [];
     this.detachVertexGizmo();
     this.events.onVertexSelected?.(null);
+  }
+
+  public createFaceFromSelectedVertices(): boolean {
+    const mesh = this.selectedMesh;
+    if (!mesh || mesh.isDisposed()) {
+      this.events.onToast?.('Select a mesh before creating a face.', 'warning');
+      return false;
+    }
+    if (this.facetEditMode !== 'vertex') {
+      this.events.onToast?.('Switch to Vertex Mode and select three vertices first.', 'warning');
+      return false;
+    }
+    if (this.selectedFaceVertexIndices.length !== 3) {
+      this.events.onToast?.('Select exactly three vertices to create a face.', 'warning');
+      return false;
+    }
+
+    const positions = mesh.getVerticesData(VertexBuffer.PositionKind);
+    const indices = Array.from(mesh.getIndices() || []);
+    const selected = [...this.selectedFaceVertexIndices];
+    if (
+      !positions ||
+      selected.some((index) => !Number.isInteger(index) || index < 0 || index * 3 + 2 >= positions.length)
+    ) {
+      this.events.onToast?.('The selected vertices are no longer valid.', 'warning');
+      return false;
+    }
+
+    const points = selected.map(
+      (index) => new Vector3(positions[index * 3], positions[index * 3 + 1], positions[index * 3 + 2])
+    );
+    if (points.some((point) => !Number.isFinite(point.x) || !Number.isFinite(point.y) || !Number.isFinite(point.z))) {
+      this.events.onToast?.('The selected vertices do not form a valid triangle.', 'warning');
+      return false;
+    }
+
+    const positionToleranceSquared = 1e-10;
+    if (
+      Vector3.DistanceSquared(points[0], points[1]) <= positionToleranceSquared ||
+      Vector3.DistanceSquared(points[1], points[2]) <= positionToleranceSquared ||
+      Vector3.DistanceSquared(points[2], points[0]) <= positionToleranceSquared
+    ) {
+      this.events.onToast?.('The selected vertices do not form a valid triangle.', 'warning');
+      return false;
+    }
+
+    const edgeScaleSquared = Math.max(
+      Vector3.DistanceSquared(points[0], points[1]),
+      Vector3.DistanceSquared(points[1], points[2]),
+      Vector3.DistanceSquared(points[2], points[0])
+    );
+    const areaVector = Vector3.Cross(points[1].subtract(points[0]), points[2].subtract(points[0]));
+    if (edgeScaleSquared <= 0 || areaVector.lengthSquared() <= edgeScaleSquared * edgeScaleSquared * 1e-12) {
+      this.events.onToast?.('The selected vertices do not form a valid triangle.', 'warning');
+      return false;
+    }
+
+    const samePosition = (a: number, b: number): boolean => {
+      const dx = positions[a * 3] - positions[b * 3];
+      const dy = positions[a * 3 + 1] - positions[b * 3 + 1];
+      const dz = positions[a * 3 + 2] - positions[b * 3 + 2];
+      return dx * dx + dy * dy + dz * dz <= positionToleranceSquared;
+    };
+    for (let faceOffset = 0; faceOffset + 2 < indices.length; faceOffset += 3) {
+      const existingFace = indices.slice(faceOffset, faceOffset + 3);
+      const matched = new Set<number>();
+      const isDuplicate = selected.every((selectedIndex) => {
+        const match = existingFace.findIndex(
+          (existingIndex, corner) => !matched.has(corner) && samePosition(selectedIndex, existingIndex)
+        );
+        if (match < 0) return false;
+        matched.add(match);
+        return true;
+      });
+      if (isDuplicate && matched.size === 3) {
+        this.events.onToast?.('A face already exists between these vertices.', 'warning');
+        return false;
+      }
+    }
+
+    const faceIdBefore = this.selectedFaceId;
+    let orientedIndices: [number, number, number] = [selected[0], selected[1], selected[2]];
+    const candidateEdges: Array<[number, number]> = [[0, 1], [1, 2], [2, 0]];
+    let windingScore = 0;
+    let selectedFaceWindingScore = 0;
+    for (let faceOffset = 0; faceOffset + 2 < indices.length; faceOffset += 3) {
+      const existingFace = indices.slice(faceOffset, faceOffset + 3);
+      let faceWindingScore = 0;
+      for (let edge = 0; edge < 3; edge++) {
+        const start = existingFace[edge];
+        const end = existingFace[(edge + 1) % 3];
+        const startSlot = points.findIndex((point, slot) => {
+          const dx = positions[start * 3] - point.x;
+          const dy = positions[start * 3 + 1] - point.y;
+          const dz = positions[start * 3 + 2] - point.z;
+          return dx * dx + dy * dy + dz * dz <= positionToleranceSquared;
+        });
+        const endSlot = points.findIndex((point) => {
+          const dx = positions[end * 3] - point.x;
+          const dy = positions[end * 3 + 1] - point.y;
+          const dz = positions[end * 3 + 2] - point.z;
+          return dx * dx + dy * dy + dz * dz <= positionToleranceSquared;
+        });
+        if (startSlot < 0 || endSlot < 0 || startSlot === endSlot) continue;
+        const candidateEdge = candidateEdges.find(
+          ([a, b]) => (a === startSlot && b === endSlot) || (a === endSlot && b === startSlot)
+        );
+        if (!candidateEdge) continue;
+        const edgeScore = candidateEdge[0] === startSlot && candidateEdge[1] === endSlot ? -1 : 1;
+        windingScore += edgeScore;
+        faceWindingScore += edgeScore;
+      }
+      if (Math.floor(faceOffset / 3) === faceIdBefore) selectedFaceWindingScore = faceWindingScore;
+    }
+    const preferredWindingScore = selectedFaceWindingScore !== 0 ? selectedFaceWindingScore : windingScore;
+    if (preferredWindingScore < 0) {
+      orientedIndices = [orientedIndices[0], orientedIndices[2], orientedIndices[1]];
+    }
+
+    const sourceMaterialIndex =
+      faceIdBefore !== null && faceIdBefore * 3 + 2 < indices.length
+        ? getFacetMaterialInfo(mesh, faceIdBefore).materialIndex
+        : 0;
+    const beforeSnap = captureMeshSurfaceSnapshot(mesh);
+    const preEditSubMeshContext = this.capturePreEditSubMeshContext(mesh);
+    const newFaceIdBeforeSubMeshRebuild = Math.floor(indices.length / 3);
+    indices.push(...orientedIndices);
+    mesh.setIndices(indices);
+
+    const normals: number[] = [];
+    VertexData.ComputeNormals(Array.from(positions), indices, normals);
+    mesh.setVerticesData(VertexBuffer.NormalKind, normals);
+    mesh.refreshBoundingInfo();
+
+    const explicitTriMaterials = preEditSubMeshContext
+      ? [...preEditSubMeshContext.triMaterials, sourceMaterialIndex]
+      : undefined;
+    const faceIdMap = this.finalizeSubMeshesAfterTopologyEdit(
+      mesh,
+      preEditSubMeshContext,
+      sourceMaterialIndex,
+      undefined,
+      explicitTriMaterials
+    );
+    if (!preEditSubMeshContext) {
+      const oldSubMesh = mesh.subMeshes?.[0];
+      mesh.subMeshes = [];
+      new SubMesh(
+        oldSubMesh?.materialIndex ?? sourceMaterialIndex,
+        oldSubMesh?.verticesStart ?? 0,
+        Math.max(0, mesh.getTotalVertices() - (oldSubMesh?.verticesStart ?? 0)),
+        oldSubMesh?.indexStart ?? 0,
+        indices.length - (oldSubMesh?.indexStart ?? 0),
+        mesh
+      );
+    }
+
+    const newFaceId = faceIdMap?.[newFaceIdBeforeSubMeshRebuild] ?? newFaceIdBeforeSubMeshRebuild;
+    this.selectedFaceId = newFaceId;
+    this.selectedFaceIsQuad = false;
+    this.highlightFace(mesh, newFaceId);
+    const materialInfo = getFacetMaterialInfo(mesh, newFaceId);
+    this.selectedSubMeshId = materialInfo.subMeshIndex;
+    this.events.onFaceSelected?.(newFaceId, false);
+    this.events.onSelectionChanged?.(this.selectedNodes, mesh, this.selectedSubMeshId);
+    this.recordMeshSurfaceEdit(mesh, 'Create Face', beforeSnap, faceIdBefore, newFaceId);
+    this.events.onSceneModified?.();
+    this.events.onToast?.('Created a triangle from the selected vertices.', 'success');
+    return true;
   }
 
   public setVertexHandleSizeMultiplier(multiplier: number): void {
@@ -4293,7 +4476,8 @@ export class MeshEditorService {
 
     for (const group of spatialMap.values()) {
       const isSelected =
-        this.selectedVertexIndex !== null && group.indices.includes(this.selectedVertexIndex);
+        (this.selectedVertexIndex !== null && group.indices.includes(this.selectedVertexIndex)) ||
+        this.selectedFaceVertexIndices.some((index) => group.indices.includes(index));
 
       const handle = MeshBuilder.CreateSphere(
         `editor_vertex_handle_${group.primaryIndex}`,

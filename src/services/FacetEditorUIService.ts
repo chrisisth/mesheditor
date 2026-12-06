@@ -99,7 +99,9 @@ export class FacetEditorUIService {
     this.app.service.events.onVertexSelected = (vertexIndex: number | null, pos?: Vector3) => {
       if (vertexIndex !== null && pos) {
         if (badge) {
-          badge.textContent = `Vertex #${vertexIndex} selected`;
+          const selectedCount = this.app.service.selectedFaceVertexIndices.length;
+          badge.textContent =
+            selectedCount > 1 ? `${selectedCount} vertices selected` : `Vertex #${vertexIndex} selected`;
           badge.classList.add('active');
         }
         if (coordsStrip) coordsStrip.style.display = 'flex';
@@ -237,6 +239,9 @@ export class FacetEditorUIService {
     });
 
     this.app.getElement('btnFacetExtrude')?.addEventListener('click', () => this.app.facetParams.extrudeNow());
+    this.app.getElement('btnFacetCreateFace')?.addEventListener('click', () => {
+      this.app.service.createFaceFromSelectedVertices();
+    });
     this.app.getElement('btnFacetInset')?.addEventListener('click', () => this.app.facetParams.insetNow());
     this.app.getElement('btnFacetArc')?.addEventListener('click', () => this.app.facetParams.arcNow());
     this.app.getElement('btnFacetKnife')?.addEventListener('click', () => this.app.facetParams.knifeNow());
