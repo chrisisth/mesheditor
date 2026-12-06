@@ -754,6 +754,374 @@ describe('MeshEditorService Integration Tests (Babylon NullEngine)', () => {
       expect(service.facetEditorActive).toBe(false);
     });
 
+    it('keeps packed and custom vertex attributes aligned across surface topology tools', () => {
+      const topologyEdits: Array<{ name: string; run: (mesh: Mesh) => void }> = [
+        { name: 'extrude', run: () => service.extrudeSelectedFacet(0.2) },
+        { name: 'inset', run: () => service.insetSelectedFacet(0.2) },
+        { name: 'subdivide face', run: () => service.subdivideSelectedFacet() },
+        { name: 'subdivide mesh', run: (mesh) => service.subdivideMesh(mesh) },
+        { name: 'solidify face', run: (mesh) => service.solidifyMeshOrFacet(0.2, true, mesh) },
+        { name: 'solidify mesh', run: (mesh) => service.solidifyMeshOrFacet(0.2, false, mesh) },
+        { name: 'bevel', run: () => service.bevelSelectedFacet(0.1) },
+        { name: 'arc', run: () => service.arcSelectedFacet(2, 0.2) },
+        { name: 'knife split', run: () => service.knifeSplitFacet() },
+        { name: 'cut through', run: () => service.cutThroughSelectedFacet(0.2) },
+        { name: 'array face', run: () => service.arraySelectedFacetOrMesh(1, 1, 0, 0) },
+      ];
+
+      for (const edit of topologyEdits) {
+        const mesh = service.createPrimitive(defaultPrimitiveConfig({ shape: 'Box' }));
+        const vertexCount = mesh.getTotalVertices();
+        const skinIndices = new Uint8Array(vertexCount * 4);
+        const skinWeights = new Uint8Array(vertexCount * 4);
+        for (let vertex = 0; vertex < vertexCount; vertex++) {
+          skinIndices[vertex * 4] = vertex % 4;
+          skinWeights[vertex * 4] = 255;
+        }
+        mesh.setVerticesBuffer(
+          new VertexBuffer(
+            engine,
+            skinIndices,
+            VertexBuffer.MatricesIndicesKind,
+            false,
+            false,
+            4,
+            false,
+            0,
+            4,
+            VertexBuffer.UNSIGNED_BYTE
+          )
+        );
+        mesh.setVerticesBuffer(
+          new VertexBuffer(
+            engine,
+            skinWeights,
+            VertexBuffer.MatricesWeightsKind,
+            false,
+            false,
+            4,
+            false,
+            0,
+            4,
+            VertexBuffer.UNSIGNED_BYTE,
+            true
+          )
+        );
+        mesh.setVerticesBuffer(
+          new VertexBuffer(
+            engine,
+            Float32Array.from({ length: vertexCount * 2 }, (_, index) => index),
+            'customData',
+            false,
+            false,
+            2
+          )
+        );
+        service.selectMesh(mesh);
+        service.selectedFaceId = 0;
+
+        expect(() => edit.run(mesh), edit.name).not.toThrow();
+        expect(mesh.getVerticesData(VertexBuffer.MatricesIndicesKind), edit.name).toHaveLength(
+          mesh.getTotalVertices() * 4
+        );
+        expect(mesh.getVerticesData(VertexBuffer.MatricesWeightsKind), edit.name).toHaveLength(
+          mesh.getTotalVertices() * 4
+        );
+        expect(mesh.getVerticesData('customData'), edit.name).toHaveLength(mesh.getTotalVertices() * 2);
+        expect(mesh.getVertexBuffer(VertexBuffer.MatricesIndicesKind)?.type, edit.name).toBe(
+          VertexBuffer.UNSIGNED_BYTE
+        );
+        expect(mesh.getVertexBuffer(VertexBuffer.MatricesWeightsKind)?.type, edit.name).toBe(
+          VertexBuffer.UNSIGNED_BYTE
+        );
+      }
+    });
+
+    it('keeps packed and custom vertex attributes aligned when UV unwrapping splits a seam', () => {
+      const mesh = new Mesh('UvSeamAttributeMesh', service.scene);
+      mesh.setVerticesData(VertexBuffer.PositionKind, [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]);
+      mesh.setVerticesData(VertexBuffer.NormalKind, [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]);
+      mesh.setVerticesData(VertexBuffer.UVKind, [0, 0, 1, 0, 1, 1, 0, 1]);
+      mesh.setIndices([0, 1, 2, 0, 2, 3]);
+      mesh.setVerticesBuffer(
+        new VertexBuffer(
+          engine,
+          new Uint8Array(16),
+          VertexBuffer.MatricesIndicesKind,
+          false,
+          false,
+          4,
+          false,
+          0,
+          4,
+          VertexBuffer.UNSIGNED_BYTE
+        )
+      );
+      mesh.setVerticesBuffer(
+        new VertexBuffer(
+          engine,
+          Float32Array.from([10, 11, 20, 21, 30, 31, 40, 41]),
+          'customData',
+          false,
+          false,
+          2
+        )
+      );
+      mesh.metadata = { uvSeams: ['0_2'] };
+
+      service.uvUnwrapController.unwrapMesh(mesh, { method: 'smart_seams', textureResolution: 128 });
+
+      expect(mesh.getTotalVertices()).toBeGreaterThan(4);
+      expect(() => mesh.getVerticesData(VertexBuffer.MatricesIndicesKind)).not.toThrow();
+      expect(mesh.getVerticesData(VertexBuffer.MatricesIndicesKind)).toHaveLength(
+        mesh.getTotalVertices() * 4
+      );
+      expect(() => mesh.getVerticesData('customData')).not.toThrow();
+      const unwrappedCustomData = Array.from(mesh.getVerticesData('customData') || []);
+      expect(unwrappedCustomData).toHaveLength(mesh.getTotalVertices() * 2);
+
+      service.undo();
+      expect(mesh.getTotalVertices()).toBe(4);
+      expect(Array.from(mesh.getVerticesData('customData') || [])).toEqual([
+        10, 11, 20, 21, 30, 31, 40, 41,
+      ]);
+
+      service.redo();
+      expect(mesh.getTotalVertices()).toBeGreaterThan(4);
+      expect(Array.from(mesh.getVerticesData('customData') || [])).toEqual(unwrappedCustomData);
+    });
+
+    it('keeps packed and custom vertex attributes aligned for modifier bevel undo and redo', () => {
+      const mesh = service.createPrimitive(defaultPrimitiveConfig({ shape: 'Box' }));
+      const originalVertexCount = mesh.getTotalVertices();
+      mesh.setVerticesBuffer(
+        new VertexBuffer(
+          engine,
+          new Uint8Array(originalVertexCount * 4),
+          VertexBuffer.MatricesIndicesKind,
+          false,
+          false,
+          4,
+          false,
+          0,
+          4,
+          VertexBuffer.UNSIGNED_BYTE
+        )
+      );
+      mesh.setVerticesBuffer(
+        new VertexBuffer(
+          engine,
+          Float32Array.from({ length: originalVertexCount * 2 }, (_, index) => index),
+          'customData',
+          false,
+          false,
+          2
+        )
+      );
+
+      service.applyNonDestructiveBevel(mesh, { width: 0.1, segments: 2, angleThresholdDeg: 30 });
+      expect(mesh.getTotalVertices()).toBeGreaterThan(originalVertexCount);
+      expect(mesh.getVerticesData(VertexBuffer.MatricesIndicesKind)).toHaveLength(
+        mesh.getTotalVertices() * 4
+      );
+      expect(mesh.getVerticesData('customData')).toHaveLength(mesh.getTotalVertices() * 2);
+      expect(mesh.getVertexBuffer(VertexBuffer.MatricesIndicesKind)?.type).toBe(
+        VertexBuffer.UNSIGNED_BYTE
+      );
+
+      service.undo();
+      expect(mesh.getTotalVertices()).toBe(originalVertexCount);
+      expect(mesh.getVerticesData(VertexBuffer.MatricesIndicesKind)).toHaveLength(
+        originalVertexCount * 4
+      );
+      service.redo();
+      expect(mesh.getVerticesData(VertexBuffer.MatricesIndicesKind)).toHaveLength(
+        mesh.getTotalVertices() * 4
+      );
+    });
+
+    it('keeps auxiliary vertex streams aligned through MiniCAD recipe rebuild history', () => {
+      const mesh = service.createPrimitive(defaultPrimitiveConfig({ shape: 'Box' }));
+      const originalVertexCount = mesh.getTotalVertices();
+      const customData = Float32Array.from(
+        { length: originalVertexCount * 2 },
+        (_, index) => index + 1
+      );
+      mesh.setVerticesBuffer(
+        new VertexBuffer(
+          engine,
+          new Uint8Array(originalVertexCount * 4),
+          VertexBuffer.MatricesIndicesKind,
+          false,
+          false,
+          4,
+          false,
+          0,
+          4,
+          VertexBuffer.UNSIGNED_BYTE
+        )
+      );
+      mesh.setVerticesBuffer(new VertexBuffer(engine, customData, 'customData', false, false, 2));
+
+      service.miniCadController.setBevelOnMesh(mesh, 2, 2, 30);
+      expect(mesh.getTotalVertices()).toBeGreaterThan(originalVertexCount);
+      expect(mesh.getVerticesData(VertexBuffer.MatricesIndicesKind)).toHaveLength(
+        mesh.getTotalVertices() * 4
+      );
+      expect(mesh.getVerticesData('customData')).toHaveLength(mesh.getTotalVertices() * 2);
+      expect(mesh.getVertexBuffer(VertexBuffer.MatricesIndicesKind)?.type).toBe(
+        VertexBuffer.UNSIGNED_BYTE
+      );
+
+      service.undo();
+      expect(mesh.getTotalVertices()).toBe(originalVertexCount);
+      expect(Array.from(mesh.getVerticesData('customData') || [])).toEqual(Array.from(customData));
+      expect(mesh.getVertexBuffer(VertexBuffer.MatricesIndicesKind)?.type).toBe(
+        VertexBuffer.UNSIGNED_BYTE
+      );
+      service.redo();
+      expect(mesh.getVerticesData(VertexBuffer.MatricesIndicesKind)).toHaveLength(
+        mesh.getTotalVertices() * 4
+      );
+      expect(mesh.getVerticesData('customData')).toHaveLength(mesh.getTotalVertices() * 2);
+      expect(mesh.getVertexBuffer(VertexBuffer.MatricesIndicesKind)?.type).toBe(
+        VertexBuffer.UNSIGNED_BYTE
+      );
+    });
+
+    it('analyzes topology after knife-splitting a mesh with byte-packed skin indices', () => {
+      const mesh = new Mesh('SkinnedKnifeMesh', service.scene);
+      mesh.setVerticesData(VertexBuffer.PositionKind, [0, 0, 0, 1, 0, 0, 0, 1, 0]);
+      mesh.setVerticesData(VertexBuffer.NormalKind, [0, 0, 1, 0, 0, 1, 0, 0, 1]);
+      mesh.setVerticesData(VertexBuffer.UVKind, [0, 0, 1, 0, 0, 1]);
+      mesh.setVerticesBuffer(
+        new VertexBuffer(
+          engine,
+          new Uint8Array(12),
+          VertexBuffer.MatricesIndicesKind,
+          false,
+          false,
+          4,
+          false,
+          0,
+          4,
+          VertexBuffer.UNSIGNED_BYTE
+        )
+      );
+      mesh.setVerticesData(
+        VertexBuffer.MatricesWeightsKind,
+        new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]),
+        false,
+        4
+      );
+      mesh.setIndices([0, 1, 2]);
+      service.selectMesh(mesh);
+      service.selectedFaceId = 0;
+
+      service.knifeSplitFacet();
+
+      expect(mesh.getTotalVertices()).toBe(4);
+      expect(mesh.getVerticesData(VertexBuffer.MatricesIndicesKind)).toHaveLength(16);
+      expect(mesh.getVerticesData(VertexBuffer.MatricesWeightsKind)).toHaveLength(16);
+      expect(() => service.sculptController.analyzeTopology(mesh)).not.toThrow();
+    });
+
+    it('extends byte-packed skin attributes when extruding a facet', () => {
+      const mesh = new Mesh('SkinnedExtrudeMesh', service.scene);
+      mesh.setVerticesData(VertexBuffer.PositionKind, [0, 0, 0, 1, 0, 0, 0, 1, 0]);
+      mesh.setVerticesData(VertexBuffer.NormalKind, [0, 0, 1, 0, 0, 1, 0, 0, 1]);
+      mesh.setVerticesData(VertexBuffer.UVKind, [0, 0, 1, 0, 0, 1]);
+      mesh.setVerticesBuffer(
+        new VertexBuffer(
+          engine,
+          new Uint8Array(12),
+          VertexBuffer.MatricesIndicesKind,
+          false,
+          false,
+          4,
+          false,
+          0,
+          4,
+          VertexBuffer.UNSIGNED_BYTE
+        )
+      );
+      mesh.setVerticesData(
+        VertexBuffer.MatricesWeightsKind,
+        new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]),
+        false,
+        4
+      );
+      mesh.setIndices([0, 1, 2]);
+      service.selectMesh(mesh);
+      service.selectedFaceId = 0;
+
+      expect(() => service.extrudeSelectedFacet(0.5)).not.toThrow();
+
+      expect(mesh.getTotalVertices()).toBe(6);
+      expect(mesh.getVerticesData(VertexBuffer.MatricesIndicesKind)).toHaveLength(24);
+      expect(mesh.getVerticesData(VertexBuffer.MatricesWeightsKind)).toHaveLength(24);
+      expect(mesh.getVertexBuffer(VertexBuffer.MatricesIndicesKind)?.type).toBe(VertexBuffer.UNSIGNED_BYTE);
+    });
+
+    it('extends byte-packed skin attributes when extruding a quad', () => {
+      const mesh = service.createPrimitive(defaultPrimitiveConfig({ shape: 'Box', name: 'SkinnedQuadExtrudeMesh' }));
+      const originalVertexCount = mesh.getTotalVertices();
+      mesh.setVerticesBuffer(
+        new VertexBuffer(
+          engine,
+          new Uint8Array(originalVertexCount * 4),
+          VertexBuffer.MatricesIndicesKind,
+          false,
+          false,
+          4,
+          false,
+          0,
+          4,
+          VertexBuffer.UNSIGNED_BYTE
+        )
+      );
+      const weights = new Float32Array(originalVertexCount * 4);
+      for (let vertexIndex = 0; vertexIndex < originalVertexCount; vertexIndex++) {
+        weights[vertexIndex * 4] = 1;
+      }
+      mesh.setVerticesData(VertexBuffer.MatricesWeightsKind, weights, false, 4);
+      service.selectMesh(mesh);
+      service.selectedFaceId = 0;
+
+      expect(() => service.extrudeSelectedFacet(0.5)).not.toThrow();
+
+      expect(mesh.getTotalVertices()).toBe(originalVertexCount + 4);
+      expect(mesh.getVerticesData(VertexBuffer.MatricesIndicesKind)).toHaveLength((originalVertexCount + 4) * 4);
+      expect(mesh.getVerticesData(VertexBuffer.MatricesWeightsKind)).toHaveLength((originalVertexCount + 4) * 4);
+      expect(mesh.getVertexBuffer(VertexBuffer.MatricesIndicesKind)?.type).toBe(VertexBuffer.UNSIGNED_BYTE);
+    });
+
+    it('analyzes topology without reading a stale auxiliary vertex stream', () => {
+      const mesh = new Mesh('StaleSkinStreamMesh', service.scene);
+      mesh.setVerticesData(VertexBuffer.PositionKind, [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]);
+      mesh.setVerticesData(VertexBuffer.UVKind, [0, 0, 1, 0, 1, 1, 0, 1]);
+      mesh.setVerticesBuffer(
+        new VertexBuffer(
+          engine,
+          new Uint8Array(12),
+          VertexBuffer.MatricesIndicesKind,
+          false,
+          false,
+          4,
+          false,
+          0,
+          4,
+          VertexBuffer.UNSIGNED_BYTE
+        )
+      );
+      mesh.setIndices([0, 1, 2, 0, 2, 3]);
+
+      const analysis = service.sculptController.analyzeTopology(mesh);
+
+      expect(analysis.vertexCount).toBe(4);
+      expect(analysis.hasUVs).toBe(true);
+    });
+
     it('detects quad faces on cubes and supports quad inset and vertex translation with undo', () => {
       const box = service.createPrimitive(defaultPrimitiveConfig({ shape: 'Box', width: 2, height: 2, depth: 2 }));
       service.selectMesh(box);

@@ -61,6 +61,7 @@ import {
   transformFacetUVs,
 } from './geometry/facetSurfaceUtils';
 import { subdivideCatmullClarkMesh } from './geometry/organicGeometry';
+import { ensureVertexAttributesMatchPositions } from './geometry/vertexAttributeUtils';
 import { ColladaConverter } from './loaders/ColladaConverter';
 import { createProceduralEnvironmentTexture } from './utils/proceduralEnvironment';
 import { GridMaterial, TerrainMaterial } from '@babylonjs/materials';
@@ -165,6 +166,101 @@ import { createZipArchive, ZipEntryInput } from './utils/zipBuilder';
 
 // Register WebP extension for GLTF serializer
 RegisterEXT_texture_webp();
+
+function setExtendedVertexBuffer(
+  mesh: Mesh,
+  kind: string,
+  source: VertexBuffer,
+  values: number[],
+  stride: number
+): void {
+  let type = source.type;
+  let normalized = source.normalized;
+  let data: Float32Array | Uint8Array | Int8Array | Uint16Array | Int16Array | Uint32Array | Int32Array;
+
+  switch (type) {
+    case VertexBuffer.BYTE:
+      data = Int8Array.from(values, (value) =>
+        normalized ? Math.round(Math.max(-1, Math.min(1, value)) * 127) : Math.round(value)
+      );
+      break;
+    case VertexBuffer.UNSIGNED_BYTE:
+      data = Uint8Array.from(values, (value) =>
+        normalized ? Math.round(Math.max(0, Math.min(1, value)) * 255) : Math.round(value)
+      );
+      break;
+    case VertexBuffer.SHORT:
+      data = Int16Array.from(values, (value) =>
+        normalized ? Math.round(Math.max(-1, Math.min(1, value)) * 32767) : Math.round(value)
+      );
+      break;
+    case VertexBuffer.UNSIGNED_SHORT:
+      data = Uint16Array.from(values, (value) =>
+        normalized ? Math.round(Math.max(0, Math.min(1, value)) * 65535) : Math.round(value)
+      );
+      break;
+    case VertexBuffer.INT:
+      data = Int32Array.from(values, Math.round);
+      break;
+    case VertexBuffer.UNSIGNED_INT:
+      data = Uint32Array.from(values, Math.round);
+      break;
+    case VertexBuffer.HALF_FLOAT:
+      data = Float32Array.from(values);
+      type = VertexBuffer.FLOAT;
+      normalized = false;
+      break;
+    default:
+      data = Float32Array.from(values);
+      type = VertexBuffer.FLOAT;
+      normalized = false;
+      break;
+  }
+
+  mesh.setVerticesBuffer(
+    new VertexBuffer(
+      mesh.getEngine(),
+      data,
+      kind,
+      source.isUpdatable(),
+      false,
+      stride,
+      source.getIsInstanced(),
+      0,
+      stride,
+      type,
+      normalized
+    )
+  );
+}
+
+function extendVertexAttributes(mesh: Mesh, sourceVertexIndices: number[]): void {
+  const positions = mesh.getVerticesData(VertexBuffer.PositionKind);
+  if (!positions || sourceVertexIndices.length === 0) return;
+  const originalVertexCount = Math.floor(positions.length / 3);
+
+  for (const kind of mesh.getVerticesDataKinds()) {
+    if (
+      kind === VertexBuffer.PositionKind ||
+      kind === VertexBuffer.NormalKind ||
+      kind === VertexBuffer.UVKind
+    ) {
+      continue;
+    }
+    const buffer = mesh.getVertexBuffer(kind);
+    if (!buffer || buffer.getIsInstanced()) continue;
+    const stride = buffer.getSize();
+    const data = mesh.getVerticesData(kind);
+    if (!data || stride <= 0 || data.length !== originalVertexCount * stride) continue;
+
+    const values = Array.from(data);
+    for (const vertexIndex of sourceVertexIndices) {
+      const start = vertexIndex * stride;
+      values.push(...Array.from(data.slice(start, start + stride)));
+    }
+    setExtendedVertexBuffer(mesh, kind, buffer, values, stride);
+  }
+}
 
 export class MeshEditorService {
   // Babylon Core
@@ -3848,12 +3944,15 @@ export class MeshEditorService {
     }
 
     const preBevelSnap = captureMeshSnapshot(mesh);
+    const preBevelSurfaceSnapshot = captureMeshSurfaceSnapshot(mesh);
     const { snapshot: beveledSnap, sharpEdgeCount } = computeBeveledSnapshot(
       ndMeta.unbeveledBaseSnapshot,
       options
     );
 
     restoreMeshSnapshot(mesh, beveledSnap);
+    ensureVertexAttributesMatchPositions(mesh, preBevelSurfaceSnapshot);
+    const postBevelSurfaceSnapshot = captureMeshSurfaceSnapshot(mesh);
     ndMeta.bevel = {
       enabled: options.width > 0,
       width: options.width,
@@ -3867,6 +3966,7 @@ export class MeshEditorService {
       undo: () => {
         if (!mesh.isDisposed()) {
           restoreMeshSnapshot(mesh, preBevelSnap);
+          ensureVertexAttributesMatchPositions(mesh, preBevelSurfaceSnapshot, true);
           this.updateStats();
           this.events.onSceneModified?.();
         }
@@ -3874,6 +3974,7 @@ export class MeshEditorService {
       redo: () => {
         if (!mesh.isDisposed()) {
           restoreMeshSnapshot(mesh, beveledSnap);
+          ensureVertexAttributesMatchPositions(mesh, postBevelSurfaceSnapshot, true);
           this.updateStats();
           this.events.onSceneModified?.();
         }
@@ -3900,7 +4001,10 @@ export class MeshEditorService {
     if (!targetSnap) return false;
 
     const preRevertSnap = captureMeshSnapshot(mesh);
+    const preRevertSurfaceSnapshot = captureMeshSurfaceSnapshot(mesh);
     restoreMeshSnapshot(mesh, targetSnap);
+    ensureVertexAttributesMatchPositions(mesh, preRevertSurfaceSnapshot);
+    const postRevertSurfaceSnapshot = captureMeshSurfaceSnapshot(mesh);
     ndMeta.bevel.enabled = false;
     ndMeta.bevel.width = 0;
 
@@ -3909,6 +4013,7 @@ export class MeshEditorService {
       undo: () => {
         if (!mesh.isDisposed()) {
           restoreMeshSnapshot(mesh, preRevertSnap);
+          ensureVertexAttributesMatchPositions(mesh, preRevertSurfaceSnapshot, true);
           this.updateStats();
           this.events.onSceneModified?.();
         }
@@ -3916,6 +4021,7 @@ export class MeshEditorService {
       redo: () => {
         if (!mesh.isDisposed()) {
           restoreMeshSnapshot(mesh, targetSnap);
+          ensureVertexAttributesMatchPositions(mesh, postRevertSurfaceSnapshot, true);
           this.updateStats();
           this.events.onSceneModified?.();
         }
@@ -4802,6 +4908,7 @@ export class MeshEditorService {
     faceIdBefore: number | null,
     faceIdAfter: number | null
   ): void {
+    ensureVertexAttributesMatchPositions(mesh, beforeSnap);
     const afterSnap = captureMeshSurfaceSnapshot(mesh);
     const applySurfaceState = (snap: MeshSurfaceSnapshot, targetFaceId: number | null) => {
       restoreMeshSurfaceSnapshot(mesh, snap);
@@ -5045,7 +5152,6 @@ export class MeshEditorService {
     const indices = Array.from(mesh.getIndices() || []);
     const positions = Array.from(mesh.getVerticesData(VertexBuffer.PositionKind) || []);
     const uvs = Array.from(mesh.getVerticesData(VertexBuffer.UVKind) || []);
-
     const quad = this.facetSingleTriangleMode ? null : this.getQuadFaceInfo(mesh, faceId);
 
     if (quad) {
@@ -5107,6 +5213,7 @@ export class MeshEditorService {
         ...side3A, ...side3B
       );
 
+      extendVertexAttributes(mesh, [idx0, idx1, idx2, idx3]);
       mesh.setVerticesData(VertexBuffer.PositionKind, positions);
       mesh.setIndices(indices);
       if (uvs.length > 0) mesh.setVerticesData(VertexBuffer.UVKind, uvs);
@@ -5176,6 +5283,7 @@ export class MeshEditorService {
 
     indices.push(...s0A, ...s0B, ...s1A, ...s1B, ...s2A, ...s2B);
 
+    extendVertexAttributes(mesh, [i0, i1, i2]);
     mesh.setVerticesData(VertexBuffer.PositionKind, positions);
     mesh.setIndices(indices);
     if (uvs.length > 0) mesh.setVerticesData(VertexBuffer.UVKind, uvs);
@@ -5829,6 +5937,27 @@ export class MeshEditorService {
     const indices = Array.from(mesh.getIndices() || []);
     const positions = Array.from(mesh.getVerticesData(VertexBuffer.PositionKind) || []);
     const uvs = Array.from(mesh.getVerticesData(VertexBuffer.UVKind) || []);
+    const vertexAttributes = new Map<
+      string,
+      { buffer: VertexBuffer; stride: number; values: number[] }
+    >();
+    const originalVertexCount = Math.floor(positions.length / 3);
+    for (const kind of mesh.getVerticesDataKinds()) {
+      if (
+        kind === VertexBuffer.PositionKind ||
+        kind === VertexBuffer.NormalKind ||
+        kind === VertexBuffer.UVKind
+      ) {
+        continue;
+      }
+      const buffer = mesh.getVertexBuffer(kind);
+      if (!buffer || buffer.getIsInstanced()) continue;
+      const stride = buffer.getSize();
+      const data = mesh.getVerticesData(kind);
+      if (data && stride > 0 && data.length === originalVertexCount * stride) {
+        vertexAttributes.set(kind, { buffer, stride, values: Array.from(data) });
+      }
+    }
 
     if (faceId * 3 + 2 >= indices.length) return;
 
@@ -5845,27 +5974,96 @@ export class MeshEditorService {
     const d20 = Vector3.Distance(p2, p0);
 
     let m: Vector3;
+    let edgeStart: number;
+    let edgeEnd: number;
     const mIdx = positions.length / 3;
     let triA: [number, number, number];
     let triB: [number, number, number];
 
     if (d01 >= d12 && d01 >= d20) {
       m = p0.add(p1).scale(0.5);
+      edgeStart = i0;
+      edgeEnd = i1;
       triA = [i0, mIdx, i2];
       triB = [mIdx, i1, i2];
     } else if (d12 >= d01 && d12 >= d20) {
       m = p1.add(p2).scale(0.5);
+      edgeStart = i1;
+      edgeEnd = i2;
       triA = [i0, i1, mIdx];
       triB = [i0, mIdx, i2];
     } else {
       m = p2.add(p0).scale(0.5);
+      edgeStart = i2;
+      edgeEnd = i0;
       triA = [i0, i1, mIdx];
       triB = [mIdx, i1, i2];
     }
 
     positions.push(m.x, m.y, m.z);
     if (uvs.length > 0) {
-      uvs.push(((uvs[i0 * 2] ?? 0) + (uvs[i1 * 2] ?? 0)) * 0.5, ((uvs[i0 * 2 + 1] ?? 0) + (uvs[i1 * 2 + 1] ?? 0)) * 0.5);
+      uvs.push(
+        ((uvs[edgeStart * 2] ?? 0) + (uvs[edgeEnd * 2] ?? 0)) * 0.5,
+        ((uvs[edgeStart * 2 + 1] ?? 0) + (uvs[edgeEnd * 2 + 1] ?? 0)) * 0.5
+      );
+    }
+
+    const jointInfluences = new Map<number, number>();
+    const skinAttributePairs = [
+      [VertexBuffer.MatricesIndicesKind, VertexBuffer.MatricesWeightsKind],
+      [VertexBuffer.MatricesIndicesExtraKind, VertexBuffer.MatricesWeightsExtraKind],
+    ] as const;
+    for (const [indicesKind, weightsKind] of skinAttributePairs) {
+      const indexAttribute = vertexAttributes.get(indicesKind);
+      const weightAttribute = vertexAttributes.get(weightsKind);
+      if (!indexAttribute || !weightAttribute) continue;
+      const componentCount = Math.min(indexAttribute.stride, weightAttribute.stride);
+      for (const vertexIndex of [edgeStart, edgeEnd]) {
+        for (let component = 0; component < componentCount; component++) {
+          const weight = weightAttribute.values[vertexIndex * weightAttribute.stride + component] * 0.5;
+          if (weight <= 0) continue;
+          const joint = Math.round(indexAttribute.values[vertexIndex * indexAttribute.stride + component]);
+          jointInfluences.set(joint, (jointInfluences.get(joint) ?? 0) + weight);
+        }
+      }
+    }
+    const influenceCapacity = skinAttributePairs.reduce((capacity, [indicesKind, weightsKind]) => {
+      const indicesStride = vertexAttributes.get(indicesKind)?.stride ?? 0;
+      const weightsStride = vertexAttributes.get(weightsKind)?.stride ?? 0;
+      return capacity + Math.min(indicesStride, weightsStride);
+    }, 0);
+    const sortedInfluences = Array.from(jointInfluences.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, influenceCapacity);
+    const totalInfluenceWeight = sortedInfluences.reduce((sum, [, weight]) => sum + weight, 0);
+    const midpointAttributes = new Map<string, number[]>();
+    let influenceOffset = 0;
+    for (const [indicesKind, weightsKind] of skinAttributePairs) {
+      const indexAttribute = vertexAttributes.get(indicesKind);
+      const weightAttribute = vertexAttributes.get(weightsKind);
+      if (!indexAttribute || !weightAttribute || totalInfluenceWeight <= 0) continue;
+      const componentCount = Math.min(indexAttribute.stride, weightAttribute.stride);
+      const jointValues = new Array(indexAttribute.stride).fill(0);
+      const weightValues = new Array(weightAttribute.stride).fill(0);
+      for (let component = 0; component < componentCount; component++) {
+        const influence = sortedInfluences[influenceOffset + component];
+        if (influence) {
+          jointValues[component] = influence[0];
+          weightValues[component] = influence[1] / totalInfluenceWeight;
+        }
+      }
+      midpointAttributes.set(indicesKind, jointValues);
+      midpointAttributes.set(weightsKind, weightValues);
+      influenceOffset += componentCount;
+    }
+    for (const [kind, attribute] of vertexAttributes) {
+      const midpoint = midpointAttributes.get(kind);
+      const values = midpoint ?? Array.from({ length: attribute.stride }, (_, component) => {
+        const a = attribute.values[edgeStart * attribute.stride + component] ?? 0;
+        const b = attribute.values[edgeEnd * attribute.stride + component] ?? 0;
+        return (a + b) * 0.5;
+      });
+      setExtendedVertexBuffer(mesh, kind, attribute.buffer, [...attribute.values, ...values], attribute.stride);
     }
 
     indices[faceId * 3] = triA[0];

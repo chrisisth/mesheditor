@@ -17,6 +17,8 @@ import {
 } from '@babylonjs/core';
 import { STLExport } from '@babylonjs/serializers';
 import type { MeshEditorService } from '../MeshEditorService';
+import { captureMeshSurfaceSnapshot } from '../geometry/facetSurfaceUtils';
+import { ensureVertexAttributesMatchPositions } from '../geometry/vertexAttributeUtils';
 import {
   buildMeshFromMiniCadRecipe,
   classifyCardinalFace,
@@ -1169,6 +1171,7 @@ export class MiniCadController {
     mutator: (recipe: MiniCadRecipe) => void
   ): Mesh {
     const existing = getMiniCadRecipe(mesh);
+    const beforeSurfaceSnapshot = captureMeshSurfaceSnapshot(mesh);
     const beforeSnapshot = existing
       ? JSON.parse(JSON.stringify(existing))
       : null;
@@ -1188,6 +1191,7 @@ export class MiniCadController {
 
     mutator(workingRecipe);
     buildMeshFromMiniCadRecipe(mesh.name, workingRecipe, this.service.scene, mesh);
+    ensureVertexAttributesMatchPositions(mesh, beforeSurfaceSnapshot);
 
     // Keep bottom anchored if height changed and object was sitting near Y=0
     if (beforeSnapshot) {
@@ -1202,6 +1206,7 @@ export class MiniCadController {
     mesh.refreshBoundingInfo();
 
     const afterSnapshot: MiniCadRecipe = JSON.parse(JSON.stringify(workingRecipe));
+    const afterSurfaceSnapshot = captureMeshSurfaceSnapshot(mesh);
     const afterPos = mesh.position.clone();
 
     this.service.recordAction({
@@ -1215,6 +1220,7 @@ export class MiniCadController {
           mesh.scaling.copyFrom(beforeScale);
           if (mesh.metadata) delete mesh.metadata.miniCadRecipe;
         }
+        ensureVertexAttributesMatchPositions(mesh, beforeSurfaceSnapshot, true);
         mesh.position.copyFrom(beforePos);
         mesh.computeWorldMatrix(true);
         this.refreshGuidesAndHud();
@@ -1222,6 +1228,7 @@ export class MiniCadController {
       redo: () => {
         if (mesh.isDisposed()) return;
         buildMeshFromMiniCadRecipe(mesh.name, afterSnapshot, this.service.scene, mesh);
+        ensureVertexAttributesMatchPositions(mesh, afterSurfaceSnapshot, true);
         mesh.position.copyFrom(afterPos);
         mesh.computeWorldMatrix(true);
         this.refreshGuidesAndHud();
