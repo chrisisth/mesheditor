@@ -1,6 +1,6 @@
 ## Fork changes vs. upstream
 
-This fork contains several fixes and editor improvements, with separate upstream-facing branches prepared for clean pull requests. The overview below reflects the branch refs in this checkout; it describes branch contents, not whether a pull request is open or merged.
+This fork contains several fixes and editor improvements, for the 3D Mesh Editor by @peer2p
 
 ### Current `main`
 
