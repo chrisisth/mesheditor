@@ -151,6 +151,45 @@ describe('MeshEditorApp, PluginManager & HostAppAdapter Integration Tests', () =
     expect(outliner?.textContent).toContain(box.name);
   });
 
+  it('resizes vertex handles when the Facet & Vertex slider changes', () => {
+    app = new MeshEditorApp({
+      container,
+      engine,
+      layoutMode: 'floating',
+    });
+
+    const box = app.service.createPrimitive({
+      shape: 'Box',
+      name: 'HandleSizeBox',
+      size: 2,
+      width: 2,
+      height: 2,
+      depth: 2,
+      subdivisions: 1,
+      tessellation: 16,
+      color: '#ff5500',
+    });
+    app.service.selectMesh(box);
+    app.service.setFacetEditMode('vertex');
+
+    const slider = container.querySelector<HTMLInputElement>('#facetVertexHandleSize')!;
+    const value = container.querySelector<HTMLElement>('#facetVertexHandleSizeValue');
+    const initialHandle = app.service.vertexHandles[0];
+
+    expect(slider.classList.contains('tool-range')).toBe(true);
+    expect(slider.closest('.sculpt-slider-row')).not.toBeNull();
+    expect(value?.classList.contains('sculpt-slider-val')).toBe(true);
+    expect(slider.value).toBe('100');
+    expect(slider.min).toBe('5');
+    slider.value = '5';
+    slider.dispatchEvent(new Event('input', { bubbles: true }));
+
+    expect(app.service.vertexHandleSizeMultiplier).toBe(0.05);
+    expect(value?.textContent).toBe('5%');
+    expect(initialHandle.isDisposed()).toBe(true);
+    expect(app.service.vertexHandles.length).toBeGreaterThan(0);
+  });
+
   it('registers, initializes, and disposes plugins via PluginManager', async () => {
     app = new MeshEditorApp({
       container,

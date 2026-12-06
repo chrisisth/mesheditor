@@ -22,6 +22,22 @@ export class FacetEditorUIService {
     const inputX = this.app.getElement<HTMLInputElement>('facetVertexX');
     const inputY = this.app.getElement<HTMLInputElement>('facetVertexY');
     const inputZ = this.app.getElement<HTMLInputElement>('facetVertexZ');
+    const handleSizeInput = this.app.getElement<HTMLInputElement>('facetVertexHandleSize');
+    const handleSizeValue = this.app.getElement<HTMLElement>('facetVertexHandleSizeValue');
+
+    const updateHandleSizeValue = () => {
+      const percent = Math.round(this.app.service.vertexHandleSizeMultiplier * 100);
+      if (handleSizeInput) handleSizeInput.value = String(percent);
+      if (handleSizeValue) handleSizeValue.textContent = `${percent}%`;
+    };
+
+    handleSizeInput?.addEventListener('input', () => {
+      const percent = Number(handleSizeInput.value);
+      if (!Number.isFinite(percent)) return;
+      this.app.service.setVertexHandleSizeMultiplier(percent / 100);
+      updateHandleSizeValue();
+    });
+    updateHandleSizeValue();
 
     const updateModeUI = (mode: 'face' | 'vertex') => {
       btnModeFace?.classList.toggle('active', mode === 'face');

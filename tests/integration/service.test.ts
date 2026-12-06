@@ -680,6 +680,32 @@ describe('MeshEditorService Integration Tests (Babylon NullEngine)', () => {
   });
 
   describe('7. Facet & Vertex Editing Operations', () => {
+    it('scales vertex handles relative to mesh bounds and refreshes them when the multiplier changes', () => {
+      const box = service.createPrimitive(defaultPrimitiveConfig({ shape: 'Box' }));
+      service.selectMesh(box);
+      service.setFacetEditMode('vertex');
+
+      const initialSelectedIndex = (service.vertexHandles[0] as any).metadata.vertexIndex as number;
+      service.selectVertex(initialSelectedIndex);
+      const initialSelectedHandle = service.activeVertexHandle!;
+      const getDiameter = (handle: Mesh) => {
+        handle.computeWorldMatrix(true);
+        return handle.getBoundingInfo().boundingBox.extendSize.x * 2;
+      };
+
+      expect(getDiameter(initialSelectedHandle)).toBeCloseTo(0.06 * 1.35, 3);
+
+      service.setVertexHandleSizeMultiplier(0.01);
+
+      expect(initialSelectedHandle.isDisposed()).toBe(true);
+      expect(service.vertexHandleSizeMultiplier).toBe(0.05);
+      expect(getDiameter(service.activeVertexHandle!)).toBeCloseTo(0.06 * 0.05 * 1.35, 3);
+      expect(getDiameter(service.vertexHandles.find((handle) => handle !== service.activeVertexHandle)!)).toBeCloseTo(
+        0.06 * 0.05,
+        3
+      );
+    });
+
     it('toggles facet editor and extrudes, flips, or deletes a selected facet', () => {
       const box = service.createPrimitive(defaultPrimitiveConfig({ shape: 'Box' }));
       service.selectMesh(box);

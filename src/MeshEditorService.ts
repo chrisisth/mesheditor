@@ -347,6 +347,7 @@ export class MeshEditorService {
   public selectedVertexIndex: number | null = null;
   public selectedVertexIndices: number[] = [];
   public vertexHandles: Mesh[] = [];
+  public vertexHandleSizeMultiplier: number = 1;
   public activeVertexHandle: Mesh | null = null;
   public vertexGizmoNode: TransformNode | null = null;
   public isDraggingVertex: boolean = false;
@@ -4223,6 +4224,17 @@ export class MeshEditorService {
     this.events.onVertexSelected?.(null);
   }
 
+  public setVertexHandleSizeMultiplier(multiplier: number): void {
+    if (!Number.isFinite(multiplier)) return;
+    const nextMultiplier = Math.max(0.05, Math.min(2, multiplier));
+    if (nextMultiplier === this.vertexHandleSizeMultiplier) return;
+
+    this.vertexHandleSizeMultiplier = nextMultiplier;
+    if (this.facetEditMode === 'vertex' && this.selectedMesh) {
+      this.refreshVertexHandles();
+    }
+  }
+
   public refreshVertexHandles(): void {
     this.disposeVertexHandles();
     if (!this.selectedMesh || this.selectedMesh.isDisposed()) return;
@@ -4277,7 +4289,7 @@ export class MeshEditorService {
 
     const ext = mesh.getBoundingInfo().boundingBox.extendSize;
     const diag = Math.max(ext.x, ext.y, ext.z);
-    const diameter = Math.max(0.06, Math.min(0.24, diag * 0.05));
+    const diameter = Math.max(0.06, Math.min(0.24, diag * 0.05)) * this.vertexHandleSizeMultiplier;
 
     for (const group of spatialMap.values()) {
       const isSelected =
