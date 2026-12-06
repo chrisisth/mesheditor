@@ -347,6 +347,11 @@ export class MeshEditorService {
   public selectedVertexIndex: number | null = null;
   public selectedVertexIndices: number[] = [];
   public selectedFaceVertexIndices: number[] = [];
+  private hoveredVertexMesh: Mesh | null = null;
+  private hoveredVertexFaceId: number | null = null;
+  private hoveredFaceMesh: Mesh | null = null;
+  private hoveredFaceId: number | null = null;
+  private hoveredFaceHighlightMesh: LinesMesh | null = null;
   public createFaceSelectionActive: boolean = false;
   public vertexHandles: Mesh[] = [];
   public vertexHandleSizeMultiplier: number = 1;
@@ -1043,6 +1048,9 @@ export class MeshEditorService {
           }
           return;
         }
+
+        this.updateHoveredFaceHighlight(pointerInfo);
+        this.updateHoveredVertexHandles(pointerInfo);
 
         if (
           this.isMarqueeCandidate &&
@@ -4050,6 +4058,9 @@ export class MeshEditorService {
     this.facetEditorActive = nextActive;
     if (!this.facetEditorActive) {
       this.createFaceSelectionActive = false;
+      this.hoveredVertexMesh = null;
+      this.hoveredVertexFaceId = null;
+      this.clearHoveredFaceHighlight();
       if (this.facetHighlightMesh) {
         this.facetHighlightMesh.dispose();
         this.facetHighlightMesh = null;
@@ -4088,6 +4099,11 @@ export class MeshEditorService {
     this.facetEditMode = mode;
     if (mode !== 'vertex') {
       this.createFaceSelectionActive = false;
+      this.hoveredVertexMesh = null;
+      this.hoveredVertexFaceId = null;
+    }
+    if (mode !== 'face') {
+      this.clearHoveredFaceHighlight();
     }
     if (mode === 'vertex') {
       if (this.selectedMesh) {
@@ -4108,18 +4124,32 @@ export class MeshEditorService {
   }
 
   public handleFacetPointer(pointerInfo: PointerInfo): void {
-    const pick = pointerInfo.pickInfo;
-    if (!pick || !pick.hit || !pick.pickedMesh) return;
-    const picked = pick.pickedMesh as Mesh;
+    let pick = pointerInfo.pickInfo;
+    let picked = pick?.pickedMesh as Mesh | null | undefined;
     const additiveSelection = !!(pointerInfo.event as PointerEvent | undefined)?.shiftKey;
 
     // Check if clicked an interactive vertex handle directly
-    if (this.isEditorHelper(picked) && (picked as any).metadata?.vertexIndex !== undefined) {
+    if (picked && this.isEditorHelper(picked) && (picked as any).metadata?.vertexIndex !== undefined) {
       this.selectVertex((picked as any).metadata.vertexIndex, additiveSelection);
       return;
     }
 
-    if (this.isEditorHelper(picked) || picked === this.gridMesh) return;
+    if (picked && this.isGizmoMesh(picked)) return;
+    if (
+      !pick?.hit ||
+      !picked ||
+      picked === this.facetHighlightMesh
+    ) {
+      pick = this.scene.pick(
+        this.scene.pointerX,
+        this.scene.pointerY,
+        (mesh) => mesh !== this.gridMesh && !this.isEditorHelper(mesh) && mesh.isPickable,
+        false,
+        this.camera
+      );
+      picked = pick?.pickedMesh as Mesh | null | undefined;
+    }
+    if (!pick?.hit || !picked || this.isEditorHelper(picked) || picked === this.gridMesh) return;
 
     if (!this.selectedMesh || this.selectedMesh !== picked) {
       this.selectMesh(picked);
@@ -4144,6 +4174,95 @@ export class MeshEditorService {
         this.events.onToast?.(`${desc} selected on "${picked.name}".`, 'info');
       }
     }
+  }
+
+  private updateHoveredVertexHandles(pointerInfo: PointerInfo): void {
+    if (!this.facetEditorActive || this.facetEditMode !== 'vertex' || !this.selectedMesh) return;
+
+    let pick = pointerInfo.pickInfo;
+    if (!pick?.hit || pick.pickedMesh !== this.selectedMesh || !Number.isInteger(pick.faceId)) {
+      pick = this.scene.pick(
+        this.scene.pointerX,
+        this.scene.pointerY,
+        (mesh) => mesh === this.selectedMesh,
+        false,
+        this.camera
+      );
+    }
+
+    const faceId =
+      pick?.hit && pick.pickedMesh === this.selectedMesh && Number.isInteger(pick.faceId) ? pick.faceId! : null;
+    const hoveredMesh = faceId === null ? null : this.selectedMesh;
+    if (this.hoveredVertexMesh === hoveredMesh && this.hoveredVertexFaceId === faceId) return;
+
+    this.hoveredVertexMesh = hoveredMesh;
+    this.hoveredVertexFaceId = faceId;
+    this.refreshVertexHandles();
+  }
+
+  private updateHoveredFaceHighlight(pointerInfo: PointerInfo): void {
+    if (!this.facetEditorActive || this.facetEditMode !== 'face') {
+      this.clearHoveredFaceHighlight();
+      return;
+    }
+
+    let pick = pointerInfo.pickInfo;
+    if (
+      !pick?.hit ||
+      !(pick.pickedMesh instanceof Mesh) ||
+      this.isEditorHelper(pick.pickedMesh) ||
+      !Number.isInteger(pick.faceId)
+    ) {
+      pick = this.scene.pick(
+        this.scene.pointerX,
+        this.scene.pointerY,
+        (mesh) => mesh instanceof Mesh && mesh !== this.gridMesh && !this.isEditorHelper(mesh) && mesh.isPickable,
+        false,
+        this.camera
+      );
+    }
+
+    const mesh = pick?.hit && pick.pickedMesh instanceof Mesh ? pick.pickedMesh : null;
+    const faceId = mesh && Number.isInteger(pick?.faceId) ? pick!.faceId! : null;
+    const indices = mesh?.getIndices();
+    const isValidFace =
+      mesh !== null &&
+      faceId !== null &&
+      faceId >= 0 &&
+      !!indices &&
+      faceId * 3 + 2 < indices.length;
+    const hoveredMesh = isValidFace ? mesh : null;
+    const hoveredFaceId = isValidFace ? faceId : null;
+
+    if (
+      hoveredMesh === this.selectedMesh &&
+      hoveredFaceId !== null &&
+      (hoveredFaceId === this.selectedFaceId ||
+        (!this.facetSingleTriangleMode &&
+          this.selectedFaceId !== null &&
+          this.getQuadFaceInfo(hoveredMesh, hoveredFaceId)?.faceIds.includes(this.selectedFaceId)))
+    ) {
+      this.clearHoveredFaceHighlight();
+      return;
+    }
+
+    if (this.hoveredFaceMesh === hoveredMesh && this.hoveredFaceId === hoveredFaceId) return;
+    this.clearHoveredFaceHighlight();
+    if (!hoveredMesh || hoveredFaceId === null) return;
+
+    const outline = this.createFacetOutline(hoveredMesh, hoveredFaceId, 'editor_facet_hover');
+    if (!outline) return;
+    this.hoveredFaceMesh = hoveredMesh;
+    this.hoveredFaceId = hoveredFaceId;
+    this.hoveredFaceHighlightMesh = outline.mesh;
+    this.hoveredFaceHighlightMesh.color = Color3.FromHexString('#66d9ef');
+  }
+
+  private clearHoveredFaceHighlight(): void {
+    this.hoveredFaceHighlightMesh?.dispose();
+    this.hoveredFaceHighlightMesh = null;
+    this.hoveredFaceMesh = null;
+    this.hoveredFaceId = null;
   }
 
   public selectVertex(vertexIndex: number, additiveSelection: boolean = false): void {
@@ -4510,6 +4629,21 @@ export class MeshEditorService {
       const limit = Math.min(totalVerts, 500);
       for (let i = 0; i < limit; i++) {
         targetIndices.add(i);
+      }
+    }
+
+    if (this.hoveredVertexMesh === mesh && this.hoveredVertexFaceId !== null && indices) {
+      const hoveredFaceId = this.hoveredVertexFaceId;
+      const hoveredQuad = this.facetSingleTriangleMode ? null : this.getQuadFaceInfo(mesh, hoveredFaceId);
+      if (hoveredQuad) {
+        hoveredQuad.quadIndices.forEach((i) => targetIndices.add(i));
+      } else {
+        const offset = hoveredFaceId * 3;
+        if (offset >= 0 && offset + 2 < indices.length) {
+          targetIndices.add(indices[offset]);
+          targetIndices.add(indices[offset + 1]);
+          targetIndices.add(indices[offset + 2]);
+        }
       }
     }
 
@@ -4959,59 +5093,59 @@ export class MeshEditorService {
   }
 
   public highlightFace(mesh: Mesh, faceId: number): void {
+    this.clearHoveredFaceHighlight();
     if (this.facetHighlightMesh) {
       this.facetHighlightMesh.dispose();
       this.facetHighlightMesh = null;
     }
 
-    mesh.computeWorldMatrix(true);
-    const wm = mesh.getWorldMatrix();
-
-    const quad = this.facetSingleTriangleMode ? null : this.getQuadFaceInfo(mesh, faceId);
-    if (quad) {
-      this.selectedFaceIsQuad = true;
-      const [p0, p1, p2, p3] = quad.quadPositions;
-      const w0 = Vector3.TransformCoordinates(p0, wm);
-      const w1 = Vector3.TransformCoordinates(p1, wm);
-      const w2 = Vector3.TransformCoordinates(p2, wm);
-      const w3 = Vector3.TransformCoordinates(p3, wm);
-
-      this.facetHighlightMesh = MeshBuilder.CreateLines(
-        'editor_facet_highlight',
-        { points: [w0, w1, w2, w3, w0] },
-        this.scene
-      );
-    } else {
-      this.selectedFaceIsQuad = false;
-      const indices = mesh.getIndices();
-      const positions = mesh.getVerticesData(VertexBuffer.PositionKind);
-      if (!indices || !positions || faceId * 3 + 2 >= indices.length) return;
-
-      const i0 = indices[faceId * 3];
-      const i1 = indices[faceId * 3 + 1];
-      const i2 = indices[faceId * 3 + 2];
-
-      const p0 = new Vector3(positions[i0 * 3], positions[i0 * 3 + 1], positions[i0 * 3 + 2]);
-      const p1 = new Vector3(positions[i1 * 3], positions[i1 * 3 + 1], positions[i1 * 3 + 2]);
-      const p2 = new Vector3(positions[i2 * 3], positions[i2 * 3 + 1], positions[i2 * 3 + 2]);
-
-      const w0 = Vector3.TransformCoordinates(p0, wm);
-      const w1 = Vector3.TransformCoordinates(p1, wm);
-      const w2 = Vector3.TransformCoordinates(p2, wm);
-
-      this.facetHighlightMesh = MeshBuilder.CreateLines(
-        'editor_facet_highlight',
-        { points: [w0, w1, w2, w0] },
-        this.scene
-      );
+    const outline = this.createFacetOutline(mesh, faceId, 'editor_facet_highlight');
+    this.facetHighlightMesh = outline?.mesh ?? null;
+    this.selectedFaceIsQuad = outline?.isQuad ?? false;
+    if (this.facetHighlightMesh) {
+      this.facetHighlightMesh.color = this.getFaceSelectionColor3();
     }
-
-    this.facetHighlightMesh.color = this.getFaceSelectionColor3();
-    (this.facetHighlightMesh as any).metadata = { isEditorHelper: true };
 
     if (this.facetEditMode === 'vertex') {
       this.refreshVertexHandles();
     }
+  }
+
+  private createFacetOutline(
+    mesh: Mesh,
+    faceId: number,
+    name: string
+  ): { mesh: LinesMesh; isQuad: boolean } | null {
+    if (mesh.isDisposed() || !Number.isInteger(faceId) || faceId < 0) return null;
+
+    mesh.computeWorldMatrix(true);
+    const worldMatrix = mesh.getWorldMatrix();
+    const quad = this.facetSingleTriangleMode ? null : this.getQuadFaceInfo(mesh, faceId);
+    let points: Vector3[];
+
+    if (quad) {
+      points = quad.quadPositions.map((position) => Vector3.TransformCoordinates(position, worldMatrix));
+      points.push(points[0]);
+    } else {
+      const indices = mesh.getIndices();
+      const positions = mesh.getVerticesData(VertexBuffer.PositionKind);
+      if (!indices || !positions || faceId * 3 + 2 >= indices.length) return null;
+
+      const faceIndices = [indices[faceId * 3], indices[faceId * 3 + 1], indices[faceId * 3 + 2]];
+      if (faceIndices.some((index) => !Number.isInteger(index) || index < 0 || index * 3 + 2 >= positions.length)) {
+        return null;
+      }
+      points = faceIndices.map((index) => {
+        const position = new Vector3(positions[index * 3], positions[index * 3 + 1], positions[index * 3 + 2]);
+        return Vector3.TransformCoordinates(position, worldMatrix);
+      });
+      points.push(points[0]);
+    }
+
+    const outline = MeshBuilder.CreateLines(name, { points }, this.scene);
+    outline.isPickable = false;
+    (outline as any).metadata = { isEditorHelper: true };
+    return { mesh: outline, isQuad: !!quad };
   }
 
   private orientTriangle(
@@ -9554,6 +9688,23 @@ export class MeshEditorService {
     const shouldExport = (node: any) =>
       this.shouldExportNode(node, opts.selectedOnly) &&
       (format === 'babylon' || (!isGaussianSplatMesh(node) && !isGaussianSplatProxyMesh(node)));
+    const originalWireframeMaterialFillModes = new Map<Material, number>();
+    const originalWireframeMeshFillModes = new Map<AbstractMesh, number | null>();
+    if (format === 'glb' || format === 'gltf') {
+      for (const material of this.scene.materials) {
+        if (material.fillMode === Material.WireFrameFillMode) {
+          originalWireframeMaterialFillModes.set(material, material.fillMode);
+          material.fillMode = Material.TriangleFillMode;
+        }
+      }
+      for (const mesh of this.scene.meshes) {
+        const overrideFillMode = (mesh as any).overrideRenderingFillMode as number | null | undefined;
+        if (overrideFillMode === Material.WireFrameFillMode) {
+          originalWireframeMeshFillModes.set(mesh, overrideFillMode);
+          (mesh as any).overrideRenderingFillMode = Material.TriangleFillMode;
+        }
+      }
+    }
 
     try {
       let exportedBlob: Blob | null = null;
@@ -9712,6 +9863,12 @@ export class MeshEditorService {
       this.events.onToast?.(`Export failed: ${err.message || err}`, 'error');
       this.events.onStatusChanged?.('Export error');
     } finally {
+      for (const [material, fillMode] of originalWireframeMaterialFillModes) {
+        material.fillMode = fillMode;
+      }
+      for (const [mesh, fillMode] of originalWireframeMeshFillModes) {
+        (mesh as any).overrideRenderingFillMode = fillMode;
+      }
       this.heightmapController?.restoreMeshesAfterExport();
       this.texturePaintController?.restoreAfterExport();
       this.weightPaintController?.restoreMeshesAfterExport();

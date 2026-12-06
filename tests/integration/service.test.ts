@@ -1,4 +1,5 @@
 import {
+  Material,
   Mesh,
   MultiMaterial,
   NullEngine,
@@ -784,6 +785,177 @@ describe('MeshEditorService Integration Tests (Babylon NullEngine)', () => {
 
       service.setFacetEditMode('face');
       expect(service.createFaceSelectionActive).toBe(false);
+    });
+
+    it('shows vertices on the face under the pointer in Vertex Mode', () => {
+      const mesh = new Mesh('HoveredFaceVerticesTestMesh', service.scene);
+      mesh.setVerticesData(VertexBuffer.PositionKind, [
+        0, 0, 0,
+        1, 0, 0,
+        0, 1, 0,
+        0, 0, 1,
+      ]);
+      mesh.setIndices([0, 1, 2, 0, 2, 3]);
+      mesh.subMeshes = [];
+      new SubMesh(0, 0, 4, 0, 6, mesh);
+
+      service.toggleFacetEditor(true);
+      service.selectFace(mesh, 0);
+      service.setFacetEditMode('vertex');
+      const visibleVertexIndices = () =>
+        service.vertexHandles.map((handle) => (handle as any).metadata?.vertexIndex as number);
+
+      expect(visibleVertexIndices()).toEqual([0, 1, 2]);
+      service.scene.onPointerObservable.notifyObservers({
+        type: PointerEventTypes.POINTERMOVE,
+        event: { pointerType: 'mouse' },
+        pickInfo: { hit: true, pickedMesh: mesh, faceId: 1 },
+      } as any);
+
+      expect(visibleVertexIndices()).toEqual([0, 1, 2, 3]);
+
+      service.scene.onPointerObservable.notifyObservers({
+        type: PointerEventTypes.POINTERMOVE,
+        event: { pointerType: 'mouse' },
+        pickInfo: { hit: false, pickedMesh: null },
+      } as any);
+
+      expect(visibleVertexIndices()).toEqual([0, 1, 2]);
+    });
+
+    it('highlights the face under the pointer in Face Mode without changing selection', () => {
+      const mesh = new Mesh('HoveredFaceHighlightTestMesh', service.scene);
+      mesh.setVerticesData(VertexBuffer.PositionKind, [
+        0, 0, 0,
+        1, 0, 0,
+        0, 1, 0,
+        0, 0, 1,
+      ]);
+      mesh.setIndices([0, 1, 2, 0, 2, 3]);
+      mesh.subMeshes = [];
+      new SubMesh(0, 0, 4, 0, 6, mesh);
+
+      service.toggleFacetEditor(true);
+      service.selectFace(mesh, 0);
+      const selectedHighlight = service.facetHighlightMesh;
+      vi.spyOn(service.scene, 'pick').mockReturnValue(null);
+
+      service.scene.onPointerObservable.notifyObservers({
+        type: PointerEventTypes.POINTERMOVE,
+        event: { pointerType: 'mouse' },
+        pickInfo: { hit: true, pickedMesh: mesh, faceId: 1 },
+      } as any);
+
+      const hoveredHighlight = service.scene.getMeshByName('editor_facet_hover');
+      expect(hoveredHighlight).toBeDefined();
+      expect(hoveredHighlight).not.toBeNull();
+      expect(hoveredHighlight).not.toBe(selectedHighlight);
+      expect(service.selectedFaceId).toBe(0);
+      expect(service.facetHighlightMesh).toBe(selectedHighlight);
+
+      service.scene.onPointerObservable.notifyObservers({
+        type: PointerEventTypes.POINTERMOVE,
+        event: { pointerType: 'mouse' },
+        pickInfo: { hit: false, pickedMesh: null },
+      } as any);
+
+      expect(service.scene.getMeshByName('editor_facet_hover')).toBeNull();
+      expect(service.selectedFaceId).toBe(0);
+      expect(service.facetHighlightMesh).toBe(selectedHighlight);
+
+      service.scene.onPointerObservable.notifyObservers({
+        type: PointerEventTypes.POINTERMOVE,
+        event: { pointerType: 'mouse' },
+        pickInfo: { hit: true, pickedMesh: mesh, faceId: 1 },
+      } as any);
+      service.handleFacetPointer({
+        pickInfo: { hit: true, pickedMesh: mesh, faceId: 1 },
+        event: { shiftKey: false },
+      } as any);
+
+      expect(service.selectedFaceId).toBe(1);
+      expect(service.scene.getMeshByName('editor_facet_hover')).toBeNull();
+      expect(service.facetHighlightMesh).not.toBe(selectedHighlight);
+    });
+
+    it('picks the selected mesh when a pointer move has no pick result', () => {
+      const mesh = new Mesh('HoverFallbackVerticesTestMesh', service.scene);
+      mesh.setVerticesData(VertexBuffer.PositionKind, [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]);
+      mesh.setIndices([0, 1, 2, 0, 2, 3]);
+      mesh.subMeshes = [];
+      new SubMesh(0, 0, 4, 0, 6, mesh);
+
+      service.toggleFacetEditor(true);
+      service.selectFace(mesh, 0);
+      service.setFacetEditMode('vertex');
+      const visibleVertexIndices = () =>
+        service.vertexHandles.map((handle) => (handle as any).metadata?.vertexIndex as number);
+      const scenePick = vi.spyOn(service.scene, 'pick').mockReturnValue({
+        hit: true,
+        pickedMesh: mesh,
+        faceId: 1,
+      } as any);
+
+      service.scene.onPointerObservable.notifyObservers({
+        type: PointerEventTypes.POINTERMOVE,
+        event: { pointerType: 'mouse' },
+      } as any);
+
+      expect(scenePick).toHaveBeenCalled();
+      expect(visibleVertexIndices()).toEqual([0, 1, 2, 3]);
+    });
+
+    it('re-picks the selected mesh when pointer movement reports another mesh', () => {
+      const mesh = new Mesh('HoverOtherMeshFallbackTestMesh', service.scene);
+      mesh.setVerticesData(VertexBuffer.PositionKind, [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]);
+      mesh.setIndices([0, 1, 2, 0, 2, 3]);
+      mesh.subMeshes = [];
+      new SubMesh(0, 0, 4, 0, 6, mesh);
+      const otherMesh = new Mesh('HoverOtherMeshFallbackOccluder', service.scene);
+
+      service.toggleFacetEditor(true);
+      service.selectFace(mesh, 0);
+      service.setFacetEditMode('vertex');
+      const visibleVertexIndices = () =>
+        service.vertexHandles.map((handle) => (handle as any).metadata?.vertexIndex as number);
+      const scenePick = vi.spyOn(service.scene, 'pick').mockReturnValue({
+        hit: true,
+        pickedMesh: mesh,
+        faceId: 1,
+      } as any);
+
+      service.scene.onPointerObservable.notifyObservers({
+        type: PointerEventTypes.POINTERMOVE,
+        event: { pointerType: 'mouse' },
+        pickInfo: { hit: true, pickedMesh: otherMesh, faceId: 0 },
+      } as any);
+
+      expect(scenePick).toHaveBeenCalled();
+      expect(visibleVertexIndices()).toEqual([0, 1, 2, 3]);
+    });
+
+    it('re-picks a face when the pointer-up pick result misses', () => {
+      const mesh = new Mesh('FacePickFallbackTestMesh', service.scene);
+      mesh.setVerticesData(VertexBuffer.PositionKind, [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]);
+      mesh.setIndices([0, 1, 2, 0, 2, 3]);
+      mesh.subMeshes = [];
+      new SubMesh(0, 0, 4, 0, 6, mesh);
+      service.toggleFacetEditor(true);
+      service.selectFace(mesh, 0);
+      const scenePick = vi.spyOn(service.scene, 'pick').mockReturnValue({
+        hit: true,
+        pickedMesh: mesh,
+        faceId: 1,
+      } as any);
+
+      service.scene.onPointerObservable.notifyObservers({
+        type: PointerEventTypes.POINTERUP,
+        pickInfo: { hit: false, pickedMesh: null },
+        event: { button: 0, pointerType: 'mouse', shiftKey: false },
+      } as any);
+
+      expect(scenePick).toHaveBeenCalled();
+      expect(service.selectedFaceId).toBe(1);
     });
 
     it('assigns a new face to the selected material group on multi-material meshes', () => {
@@ -1655,6 +1827,25 @@ describe('MeshEditorService Integration Tests (Babylon NullEngine)', () => {
       const selectedNodeNames = (jsonSelected.nodes || []).map((n: any) => n.name);
       expect(selectedNodeNames).toContain(boxA.name);
       expect(selectedNodeNames).not.toContain(boxB.name);
+    });
+
+    it('exports wireframe meshes as triangles and restores their display fill mode', async () => {
+      service.clearModel();
+      const box = service.createPrimitive(defaultPrimitiveConfig({ shape: 'Box', name: 'WireframeExportMesh' }));
+      box.material!.fillMode = Material.WireFrameFillMode;
+
+      let exportedBlob: Blob | null = null;
+      service.events.onExportModel = async (blob) => {
+        exportedBlob = blob;
+        return true;
+      };
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      await service.exportCurrentModel({ format: 'gltf', filename: 'wireframe_export' });
+
+      consoleError.mockRestore();
+      expect(exportedBlob).not.toBeNull();
+      expect(box.material!.fillMode).toBe(Material.WireFrameFillMode);
     });
 
     it('preserves selected mesh and multi-selection proxy when switching gizmo modes', () => {
