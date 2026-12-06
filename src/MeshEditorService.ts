@@ -347,6 +347,7 @@ export class MeshEditorService {
   public selectedVertexIndex: number | null = null;
   public selectedVertexIndices: number[] = [];
   public selectedFaceVertexIndices: number[] = [];
+  public createFaceSelectionActive: boolean = false;
   public vertexHandles: Mesh[] = [];
   public vertexHandleSizeMultiplier: number = 1;
   public activeVertexHandle: Mesh | null = null;
@@ -4048,6 +4049,7 @@ export class MeshEditorService {
     }
     this.facetEditorActive = nextActive;
     if (!this.facetEditorActive) {
+      this.createFaceSelectionActive = false;
       if (this.facetHighlightMesh) {
         this.facetHighlightMesh.dispose();
         this.facetHighlightMesh = null;
@@ -4084,6 +4086,9 @@ export class MeshEditorService {
 
   public setFacetEditMode(mode: 'face' | 'vertex'): void {
     this.facetEditMode = mode;
+    if (mode !== 'vertex') {
+      this.createFaceSelectionActive = false;
+    }
     if (mode === 'vertex') {
       if (this.selectedMesh) {
         this.refreshVertexHandles();
@@ -4236,6 +4241,22 @@ export class MeshEditorService {
     this.selectedFaceVertexIndices = [];
     this.detachVertexGizmo();
     this.events.onVertexSelected?.(null);
+  }
+
+  public beginCreateFaceSelection(): boolean {
+    if (!this.selectedMesh || this.selectedMesh.isDisposed()) {
+      this.events.onToast?.('Select a mesh before creating a face.', 'warning');
+      return false;
+    }
+    if (this.facetEditMode !== 'vertex') {
+      this.events.onToast?.('Switch to Vertex Mode to select vertices for a new face.', 'warning');
+      return false;
+    }
+
+    this.createFaceSelectionActive = true;
+    this.refreshVertexHandles();
+    this.events.onToast?.('Nearby vertices are visible. Shift-click three vertices, then click Create Face again.', 'info');
+    return true;
   }
 
   public createFaceFromSelectedVertices(): boolean {
@@ -4396,9 +4417,13 @@ export class MeshEditorService {
     const newFaceId = faceIdMap?.[newFaceIdBeforeSubMeshRebuild] ?? newFaceIdBeforeSubMeshRebuild;
     this.selectedFaceId = newFaceId;
     this.selectedFaceIsQuad = false;
+    this.createFaceSelectionActive = false;
     this.highlightFace(mesh, newFaceId);
     const materialInfo = getFacetMaterialInfo(mesh, newFaceId);
     this.selectedSubMeshId = materialInfo.subMeshIndex;
+    if (this.facetEditMode === 'vertex') {
+      this.refreshVertexHandles();
+    }
     this.events.onFaceSelected?.(newFaceId, false);
     this.events.onSelectionChanged?.(this.selectedNodes, mesh, this.selectedSubMeshId);
     this.recordMeshSurfaceEdit(mesh, 'Create Face', beforeSnap, faceIdBefore, newFaceId);
@@ -4430,16 +4455,54 @@ export class MeshEditorService {
 
     // Determine target vertex indices to show
     const targetIndices = new Set<number>();
-    if (this.selectedFaceId !== null) {
-      const quad = this.getQuadFaceInfo(mesh, this.selectedFaceId);
+    const indices = mesh.getIndices();
+    const selectedFaceId = this.selectedFaceId;
+    if (selectedFaceId !== null) {
+      const quad = this.getQuadFaceInfo(mesh, selectedFaceId);
       if (quad) {
         quad.quadIndices.forEach((i) => targetIndices.add(i));
       } else {
-        const indices = mesh.getIndices();
-        if (indices && this.selectedFaceId * 3 + 2 < indices.length) {
-          targetIndices.add(indices[this.selectedFaceId * 3]);
-          targetIndices.add(indices[this.selectedFaceId * 3 + 1]);
-          targetIndices.add(indices[this.selectedFaceId * 3 + 2]);
+        if (indices && selectedFaceId * 3 + 2 < indices.length) {
+          targetIndices.add(indices[selectedFaceId * 3]);
+          targetIndices.add(indices[selectedFaceId * 3 + 1]);
+          targetIndices.add(indices[selectedFaceId * 3 + 2]);
+        }
+      }
+
+      if (this.createFaceSelectionActive && indices) {
+        const getPositionKey = (vertexIndex: number): string | null => {
+          const offset = vertexIndex * 3;
+          if (!Number.isInteger(vertexIndex) || vertexIndex < 0 || offset + 2 >= positions.length) return null;
+          return `${positions[offset].toFixed(5)},${positions[offset + 1].toFixed(5)},${positions[offset + 2].toFixed(5)}`;
+        };
+        const getEdgeKey = (start: number, end: number): string | null => {
+          const startKey = getPositionKey(start);
+          const endKey = getPositionKey(end);
+          if (startKey === null || endKey === null) return null;
+          return startKey < endKey ? `${startKey}|${endKey}` : `${endKey}|${startKey}`;
+        };
+        const selectedFaceIds = quad?.faceIds ?? [selectedFaceId];
+        const selectedFaceEdges = new Set<string>();
+
+        for (const faceId of selectedFaceIds) {
+          const offset = faceId * 3;
+          if (offset < 0 || offset + 2 >= indices.length) continue;
+          const faceVertices = [indices[offset], indices[offset + 1], indices[offset + 2]];
+          for (let edge = 0; edge < 3; edge++) {
+            const edgeKey = getEdgeKey(faceVertices[edge], faceVertices[(edge + 1) % 3]);
+            if (edgeKey !== null) selectedFaceEdges.add(edgeKey);
+          }
+        }
+
+        for (let offset = 0; offset + 2 < indices.length && targetIndices.size < 500; offset += 3) {
+          const faceVertices = [indices[offset], indices[offset + 1], indices[offset + 2]];
+          const sharesEdge = faceVertices.some((vertexIndex, corner) => {
+            const edgeKey = getEdgeKey(vertexIndex, faceVertices[(corner + 1) % 3]);
+            return edgeKey !== null && selectedFaceEdges.has(edgeKey);
+          });
+          if (sharesEdge) {
+            faceVertices.forEach((vertexIndex) => targetIndices.add(vertexIndex));
+          }
         }
       }
     } else {

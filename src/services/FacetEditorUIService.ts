@@ -240,7 +240,11 @@ export class FacetEditorUIService {
 
     this.app.getElement('btnFacetExtrude')?.addEventListener('click', () => this.app.facetParams.extrudeNow());
     this.app.getElement('btnFacetCreateFace')?.addEventListener('click', () => {
-      this.app.service.createFaceFromSelectedVertices();
+      if (this.app.service.selectedFaceVertexIndices.length === 3) {
+        this.app.service.createFaceFromSelectedVertices();
+      } else {
+        this.app.service.beginCreateFaceSelection();
+      }
     });
     this.app.getElement('btnFacetInset')?.addEventListener('click', () => this.app.facetParams.insetNow());
     this.app.getElement('btnFacetArc')?.addEventListener('click', () => this.app.facetParams.arcNow());

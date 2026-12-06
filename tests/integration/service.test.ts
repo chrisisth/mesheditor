@@ -757,6 +757,35 @@ describe('MeshEditorService Integration Tests (Babylon NullEngine)', () => {
       expect(mesh.subMeshes[0].indexCount).toBe(6);
     });
 
+    it('shows edge-adjacent vertices while Create Face selection is active', () => {
+      const mesh = new Mesh('CreateFaceAdjacentVerticesTestMesh', service.scene);
+      mesh.setVerticesData(VertexBuffer.PositionKind, [
+        0, 0, 0,
+        1, 0, 0,
+        0, 1, 0,
+        0, 0, 1,
+      ]);
+      mesh.setIndices([0, 1, 2, 0, 2, 3]);
+      mesh.subMeshes = [];
+      new SubMesh(0, 0, 4, 0, 6, mesh);
+
+      service.selectFace(mesh, 0);
+      service.setFacetEditMode('vertex');
+      const visibleVertexIndices = () =>
+        service.vertexHandles.map((handle) => (handle as any).metadata?.vertexIndex as number);
+
+      expect(visibleVertexIndices()).toEqual([0, 1, 2]);
+      expect(service.beginCreateFaceSelection()).toBe(true);
+      expect(service.createFaceSelectionActive).toBe(true);
+      expect(visibleVertexIndices()).toEqual([0, 1, 2, 3]);
+
+      service.selectVertex(0);
+      expect(visibleVertexIndices()).toContain(3);
+
+      service.setFacetEditMode('face');
+      expect(service.createFaceSelectionActive).toBe(false);
+    });
+
     it('assigns a new face to the selected material group on multi-material meshes', () => {
       const mesh = new Mesh('CreateFaceMultiMaterialTestMesh', service.scene);
       mesh.setVerticesData(VertexBuffer.PositionKind, [
