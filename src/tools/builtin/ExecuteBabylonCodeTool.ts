@@ -129,7 +129,7 @@ export class ExecuteBabylonCodeTool extends AbstractTool {
       code: {
         type: 'string',
         description:
-          'JavaScript function body (supports async/await; PBR-only). Scope includes Babylon classes (scene, service, BABYLON, MeshBuilder, Mesh, TransformNode, Vector2, Vector3, Color3, Color4, Quaternion, Matrix, Curve3, Path3D, Axis, Space, Angle, Tools, PolygonMeshBuilder, GlowLayer, PBRMaterial, MultiMaterial, Texture, DynamicTexture, VertexData, VertexBuffer, CSG, CSG2, earcut), PBR helpers (createPBRMaterial, createMaterial, createPBRFromCanvas, createFacadeMaterial, createWaterMaterial, await generatePBRTexture, paintVertexGradient, applyWorldUV, autoUV), Geometry/Architecture helpers (createBeveledBox, extrudeShape2D, createWallWithOpenings, createSweptProfile, await createArch, await createStairs, createLathe, createTube, createLoft), Organic/Nature helpers (await createSDFMesh, subdSmooth, deformMesh, createTree, createFoliageCluster, createTerrainPatch), Layout/Boolean helpers (mergeMeshes, mirrorMesh, arrayAlongPath, radialArray, gridArray, scatterOnMesh, groundMesh, placeOnTop, await booleanOp, registerMesh, getPolyCount). Return a summary string or object.',
+          'JavaScript function body (supports async/await; PBR-only). Scope includes Babylon classes (scene, service, BABYLON, MeshBuilder, Mesh, TransformNode, Vector2, Vector3, Color3, Color4, Quaternion, Matrix, Curve3, Path3D, Axis, Space, Angle, Tools, PolygonMeshBuilder, GlowLayer, PBRMaterial, MultiMaterial, Texture, DynamicTexture, VertexData, VertexBuffer, CSG, CSG2, earcut), PBR helpers (createPBRMaterial, createMaterial, createPBRFromCanvas, createFacadeMaterial, createWaterMaterial, await generatePBRTexture, paintVertexGradient, applyWorldUV, autoUV), Geometry/Architecture helpers (createBeveledBox, extrudeShape2D, createWallWithOpenings, createSweptProfile, await createArch, await createStairs, createLathe, createTube, createLoft, solidifyMesh, await createTextMesh, await placeDecal, await createHeightmap), Organic/Nature/Post helpers (await createSDFMesh, subdSmooth, deformMesh, createTree, createFoliageCluster, createTerrainPatch, await retopologizeMesh, await uvUnwrap, await rigMesh), Layout/Boolean helpers (mergeMeshes, mirrorMesh, arrayAlongPath, radialArray, gridArray, scatterOnMesh, groundMesh, placeOnTop, await booleanOp, registerMesh, getPolyCount). Return a summary string or object.',
       },
     },
     required: ['code'],
@@ -277,6 +277,13 @@ export class ExecuteBabylonCodeTool extends AbstractTool {
       ['createLoft', geomHelpers.createLoft],
       ['createSDFMesh', geomHelpers.createSDFMesh],
       ['subdSmooth', geomHelpers.subdSmooth],
+      ['solidifyMesh', geomHelpers.solidifyMesh],
+      ['createTextMesh', geomHelpers.createTextMesh],
+      ['placeDecal', geomHelpers.placeDecal],
+      ['createHeightmap', geomHelpers.createHeightmap],
+      ['retopologizeMesh', geomHelpers.retopologizeMesh],
+      ['uvUnwrap', geomHelpers.uvUnwrap],
+      ['rigMesh', geomHelpers.rigMesh],
       ['deformMesh', geomHelpers.deformMesh],
       ['createTree', geomHelpers.createTree],
       ['createFoliageCluster', geomHelpers.createFoliageCluster],

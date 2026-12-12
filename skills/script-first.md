@@ -34,13 +34,18 @@ Build the **entire 3D model in ONE single `modeler_execute_babylon_code` call** 
   - `createWallWithOpenings(name, { width, height, thickness, openings: [{ x, y, width, height }], material, position })` — clean manifold wall with window/door cutouts (no CSG needed).
   - `createSweptProfile(name, profile2D, path3D, { smooth, cap, scale, material })` — moldings, cornices, frames, handrails, pipes.
   - `await createArch(name, opts)` / `await createStairs(name, opts)` — parametric arches and stairs.
-- **Curved, Organic & Characters**:
+- **Curved, Organic, Terrain & Post-Processing**:
   - `createLathe(name, profile2D, { tessellation, cap, material, position })` — revolved solid from `[radius, y]` pairs.
   - `createTube(name, pathPoints, { radius, radiusStart, radiusEnd, tessellation, smooth, material })` — smooth or tapered tubes/limbs/cables.
   - `createLoft(name, rings, { sides, cap, material, position })` — lofting over `{ y, rx, rz, offsetX, offsetZ, twist }` rings (hulls, torsos, columns, trunks).
   - `await createSDFMesh(name, primitives, { resolution, smoothK, material, position })` — smooth organic metaball/SDF blending.
   - `subdSmooth(mesh, iterations = 1)` — Catmull-Clark/Laplacian subdivision smoothing.
+  - `solidifyMesh(mesh, thickness = 0.08)` — adds watertight wall thickness to hollow shells/bowls/helmets.
   - `deformMesh(mesh, (pos, normal, uv, idx) => void)` — vertex displacement with auto normal recomputation.
+  - `await createTextMesh(text, { name, font, size, depth, color, material, position })` — 3D signage & typography.
+  - `await placeDecal(targetMesh, { preset, prompt, position, size })` — surface decals & emblems.
+  - `await createHeightmap(name, { preset, width, depth, maxHeight, ... })` — full sculpted terrain.
+  - `await retopologizeMesh(mesh, { mode: 'decimate', targetTriangles })` / `await uvUnwrap(mesh)` / `await rigMesh(mesh, { rigType: 'humanoid'|'quadruped'|'spine' })`.
 - **Nature & Terrain**:
   - `createTree(name, { style: 'palm'|'pine'|'oak'|'cypress', height, bend, fronds, seed, trunkMat, foliageMat, position })` — clean low-poly trees (~200–350 tris).
   - `createFoliageCluster(name, { radius, lobes, detail: 'low'|'medium', seed, material, position })` — low-poly bushes, hedges, and canopies (~80–150 tris).

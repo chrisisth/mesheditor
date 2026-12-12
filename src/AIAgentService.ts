@@ -124,13 +124,7 @@ export const AI_AGENT_STORAGE_KEY = 'mesheditor_ai_agent_config';
 export const FAST_TOOL_NAMES: readonly string[] = [
   'modeler_execute_babylon_code',
   'modeler_get_scene_info',
-  'modeler_create_primitive',
-  'modeler_create_rounded_box',
-  'modeler_boolean_operation',
-  'modeler_create_material',
-  'modeler_apply_material',
   'modeler_transform_mesh',
-  'modeler_merge_meshes',
   'modeler_generate_texture',
   'modeler_generate_neural_mesh',
 ];
@@ -192,8 +186,8 @@ export const AI_3D_PIPELINES: Record<Exclude<AI3DPipelineId, 'custom'>, AI3DPipe
     name: 'Script-First (Default)',
     badge: 'Script-First',
     description:
-      'Single-script Babylon.js pipeline with a lean script-first cheatsheet and essential tools for direct procedural 3D generation.',
-    skillIds: ['script-first', 'mesh-updater', 'image-to-mesh', 'neural-3d-generator'],
+      'Single-script Babylon.js pipeline with lean PBR/anatomy skills and 5 orthogonal tools for direct procedural 3D generation.',
+    skillIds: ['script-first', 'mesh-updater', 'image-to-mesh', 'figure-sculptor', 'neural-3d-generator'],
     toolNames: FAST_TOOL_NAMES,
     visualCritique: false,
     checkZFighting: false,

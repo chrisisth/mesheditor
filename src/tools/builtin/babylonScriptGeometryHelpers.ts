@@ -627,6 +627,122 @@ export function createScriptGeometryHelpers(
     return mesh;
   };
 
+  const solidifyMesh = (mesh: Mesh, thickness: number = 0.08, flip: boolean = false): Mesh => {
+    if (!mesh || mesh.isDisposed()) return mesh;
+    context.service.solidifyMeshOrFacet(thickness, flip, mesh);
+    return mesh;
+  };
+
+  const createTextMesh = async (
+    text: string,
+    opts: {
+      name?: string;
+      font?: string;
+      size?: number;
+      depth?: number;
+      resolution?: number;
+      color?: string;
+      material?: Material;
+      position?: [number, number, number] | { x: number; y: number; z: number } | Vector3;
+    } = {}
+  ): Promise<Mesh | null> => {
+    const registry = context.aiAgent?.toolRegistry;
+    if (registry) {
+      const resStr = await registry.execute(
+        'modeler_create_text_mesh',
+        {
+          text,
+          name: opts.name,
+          font: opts.font,
+          size: opts.size,
+          depth: opts.depth,
+          resolution: opts.resolution,
+          color: opts.color,
+        },
+        context
+      );
+      const parsed = JSON.parse(resStr);
+      const found = context.scene.getMeshByName(parsed?.meshName || parsed?.name || opts.name || '') as Mesh | null;
+      if (found) {
+        if (opts.material) found.material = opts.material;
+        applyPosition(found, opts.position);
+        return registerMesh(found);
+      }
+    }
+    return null;
+  };
+
+  const placeDecal = async (targetMesh: Mesh | string, opts: Record<string, any> = {}): Promise<any> => {
+    const registry = context.aiAgent?.toolRegistry;
+    if (!registry) return null;
+    const meshName = typeof targetMesh === 'string' ? targetMesh : targetMesh?.name;
+    const resStr = await registry.execute(
+      'modeler_decal',
+      { action: 'place', meshName, ...opts },
+      context
+    );
+    return JSON.parse(resStr);
+  };
+
+  const createHeightmap = async (name: string, opts: Record<string, any> = {}): Promise<Mesh | null> => {
+    const registry = context.aiAgent?.toolRegistry;
+    if (!registry) return null;
+    const resStr = await registry.execute(
+      'modeler_create_heightmap',
+      { name, ...opts },
+      context
+    );
+    const parsed = JSON.parse(resStr);
+    const found = context.scene.getMeshByName(parsed?.meshName || parsed?.name || name) as Mesh | null;
+    if (found) {
+      if (opts.material) found.material = opts.material;
+      return registerMesh(found);
+    }
+    return null;
+  };
+
+  const retopologizeMesh = async (
+    targetMesh: Mesh | string,
+    opts: { mode?: string; targetTriangles?: number; ratio?: number } = {}
+  ): Promise<any> => {
+    const registry = context.aiAgent?.toolRegistry;
+    if (!registry) return null;
+    const meshName = typeof targetMesh === 'string' ? targetMesh : targetMesh?.name;
+    const resStr = await registry.execute(
+      'modeler_retopologize_mesh',
+      { meshName, mode: opts.mode || 'decimate', ...opts },
+      context
+    );
+    return JSON.parse(resStr);
+  };
+
+  const uvUnwrap = async (targetMesh: Mesh | string, opts: Record<string, any> = {}): Promise<any> => {
+    const registry = context.aiAgent?.toolRegistry;
+    if (!registry) return null;
+    const meshName = typeof targetMesh === 'string' ? targetMesh : targetMesh?.name;
+    const resStr = await registry.execute(
+      'modeler_uv_unwrap',
+      { meshName, ...opts },
+      context
+    );
+    return JSON.parse(resStr);
+  };
+
+  const rigMesh = async (
+    targetMesh: Mesh | string,
+    opts: { rigType?: 'humanoid' | 'quadruped' | 'spine'; [key: string]: any } = {}
+  ): Promise<any> => {
+    const registry = context.aiAgent?.toolRegistry;
+    if (!registry) return null;
+    const meshName = typeof targetMesh === 'string' ? targetMesh : targetMesh?.name;
+    const resStr = await registry.execute(
+      'modeler_rig_and_weight',
+      { meshName, rigType: opts.rigType || 'humanoid', ...opts },
+      context
+    );
+    return JSON.parse(resStr);
+  };
+
   const deformMesh = (
     mesh: Mesh,
     fn: (pos: Vector3, normal: Vector3, uv: { u: number; v: number }, index: number) => Vector3 | void
@@ -1091,6 +1207,13 @@ export function createScriptGeometryHelpers(
     createStairs,
     createSDFMesh,
     subdSmooth,
+    solidifyMesh,
+    createTextMesh,
+    placeDecal,
+    createHeightmap,
+    retopologizeMesh,
+    uvUnwrap,
+    rigMesh,
     deformMesh,
     createLathe,
     createTube,

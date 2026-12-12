@@ -107,17 +107,16 @@ describe('AI Mesh Agent (Text-to-Mesh, Image-to-Mesh & Mesh Update) Integration 
       expect(skills.map((s) => s.id)).toContain('gaussian-splatting');
       expect(skills.map((s) => s.id)).toContain('mini-cad');
       expect(skills.map((s) => s.id)).toContain('neural-3d-generator');
-      expect(skills.map((s) => s.id)).toContain('six-pass-pipeline');
+      expect(skills.map((s) => s.id)).not.toContain('six-pass-pipeline');
 
       expect(skills.find((s) => s.id === 'script-first')?.enabled).toBe(true);
       expect(skills.find((s) => s.id === 'procedural-modeler')?.enabled).toBe(false);
       expect(skills.find((s) => s.id === 'mesh-updater')?.enabled).toBe(true);
       expect(skills.find((s) => s.id === 'image-to-mesh')?.enabled).toBe(true);
-      expect(skills.find((s) => s.id === 'figure-sculptor')?.enabled).toBe(false);
+      expect(skills.find((s) => s.id === 'figure-sculptor')?.enabled).toBe(true);
       expect(skills.find((s) => s.id === 'gaussian-splatting')?.enabled).toBe(false);
       expect(skills.find((s) => s.id === 'voxel-painter')?.enabled).toBe(false);
       expect(skills.find((s) => s.id === 'neural-3d-generator')?.enabled).toBe(true);
-      expect(skills.find((s) => s.id === 'six-pass-pipeline')?.enabled).toBe(false);
 
       const sysPrompt = service.aiAgent.buildSystemPrompt();
       expect(sysPrompt).toContain('Script-First Babylon.js Modeler');
@@ -125,9 +124,8 @@ describe('AI Mesh Agent (Text-to-Mesh, Image-to-Mesh & Mesh Update) Integration 
       expect(sysPrompt).not.toContain('Voxel & Block Modeler');
       expect(sysPrompt).toContain('Mesh Updater & Scene Sculptor');
       expect(sysPrompt).toContain('Image to 3D Mesh Vision Analyzer');
-      expect(sysPrompt).not.toContain('Figure Sculptor & Game Retopology');
+      expect(sysPrompt).toContain('Figure Sculptor & Game Retopology');
       expect(sysPrompt).toContain('Neural 3D Generator Delegation');
-      expect(sysPrompt).not.toContain('6-Pass Staged Sculpting Pipeline');
 
       // Enable voxel-painter and verify system prompt updates
       service.aiAgent.setSkillEnabled('voxel-painter', true);
@@ -401,6 +399,7 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
       const steps: string[] = [];
       const response = await service.aiAgent.runPrompt({
         prompt: 'Create a stone pedestal with a glowing blue orb on top',
+        pipeline: 'standard',
         onStep: (step) => steps.push(step.toolName),
       });
 
@@ -894,7 +893,7 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
       expect(voxelCheckbox).not.toBeNull();
       expect(sculptorCheckbox).not.toBeNull();
       expect(voxelCheckbox.checked).toBe(false);
-      expect(sculptorCheckbox.checked).toBe(false);
+      expect(sculptorCheckbox.checked).toBe(true);
 
       // Toggle skills via change event — persists immediately to localStorage
       voxelCheckbox.checked = true;
@@ -1744,6 +1743,7 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
             const loft = createLoft('tower_loft', [{ y: 0, rx: 0.4 }, { y: 0.8, rx: 0.3, twist: 0.3 }, { y: 1.4, rx: 0.15 }], { sides: 10, material: waterMat });
             deformMesh(loft, (pos) => { pos.x += Math.sin(pos.y * 3) * 0.03; });
             subdSmooth(createBeveledBox('smooth_cushion', { width: 0.5, height: 0.2, depth: 0.5, material: mat }), 1);
+            solidifyMesh(MeshBuilder.CreateSphere('solid_bowl', { diameter: 0.4, slice: 0.5 }, scene), 0.03);
 
             const palm = createTree('lowpoly_palm', { style: 'palm', height: 3.0, fronds: 7, trunkMat, foliageMat, position: [2, 0, 0] });
             const bush = createFoliageCluster('terrace_bush', { radius: 0.4, lobes: 4, material: foliageMat, position: [-2, 0, 0] });
@@ -3336,16 +3336,16 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
       expect(promptInput.value).toBe('');
       expect(app.aiAgentUI.aiPendingImages).toEqual([]);
 
-      const sixPassChk = container.querySelector(
-        '#aiSkillsList input[data-skill-id="six-pass-pipeline"]'
+      const miniCadChk = container.querySelector(
+        '#aiSkillsList input[data-skill-id="mini-cad"]'
       ) as HTMLInputElement;
-      expect(sixPassChk).toBeTruthy();
-      expect(sixPassChk.checked).toBe(false);
-      sixPassChk.checked = true;
-      sixPassChk.dispatchEvent(new Event('change'));
-      expect(app.service.aiAgent.buildSystemPrompt()).toContain('6-Pass Staged Sculpting Pipeline');
-      sixPassChk.checked = false;
-      sixPassChk.dispatchEvent(new Event('change'));
+      expect(miniCadChk).toBeTruthy();
+      expect(miniCadChk.checked).toBe(false);
+      miniCadChk.checked = true;
+      miniCadChk.dispatchEvent(new Event('change'));
+      expect(app.service.aiAgent.buildSystemPrompt()).toContain('MiniCAD');
+      miniCadChk.checked = false;
+      miniCadChk.dispatchEvent(new Event('change'));
 
       // 5. Verify runPrompt sends only the enabled tools
       let capturedToolCount = 0;
