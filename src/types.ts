@@ -103,6 +103,8 @@ export interface Neural3DProviderConfig {
   endpointUrl: string;
   apiKey?: string;
   modelId?: string;
+  /** Whether the remote generator supports server-side PBR texture synthesis (uncheck for --disable_tex to skip wasted texture passes). */
+  supportsTextures?: boolean;
 }
 
 export type Neural3DProvidersMap = Record<Neural3DBackendId, Neural3DProviderConfig>;
@@ -168,8 +170,11 @@ export type AIAgentProtocol =
 
 export type AIAgentReasoningEffort = '' | 'low' | 'medium' | 'high';
 
+export type AI3DPipelineId = 'fast' | 'standard' | 'neural' | 'full' | 'custom';
+
 export interface AIAgentEndpointConfig {
   protocol?: AIAgentProtocol;
+  pipeline?: AI3DPipelineId;
   baseUrl: string;
   apiKey: string;
   model: string;
@@ -180,7 +185,6 @@ export interface AIAgentEndpointConfig {
   azureApiVersion?: string;
   reasoningEffort?: AIAgentReasoningEffort;
   maxIterations?: number;
-  minPolygons?: number;
   maxPolygons?: number;
   createTextures?: boolean;
   createNormalMaps?: boolean;
@@ -225,6 +229,7 @@ export interface AIAgentRequestOptions {
   prompt: string;
   images?: string[];
   mode?: 'create_or_update' | 'replace_scene';
+  pipeline?: AI3DPipelineId;
   includeViewportSnapshot?: boolean;
   visualCritique?: boolean;
   checkZFighting?: boolean;

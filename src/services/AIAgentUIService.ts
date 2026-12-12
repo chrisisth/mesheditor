@@ -8,7 +8,7 @@ import {
   getQuickPromptById,
   normalizePromptImageUrl,
 } from '../tools/editor/aiQuickPrompts';
-import type { AIAgentProtocol, AIAgentToolExecutionStep } from '../types';
+import type { AI3DPipelineId, AIAgentProtocol, AIAgentToolExecutionStep } from '../types';
 import type { MeshEditorAppHost } from './MeshEditorAppHost';
 import { PromptHistoryStore } from './PromptHistoryStore';
 
@@ -54,6 +54,7 @@ export class AIAgentUIService {
       const checkbox = label.querySelector('input[type="checkbox"]') as HTMLInputElement | null;
       checkbox?.addEventListener('change', () => {
         this.app.service.aiAgent.setSkillEnabled(skill.id, !!checkbox.checked);
+        this.syncPipelineCardsToCustom();
       });
       skillsList.appendChild(label);
     }
@@ -86,6 +87,7 @@ export class AIAgentUIService {
       const checkbox = label.querySelector('input[type="checkbox"]') as HTMLInputElement | null;
       checkbox?.addEventListener('change', () => {
         this.app.service.aiAgent.setToolEnabled(tool.name, !!checkbox.checked);
+        this.syncPipelineCardsToCustom();
         if (countEl) {
           const updated = this.app.service.aiAgent.getToolDefinitions();
           countEl.textContent = `(${updated.filter((t) => t.enabled).length} / ${updated.length} enabled)`;
@@ -95,14 +97,24 @@ export class AIAgentUIService {
     }
   }
 
+  private syncPipelineCardsToCustom(): void {
+    for (const pid of ['fast', 'standard', 'neural', 'full']) {
+      const card = this.app.getElement<HTMLButtonElement>(`btnAIPipeline_${pid}`);
+      card?.classList.remove('active');
+      card?.setAttribute('aria-pressed', 'false');
+    }
+    const customBadge = this.app.getElement<HTMLElement>('aiPipelineCustomBadge');
+    if (customBadge) customBadge.style.display = 'inline-flex';
+    const pipelineSelect = this.app.getElement<HTMLSelectElement>('aiPipelineSelect');
+    if (pipelineSelect) pipelineSelect.value = 'custom';
+  }
+
   public refreshAIEndpointBadge(): void {
     const endpointBadge =
       this.app.getElement<HTMLElement>('aiEndpointSummaryText') || this.app.getElement<HTMLElement>('aiEndpointBadge');
     const endpointDot = this.app.getElement<HTMLElement>('aiEndpointStatusDot');
     const cfg = this.app.service.aiAgent.getConfig();
     const protocol = resolveProtocol(cfg);
-    const protoBadge =
-      protocol !== 'openai' ? `${AI_PROTOCOL_INFO[protocol]?.shortBadge || protocol} • ` : '';
     const isAgy =
       cfg.baseUrl.includes('/api/antigravity') ||
       cfg.baseUrl.includes('localhost:8787') ||
@@ -123,34 +135,19 @@ export class AIAgentUIService {
     }
     const isLocal = isAgy || isCopilotCli || isCliBridge || host.includes('localhost') || host.includes('127.0.0.1');
     const hasKey = !!cfg.apiKey || isLocal;
-    const keyStatus = isCopilotCli
-      ? cfg.apiKey
-        ? 'PAT ✓'
-        : 'Local CLI'
+    const accessLabel = isCopilotCli
+      ? 'Copilot CLI'
       : isAgy
-        ? 'Account ✓'
+        ? 'Antigravity'
         : isCliBridge
-          ? 'Local CLI'
-          : cfg.apiKey
-            ? 'Key ✓'
-            : isLocal
-              ? 'Local'
-              : 'No Key';
-    const minP = cfg.minPolygons ?? 200;
-    const maxP = cfg.maxPolygons ?? 25000;
-    const formatPoly = (n: number) => {
-      if (n >= 1000000) return (n / 1000000).toFixed(n % 1000000 === 0 ? 0 : 1) + 'M';
-      if (n >= 1000) return (n / 1000).toFixed(n % 1000 === 0 ? 0 : 1) + 'k';
-      return String(n);
-    };
-    const polySummary = `${formatPoly(minP)}–${formatPoly(maxP)}p`;
-    const enabledNeural = this.app.service.aiAgent.getEnabledNeural3DProviders();
-    const neuralSuffix =
-      enabledNeural.length > 0
-        ? ` • 3D: ${enabledNeural.map((p) => (p.id === 'trellis' ? 'TRELLIS' : p.id === 'hunyuan3d' ? 'Hunyuan3D' : 'Hi3D')).join('+')}`
-        : '';
+          ? 'CLI Bridge'
+          : protocol !== 'openai'
+            ? AI_PROTOCOL_INFO[protocol]?.shortBadge || host
+            : host;
     if (endpointBadge) {
-      endpointBadge.textContent = `${cfg.model} • ${protoBadge}${polySummary} • ${host} (${keyStatus})${neuralSuffix}`;
+      const summaryText = `${accessLabel} - ${cfg.model}`;
+      endpointBadge.textContent = summaryText;
+      endpointBadge.title = summaryText;
     }
     if (endpointDot) {
       endpointDot.classList.toggle('is-ready', hasKey);
@@ -211,6 +208,7 @@ export class AIAgentUIService {
     const createNormalMapsCheckQuick = this.app.getElement<HTMLInputElement>('aiCreateNormalMapsCheckQuick');
     const visualCritiqueCheckQuick = this.app.getElement<HTMLInputElement>('aiVisualCritiqueCheckQuick');
     const checkZFightingCheckQuick = this.app.getElement<HTMLInputElement>('aiCheckZFightingCheckQuick');
+    const pipelineSelect = this.app.getElement<HTMLSelectElement>('aiPipelineSelect');
 
     if (chatLog) {
       if (!chatLog.innerHTML.trim()) {
@@ -224,6 +222,47 @@ export class AIAgentUIService {
     if (createNormalMapsCheckQuick) createNormalMapsCheckQuick.checked = initialConfig.createNormalMaps !== false;
     if (visualCritiqueCheckQuick) visualCritiqueCheckQuick.checked = !!initialConfig.visualCritique;
     if (checkZFightingCheckQuick) checkZFightingCheckQuick.checked = !!initialConfig.checkZFighting;
+    if (pipelineSelect) {
+      pipelineSelect.value = this.app.service.aiAgent.getActivePipeline();
+      pipelineSelect.addEventListener('change', () => {
+        const selected = (pipelineSelect.value || 'fast') as AI3DPipelineId;
+        this.app.service.aiAgent.setSessionPipeline(selected);
+        if (visualCritiqueCheckQuick) {
+          visualCritiqueCheckQuick.checked = this.app.service.aiAgent.getEffectiveVisualCritique();
+        }
+        if (checkZFightingCheckQuick) {
+          checkZFightingCheckQuick.checked = this.app.service.aiAgent.getEffectiveCheckZFighting();
+        }
+        this.renderAISkills();
+        this.renderAIToolSet();
+      });
+    }
+
+    // Inform users when Script-First was automatically selected as the default pipeline
+    const NOTICE_DISMISSED_KEY = 'mesheditor_script_first_notice_dismissed';
+    const pipelineNotice = this.app.getElement<HTMLElement>('aiPipelineDefaultNotice');
+    const btnNoticeSettings = this.app.getElement<HTMLButtonElement>('btnAIPipelineNoticeSettings');
+    const btnDismissNotice = this.app.getElement<HTMLButtonElement>('btnDismissAIPipelineNotice');
+    const dismissPipelineNotice = () => {
+      if (pipelineNotice) pipelineNotice.style.display = 'none';
+      if (typeof localStorage !== 'undefined') {
+        try {
+          localStorage.setItem(NOTICE_DISMISSED_KEY, '1');
+        } catch {
+          // ignore
+        }
+      }
+    };
+    const isNoticeDismissed =
+      typeof localStorage !== 'undefined' && localStorage.getItem(NOTICE_DISMISSED_KEY) === '1';
+    if (pipelineNotice && this.app.service.aiAgent.pipelineWasUnsetOnLoad && !isNoticeDismissed) {
+      pipelineNotice.style.display = 'flex';
+    }
+    btnDismissNotice?.addEventListener('click', dismissPipelineNotice);
+    btnNoticeSettings?.addEventListener('click', () => {
+      dismissPipelineNotice();
+      this.app.openSettingsModal('ai');
+    });
 
     createTexturesCheckQuick?.addEventListener('change', () => {
       this.app.service.aiAgent.saveConfig({ createTextures: !!createTexturesCheckQuick.checked });
@@ -974,6 +1013,7 @@ export class AIAgentUIService {
     const btnGenerate = this.app.getElement<HTMLButtonElement>('btnAIGenerate');
     const btnStop = this.app.getElement<HTMLButtonElement>('btnAIStop');
     const actionModeSelect = this.app.getElement<HTMLSelectElement>('aiActionModeSelect');
+    const pipelineSelect = this.app.getElement<HTMLSelectElement>('aiPipelineSelect');
     const includeViewportCheck = this.app.getElement<HTMLInputElement>('aiIncludeViewportCheck');
     const visualCritiqueCheckQuick = this.app.getElement<HTMLInputElement>('aiVisualCritiqueCheckQuick');
     const checkZFightingCheckQuick = this.app.getElement<HTMLInputElement>('aiCheckZFightingCheckQuick');
@@ -1156,10 +1196,13 @@ export class AIAgentUIService {
     try {
       const modeVal =
         actionModeSelect?.value === 'replace_scene' ? 'replace_scene' : 'create_or_update';
+      const pipelineVal =
+        (pipelineSelect?.value as AI3DPipelineId | undefined) || this.app.service.aiAgent.getActivePipeline();
       const result = await this.app.service.aiAgent.runPrompt({
         prompt: promptText || 'Build a 3D mesh matching the attached reference image.',
         images,
         mode: modeVal,
+        pipeline: pipelineVal,
         includeViewportSnapshot: !!includeViewportCheck?.checked,
         visualCritique: visualCritiqueCheckQuick
           ? !!visualCritiqueCheckQuick.checked

@@ -12,11 +12,27 @@
           </div>
 
           <div class="dialog-body ai-agent-body" id="aiAgentBody">
+            <!-- Provider & Model Bar (Top) -->
+            <div class="ai-endpoint-summary" id="aiEndpointSummaryBar">
+              <span class="ai-endpoint-dot" id="aiEndpointStatusDot"></span>
+              <span id="aiEndpointSummaryText"></span>
+              <button type="button" class="ai-link-btn" id="btnOpenAISettingsInline" title="AI Settings">
+                <i class="app-icon" data-lucide="settings"></i>
+              </button>
+            </div>
+
             <!-- Status & Mode Bar -->
             <div class="ai-mode-bar">
               <select id="aiActionModeSelect" class="ai-select tool-select" title="Choose how generated meshes interact with current scene">
                 <option value="create_or_update">Create / Update in Scene</option>
                 <option value="replace_scene">Replace Scene (Clear First)</option>
+              </select>
+              <select id="aiPipelineSelect" class="ai-select tool-select" title="Select 3D generation pipeline for this request (default configured in Settings)">
+                <option value="fast">Script-First</option>
+                <option value="standard">Core Tools</option>
+                <option value="neural">Neural 3D</option>
+                <option value="full">Full Studio</option>
+                <option value="custom">Custom Pipeline</option>
               </select>
             </div>
 
@@ -48,41 +64,15 @@
               </div>
             </div>
 
-            <div class="ai-endpoint-summary" id="aiEndpointSummaryBar">
-              <span class="ai-endpoint-dot" id="aiEndpointStatusDot"></span>
-              <span id="aiEndpointSummaryText"></span>
-              <button type="button" class="ai-link-btn" id="btnOpenAISettingsInline">
-                <i class="app-icon" data-lucide="settings"></i>
-              </button>
-            </div>
-
-            <!-- Quick Example Prompts (Compact Select-like Dropdown with Image Support) -->
-            <div class="ai-quick-prompts-container" id="aiQuickPrompts">
-              <div class="ai-quick-select-wrapper" id="aiQuickSelectWrapper">
-                <button
-                  type="button"
-                  class="ai-quick-select-btn"
-                  id="btnAIQuickSelect"
-                  aria-haspopup="listbox"
-                  aria-expanded="false"
-                  title="Choose an AI modeling quick prompt example"
-                >
-                  <span class="ai-quick-select-current" id="aiQuickSelectCurrent">
-                    <span class="ai-quick-select-thumb-preview" id="aiQuickSelectThumb" style="display: none">
-                      <img id="aiQuickSelectThumbImg" src="" alt="" />
-                    </span>
-                    <span class="ai-quick-select-icon" id="aiQuickSelectIcon"><i class="app-icon" data-lucide="sparkles"></i></span>
-                    <span class="ai-quick-select-text" id="aiQuickSelectText">Quick Prompts (Examples)...</span>
-                  </span>
-                  <span class="ai-quick-select-chevron"><i class="app-icon" data-lucide="chevron-down"></i></span>
-                </button>
-
-                <select id="aiQuickPromptSelect" class="ai-quick-native-select" style="display: none;" aria-hidden="true">
-                  <option value="">Quick Prompts (Examples)...</option>
-                </select>
-
-                <div class="ai-quick-select-menu" id="aiQuickPromptMenu" style="display: none;" role="listbox"></div>
+            <div class="ai-pipeline-default-notice" id="aiPipelineDefaultNotice" role="status" style="display: none;">
+              <span class="ai-pipeline-default-notice-icon"><i class="app-icon" data-lucide="zap"></i></span>
+              <div class="ai-pipeline-default-notice-text">
+                <strong>Script-First</strong> is now your default pipeline. Give it a try first — it's fast and produces great PBR results! You can change the default anytime in
+                <button type="button" class="ai-link-btn ai-pipeline-notice-link" id="btnAIPipelineNoticeSettings">Settings</button>.
               </div>
+              <button type="button" class="ai-pipeline-notice-close" id="btnDismissAIPipelineNotice" title="Dismiss" aria-label="Dismiss notice">
+                <i class="app-icon" data-lucide="x"></i>
+              </button>
             </div>
 
             <!-- Chat & Tool Execution Log -->
@@ -99,8 +89,24 @@
                 rows="5"
                 placeholder="Enter a prompt (e.g. 'Build a stone archway' or 'Add a roof to selected mesh')... Sometimes image-to-model works better than text-to-model, use the image tools below. Attach images via button, Drag & Drop or Cmd+V. ⬆ and ⬇ to cycle previous prompts."
               ></textarea>
-              <div class="ai-controls-row">
+              <div class="ai-controls-row ai-quick-select-wrapper" id="aiQuickSelectWrapper">
+                <div id="aiQuickPrompts" class="ai-quick-prompts-anchor">
+                  <select id="aiQuickPromptSelect" class="ai-quick-native-select" style="display: none;" aria-hidden="true">
+                    <option value="">Example Prompts...</option>
+                  </select>
+                  <div class="ai-quick-select-menu ai-quick-select-menu--up" id="aiQuickPromptMenu" style="display: none;" role="listbox"></div>
+                </div>
                 <div class="ai-controls-left">
+                  <button
+                    type="button"
+                    class="tool-btn"
+                    id="btnAIQuickSelect"
+                    aria-haspopup="listbox"
+                    aria-expanded="false"
+                    title="Example Prompts: Choose a quick modeling prompt"
+                  >
+                    <span class="btn-icon"><i class="app-icon" data-lucide="sparkles"></i></span>
+                  </button>
                   <button type="button" class="tool-btn" id="btnAIPromptHelp" title="Prompting Guide: Tips & Available AI Tools">
                     <span class="btn-icon"><i class="app-icon" data-lucide="book-open"></i></span>
                   </button>

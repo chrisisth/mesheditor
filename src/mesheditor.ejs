@@ -1298,6 +1298,98 @@
                 </div>
               </div>
 
+              <!-- Section 1b: 3D Generation Pipeline -->
+              <div class="settings-section">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+                  <h4 class="settings-section-title" style="margin: 0;">
+                    <i class="app-icon" data-lucide="workflow"></i> Default 3D Pipeline
+                  </h4>
+                  <span id="aiPipelineCustomBadge" class="ai-pipeline-custom-badge" style="display: none;">
+                    Custom Pipeline
+                  </span>
+                </div>
+                <div class="ai-slider-subtext" style="margin-bottom: 8px;">
+                  Selected automatically on startup. You can override the pipeline per request in the AI Mesh Agent panel.
+                </div>
+                <div id="aiPipelineCards" class="ai-pipeline-cards-grid" role="group" aria-label="3D Pipeline Presets">
+                  <button type="button" class="ai-pipeline-card active" id="btnAIPipeline_fast" data-pipeline="fast" aria-pressed="true">
+                    <div class="ai-pipeline-card-top">
+                      <span class="ai-pipeline-card-icon"><i class="app-icon" data-lucide="zap"></i></span>
+                      <span class="ai-pipeline-card-heading">
+                        <span class="ai-pipeline-card-title">Script-First</span>
+                        <span class="ai-pipeline-card-tag">Default</span>
+                      </span>
+                      <span class="ai-pipeline-active-pill"><i class="app-icon" data-lucide="check"></i> Active</span>
+                    </div>
+                    <div class="ai-pipeline-card-desc">
+                      Lean single-script Babylon.js pipeline with minimal skills and essential tools for rapid 3D modeling.
+                    </div>
+                    <div class="ai-pipeline-card-meta">
+                      <span>4 Skills</span>
+                      <span>11 Tools</span>
+                      <span>4 Steps</span>
+                    </div>
+                  </button>
+
+                  <button type="button" class="ai-pipeline-card" id="btnAIPipeline_standard" data-pipeline="standard" aria-pressed="false">
+                    <div class="ai-pipeline-card-top">
+                      <span class="ai-pipeline-card-icon"><i class="app-icon" data-lucide="layers"></i></span>
+                      <span class="ai-pipeline-card-heading">
+                        <span class="ai-pipeline-card-title">Core Tools</span>
+                        <span class="ai-pipeline-card-tag">Balanced</span>
+                      </span>
+                      <span class="ai-pipeline-active-pill"><i class="app-icon" data-lucide="check"></i> Active</span>
+                    </div>
+                    <div class="ai-pipeline-card-desc">
+                      Balanced workflow with all 20 Core Tools (SDF, Lathe, Tube, CAD, Splats) and contextual skills.
+                    </div>
+                    <div class="ai-pipeline-card-meta">
+                      <span>6 Skills</span>
+                      <span>20 Tools</span>
+                      <span>6 Steps</span>
+                    </div>
+                  </button>
+
+                  <button type="button" class="ai-pipeline-card" id="btnAIPipeline_neural" data-pipeline="neural" aria-pressed="false">
+                    <div class="ai-pipeline-card-top">
+                      <span class="ai-pipeline-card-icon"><i class="app-icon" data-lucide="cpu"></i></span>
+                      <span class="ai-pipeline-card-heading">
+                        <span class="ai-pipeline-card-title">Neural 3D</span>
+                        <span class="ai-pipeline-card-tag">Hunyuan / TRELLIS</span>
+                      </span>
+                      <span class="ai-pipeline-active-pill"><i class="app-icon" data-lucide="check"></i> Active</span>
+                    </div>
+                    <div class="ai-pipeline-card-desc">
+                      Optimized for Hunyuan3D, TRELLIS &amp; Hi3D plus Babylon.js script post-editing without heavy procedural bloat.
+                    </div>
+                    <div class="ai-pipeline-card-meta">
+                      <span>2 Skills</span>
+                      <span>7 Tools + Code</span>
+                      <span>4 Steps</span>
+                    </div>
+                  </button>
+
+                  <button type="button" class="ai-pipeline-card" id="btnAIPipeline_full" data-pipeline="full" aria-pressed="false">
+                    <div class="ai-pipeline-card-top">
+                      <span class="ai-pipeline-card-icon"><i class="app-icon" data-lucide="sparkles"></i></span>
+                      <span class="ai-pipeline-card-heading">
+                        <span class="ai-pipeline-card-title">Full Studio</span>
+                        <span class="ai-pipeline-card-tag">Maximum</span>
+                      </span>
+                      <span class="ai-pipeline-active-pill"><i class="app-icon" data-lucide="check"></i> Active</span>
+                    </div>
+                    <div class="ai-pipeline-card-desc">
+                      Enables every built-in skill, all modeling tools, Multi-View Visual Critique, and Z-Fighting checks.
+                    </div>
+                    <div class="ai-pipeline-card-meta">
+                      <span>All Skills</span>
+                      <span>All Tools</span>
+                      <span>Visual + Z-Fight</span>
+                    </div>
+                  </button>
+                </div>
+              </div>
+
               <!-- Section 2: Built-in Agent Skills -->
               <div class="settings-section">
                 <h4 class="settings-section-title"><i class="app-icon" data-lucide="sparkles"></i> Built-in Agent Skills</h4>
@@ -1344,23 +1436,6 @@
                 <h4 class="settings-section-title"><i class="app-icon" data-lucide="box"></i> Mesh Generation &amp; Asset Budget</h4>
 
                 <div class="settings-ai-grid">
-                  <div class="setting-item">
-                    <div class="ai-slider-header">
-                      <label class="setting-label" for="aiMinPolyInput">Minimum Polygons</label>
-                      <span class="ai-slider-value" id="aiMinPolyVal">200</span>
-                    </div>
-                    <input
-                      type="range"
-                      id="aiMinPolyInput"
-                      class="ai-slider setting-range"
-                      min="50"
-                      max="5000"
-                      step="50"
-                      value="200"
-                    />
-                    <div class="ai-slider-subtext">Ensures sufficient geometric definition for game models.</div>
-                  </div>
-
                   <div class="setting-item">
                     <div class="ai-slider-header">
                       <label class="setting-label" for="aiMaxPolyInput">Maximum Polygons</label>
@@ -1478,6 +1553,10 @@
                       </div>
                       <input type="text" id="aiNeuralUrl_trellis" class="ai-input" placeholder="http://localhost:8000/v1/3d/generations" />
                       <input type="text" id="aiNeuralKey_trellis" class="ai-input api-key-masked" aria-label="TRELLIS API Key" placeholder="API Key (optional for local oMLX / Gradio)" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore="true" data-form-type="other" />
+                      <label class="ai-checkbox-label" for="aiNeuralSupportsTex_trellis" style="cursor: pointer; display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 11px;">
+                        <input type="checkbox" id="aiNeuralSupportsTex_trellis" checked />
+                        <span>Server supports texturing (uncheck to skip texture pass &amp; project locally)</span>
+                      </label>
                     </div>
                   </div>
 
@@ -1505,6 +1584,10 @@
                       </div>
                       <input type="text" id="aiNeuralUrl_hunyuan3d" class="ai-input" placeholder="http://localhost:8000/v1/3d/generations" />
                       <input type="text" id="aiNeuralKey_hunyuan3d" class="ai-input api-key-masked" aria-label="Hunyuan3D API Key" placeholder="API Key (optional for local oMLX / Gradio)" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore="true" data-form-type="other" />
+                      <label class="ai-checkbox-label" for="aiNeuralSupportsTex_hunyuan3d" style="cursor: pointer; display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 11px;">
+                        <input type="checkbox" id="aiNeuralSupportsTex_hunyuan3d" checked />
+                        <span>Server supports texturing (uncheck for <code>--disable_tex</code> to skip 70s retry)</span>
+                      </label>
                     </div>
                   </div>
 
@@ -1532,6 +1615,10 @@
                       </div>
                       <input type="text" id="aiNeuralUrl_hi3d" class="ai-input" placeholder="http://localhost:8000/v1/3d/generations" />
                       <input type="text" id="aiNeuralKey_hi3d" class="ai-input api-key-masked" aria-label="Hi3D API Key" placeholder="API Key (optional for local oMLX / Gradio)" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore="true" data-form-type="other" />
+                      <label class="ai-checkbox-label" for="aiNeuralSupportsTex_hi3d" style="cursor: pointer; display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 11px;">
+                        <input type="checkbox" id="aiNeuralSupportsTex_hi3d" />
+                        <span>Server supports texturing</span>
+                      </label>
                     </div>
                   </div>
                 </div>

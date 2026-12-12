@@ -43,6 +43,12 @@ Use this skill whenever requested to create or extend 3D models, assets, or geom
    - Tunnels a hollow portal directly through the mesh along normal (`direction: "front"`, `depth: 1.0`).
    - Great for doorways, open arch gates, and hollow openings without intermediate cutter meshes.
 6. **In `modeler_execute_babylon_code`**:
+   - Use the built-in high-level helpers in script scope to keep scripts concise and high-detail:
+     - `createPBRMaterial(name, { color, secondaryColor, roughness, metallic, pattern, preset, scale, bumpLevel })` — creates a coordinated 4-map PBR material (Albedo + Normal + ORM Roughness + AO) in one line (`pattern`: `'stone'`, `'wood'`, `'metal'`, `'brick'`, `'fabric'`, `'marble'`, `'leather'`, `'bark'`, `'rust'`, `'tiles'`, `'ceramic'`, etc.).
+     - `createBeveledBox(name, { width, height, depth, radius, segments, material, position })` — beveled hard-surface boxes that catch specular highlights cleanly instead of razor-sharp `CreateBox` edges.
+     - `mirrorMesh(mesh, 'x', newName)` — mirrors symmetrical parts across X/Y/Z with corrected outward normals.
+     - `arrayAlongPath(mesh, points, { alignToTangent: true, merge: true })` — distributes pillars, ribs, railings, rivets, or fence posts along any path.
+     - `groundMesh(mesh, targetY = 0)` — snaps a mesh's world minimum Y cleanly onto `targetY`.
    The `service` instance exposes all facet methods directly:
 
    ```javascript

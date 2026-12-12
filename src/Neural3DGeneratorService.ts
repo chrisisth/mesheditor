@@ -108,6 +108,7 @@ export function createDefaultNeural3DProviders(): Neural3DProvidersMap {
       endpointUrl: NEURAL_3D_PROTOCOL_DEFAULTS.trellis.omlx.endpointUrl,
       apiKey: '',
       modelId: NEURAL_3D_PROTOCOL_DEFAULTS.trellis.omlx.modelId,
+      supportsTextures: true,
     },
     hunyuan3d: {
       id: 'hunyuan3d',
@@ -117,6 +118,7 @@ export function createDefaultNeural3DProviders(): Neural3DProvidersMap {
       endpointUrl: NEURAL_3D_PROTOCOL_DEFAULTS.hunyuan3d.omlx.endpointUrl,
       apiKey: '',
       modelId: NEURAL_3D_PROTOCOL_DEFAULTS.hunyuan3d.omlx.modelId,
+      supportsTextures: true,
     },
     hi3d: {
       id: 'hi3d',
@@ -126,6 +128,7 @@ export function createDefaultNeural3DProviders(): Neural3DProvidersMap {
       endpointUrl: NEURAL_3D_PROTOCOL_DEFAULTS.hi3d.omlx.endpointUrl,
       apiKey: '',
       modelId: NEURAL_3D_PROTOCOL_DEFAULTS.hi3d.omlx.modelId,
+      supportsTextures: false,
     },
   };
 }
@@ -161,6 +164,10 @@ export function normalizeNeural3DProviders(
           typeof item.modelId === 'string' && item.modelId.trim()
             ? item.modelId.trim()
             : preset.modelId,
+        supportsTextures:
+          typeof item.supportsTextures === 'boolean'
+            ? item.supportsTextures
+            : defaults[id].supportsTextures,
       };
     }
   }
@@ -338,9 +345,11 @@ export class Neural3DGeneratorService {
     }
 
     const generateTextures =
-      request.generateTextures !== undefined
-        ? request.generateTextures
-        : provider.id !== 'hi3d';
+      provider.supportsTextures === false
+        ? false
+        : request.generateTextures !== undefined
+          ? request.generateTextures
+          : provider.id !== 'hi3d';
     const octreeRes =
       request.octreeResolution || (provider.id === 'hi3d' || request.highResPrint ? 512 : 256);
 
@@ -580,11 +589,28 @@ export class Neural3DGeneratorService {
           : null,
       inputs: Array.isArray(d?.inputs) ? (d.inputs as number[]) : [],
       outputs: Array.isArray(d?.outputs) ? (d.outputs as number[]) : [],
+      targets: Array.isArray(d?.targets) ? (d.targets as any[]) : [],
       backendFn: d?.backend_fn !== false,
       queue: d?.queue,
     }));
 
     const backendDeps = deps.filter((d) => d.backendFn);
+
+    // Check if generation_all is disabled on the server (e.g. Hunyuan3D launched with --disable_tex hides btn_all)
+    // or explicitly disabled by the user in provider config (supportsTextures === false).
+    const isDepTriggerHidden = (dep: (typeof backendDeps)[number]): boolean => {
+      if (!Array.isArray(dep.targets) || dep.targets.length === 0) return false;
+      const firstTarget = dep.targets[0];
+      const targetId = Array.isArray(firstTarget) ? firstTarget[0] : firstTarget;
+      if (typeof targetId !== 'number') return false;
+      const targetComp = componentsMap.get(targetId);
+      return targetComp?.props?.visible === false;
+    };
+
+    const serverSupportsTextures = provider.supportsTextures !== false;
+    const generationAllDep = backendDeps.find(
+      (d) => (d.apiName || '').toLowerCase() === 'generation_all' && !isDepTriggerHidden(d)
+    );
 
     // 1. Find primary generation dependency (and optional 2-stage extract_glb dependency)
     let mainDep =
@@ -593,9 +619,7 @@ export class Neural3DGeneratorService {
             ['text_to_3d', 'text2mesh', 'txt2mesh'].includes((d.apiName || '').toLowerCase())
           )
         : undefined) ||
-      (request.generateTextures !== false
-        ? backendDeps.find((d) => (d.apiName || '').toLowerCase() === 'generation_all')
-        : undefined) ||
+      (request.generateTextures !== false && serverSupportsTextures ? generationAllDep : undefined) ||
       backendDeps.find((d) =>
         [
           'image_to_3d',
@@ -689,9 +713,33 @@ export class Neural3DGeneratorService {
       ['textbox', 'text'].includes((componentsMap.get(id)?.type || '').toLowerCase())
     );
 
-    if (hasImageInput && !hasTextInput && !request.imageUrl) {
+    const mvEntries = request.multiViewImages
+      ? Object.entries(request.multiViewImages).filter(([, url]) => typeof url === 'string' && url.length > 0)
+      : [];
+    const hasAnyImage = Boolean(request.imageUrl) || mvEntries.length > 0;
+
+    // Detect Gradio servers where MultiView Prompt is active or Text Prompt tab is explicitly hidden
+    // (e.g. Hunyuan3D-2mv or Hunyuan3D launched without --enable_t23d) BEFORE calling the backend.
+    const isMultiViewTabVisible = Array.from(componentsMap.values()).some((c) => {
+      const t = String(c?.type || '').toLowerCase();
+      const lbl = String(c?.props?.label || '').toLowerCase();
+      return (t === 'tabitem' || t === 'tab') && /multiview/i.test(lbl) && c?.props?.visible === true;
+    });
+    const isTextTabExplicitlyHidden = Array.from(componentsMap.values()).some((c) => {
+      const t = String(c?.type || '').toLowerCase();
+      const lbl = String(c?.props?.label || '').toLowerCase();
+      return (t === 'tabitem' || t === 'tab') && /text\s*prompt/i.test(lbl) && c?.props?.visible === false;
+    });
+
+    if (
+      hasImageInput &&
+      (!hasTextInput || isMultiViewTabVisible || isTextTabExplicitlyHidden) &&
+      !hasAnyImage
+    ) {
       throw new Error(
-        `${provider.name} Gradio server at ${rootUrl} is running an Image-to-3D pipeline (${mainDep.apiName || 'image_to_3d'}) and requires an input image. Please attach a reference image (Image button) or enable '+ 3D View' in the AI Mesh Agent.`
+        `${provider.name} Gradio server at ${rootUrl} is running in ${
+          isMultiViewTabVisible ? 'Multi-View Image-to-3D mode (Hunyuan3D-2mv)' : 'Image-to-3D mode'
+        } and requires at least one reference image. Please attach a reference image (Image button) or enable '+ 3D View' in the AI Mesh Agent.`
       );
     }
 
@@ -700,10 +748,6 @@ export class Neural3DGeneratorService {
     // 2. Upload input image(s) if provided (supporting both single-image and 4-view multi-view Gradio apps like Hunyuan3D)
     const uploadedMultiView: Record<string, any> = {};
     let uploadedImageInput: any = null;
-
-    const mvEntries = request.multiViewImages
-      ? Object.entries(request.multiViewImages).filter(([, url]) => typeof url === 'string' && url.length > 0)
-      : [];
 
     const hasDedicatedMultiViewSlots = mainDep.inputs.some((id) => {
       const comp = componentsMap.get(id);
@@ -839,6 +883,9 @@ export class Neural3DGeneratorService {
       } catch (mvErr: any) {
         const mvErrMsg = String(mvErr?.message || mvErr || '');
         const isSingleViewOnlyServer = /please provide either a caption or an image/i.test(mvErrMsg);
+        const isMultiViewRequiredError = /please provide at least one view image/i.test(mvErrMsg);
+        const isTextTo3DDisabledError = /text to 3d is disable/i.test(mvErrMsg);
+
         if (
           isSingleViewOnlyServer &&
           Object.keys(uploadedMultiView).length > 0 &&
@@ -870,6 +917,51 @@ export class Neural3DGeneratorService {
             request.onStatus
           );
         }
+
+        if (
+          isMultiViewRequiredError &&
+          Object.keys(uploadedMultiView).length === 0 &&
+          uploadedImageInput &&
+          mvErr?.name !== 'AbortError'
+        ) {
+          request.onStatus?.(
+            `${provider.name}: server is in Multi-View mode; retrying with reference image in Front slot...`
+          );
+          const mvFrontInputs = this.buildGradioInputsForDependency(
+            targetDep.inputs,
+            componentsMap,
+            stateByComponentId,
+            request,
+            uploadedImageInput,
+            { front: uploadedImageInput }
+          );
+          return await this.callGradioDependency(
+            rootUrl,
+            apiPrefix,
+            targetDep,
+            mvFrontInputs,
+            sessionHash,
+            isGradio3,
+            provider.name,
+            headers,
+            fetchFn,
+            request.signal,
+            request.onStatus
+          );
+        }
+
+        if (isMultiViewRequiredError && !uploadedImageInput && Object.keys(uploadedMultiView).length === 0) {
+          throw new Error(
+            `${provider.name} Gradio server at ${rootUrl} is running in Multi-View Image-to-3D mode (Hunyuan3D-2mv) and requires at least one reference image. Please attach a reference image (Image button) or enable '+ 3D View' in the AI Mesh Agent.`
+          );
+        }
+
+        if (isTextTo3DDisabledError && !uploadedImageInput && Object.keys(uploadedMultiView).length === 0) {
+          throw new Error(
+            `${provider.name} Gradio server at ${rootUrl} has Text-to-3D disabled (--enable_t23d not set) and requires an input image. Please attach a reference image (Image button), enable '+ 3D View' in the AI Mesh Agent, or restart Hunyuan3D with --enable_t23d.`
+          );
+        }
+
         throw mvErr;
       }
     };
@@ -881,9 +973,14 @@ export class Neural3DGeneratorService {
     try {
       mainOut = await runWithMvFallback(mainDep);
     } catch (primaryErr: any) {
+      const primaryErrMsg = String(primaryErr?.message || primaryErr || '');
+      const isInputValidationError =
+        /please provide at least one view image|please provide either a caption or an image|text to 3d is disable|requires at least one reference image|requires an input image/i.test(
+          primaryErrMsg
+        );
       // If generation_all failed (e.g. Hunyuan3D launched with --disable_tex on macOS),
-      // automatically fall back to shape_generation!
-      if (shapeFallbackDep && primaryErr?.name !== 'AbortError') {
+      // automatically fall back to shape_generation (unless the failure was a missing-image validation error).
+      if (shapeFallbackDep && primaryErr?.name !== 'AbortError' && !isInputValidationError) {
         request.onStatus?.(
           `${provider.name}: texture synthesis unavailable (--disable_tex); falling back to shape_generation...`
         );
@@ -990,10 +1087,17 @@ export class Neural3DGeneratorService {
           // In Hunyuan3D multi-view mode, leave the single-image slot null so the server uses mv_image_*
           return null;
         }
-        const isSecondaryMultiView = /\b(back|left|right|bottom|top)\b/i.test(label);
-        if (!primaryImageAssigned && !isSecondaryMultiView && uploadedImageInput) {
-          primaryImageAssigned = true;
-          return uploadedImageInput;
+        if (uploadedImageInput) {
+          // Populate the Front multi-view slot as well so single-image requests work seamlessly
+          // on Multi-View Gradio servers (e.g. Hunyuan3D-2mv) without failing validation.
+          if (/\bfront\b/i.test(label)) {
+            return uploadedImageInput;
+          }
+          const isSecondaryMultiView = /\b(back|left|right|bottom|top)\b/i.test(label);
+          if (!primaryImageAssigned && !isSecondaryMultiView) {
+            primaryImageAssigned = true;
+            return uploadedImageInput;
+          }
         }
         return null;
       }

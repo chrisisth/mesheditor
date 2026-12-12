@@ -188,7 +188,7 @@ export class MeshEditorService {
   public weightPaintController: WeightPaintController;
   public aiTextureGenerator: AITextureGenerator;
   public get externalImageGenerator() {
-    return this.aiTextureGenerator.externalImageGenerator;
+    return this.aiTextureGenerator?.externalImageGenerator;
   }
   public textMeshController: TextMeshController;
   public decalController: DecalController;

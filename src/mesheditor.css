@@ -4445,6 +4445,7 @@ progress.loading-spinner:indeterminate {
 }
 
 #app-container.is-ai-scene-locked #aiActionModeSelect,
+#app-container.is-ai-scene-locked #aiPipelineSelect,
 #app-container.is-ai-scene-locked #aiCheckboxRow,
 #app-container.is-ai-scene-locked #btnAIQuickSelect,
 #app-container.is-ai-scene-locked #btnAIClearChat,
@@ -4900,6 +4901,7 @@ progress.loading-spinner:indeterminate {
 
 .ai-mode-bar .ai-select {
   flex: 1;
+  min-width: 0;
 }
 
 .ai-checkbox-row {
@@ -4967,6 +4969,57 @@ progress.loading-spinner:indeterminate {
 
 .ai-link-btn:hover {
   text-decoration: underline;
+}
+
+.ai-pipeline-default-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 6px 8px;
+  border-radius: 5px;
+  background: rgba(56, 139, 253, 0.12);
+  border: 1px solid rgba(88, 166, 255, 0.35);
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: #c9d1d9;
+}
+
+.ai-pipeline-default-notice-icon {
+  color: #58a6ff;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.ai-pipeline-default-notice-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.ai-pipeline-default-notice-text strong {
+  color: #f0f6fc;
+}
+
+.ai-pipeline-notice-link {
+  display: inline;
+  padding: 0;
+  font-size: inherit;
+  vertical-align: baseline;
+}
+
+.ai-pipeline-notice-close {
+  background: transparent;
+  border: none;
+  color: #8b949e;
+  cursor: pointer;
+  padding: 1px;
+  line-height: 1;
+  flex-shrink: 0;
+  border-radius: 3px;
+}
+
+.ai-pipeline-notice-close:hover {
+  color: #f0f6fc;
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .ai-quick-prompts,
@@ -5097,6 +5150,22 @@ progress.loading-spinner:indeterminate {
   gap: 3px;
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+}
+
+.ai-quick-prompts-anchor {
+  position: static;
+  display: contents;
+}
+
+.ai-quick-select-menu--up {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+.ai-quick-select-wrapper.open #btnAIQuickSelect {
+  background: rgba(88, 166, 255, 0.18);
+  border-color: var(--accent-color, #58a6ff);
+  color: #58a6ff;
 }
 
 .ai-quick-select-menu::-webkit-scrollbar {
@@ -8207,6 +8276,179 @@ dialog#settingsModal::backdrop {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+.ai-pipeline-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 10px;
+}
+
+.ai-pipeline-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 15px;
+  text-align: left;
+  color: var(--text-primary, #e6edf3);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015));
+  border: 1.5px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  cursor: pointer;
+  transition:
+    transform 0.16s ease,
+    border-color 0.16s ease,
+    background 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.ai-pipeline-card:hover {
+  transform: translateY(-1px);
+  border-color: rgba(88, 166, 255, 0.45);
+  background: linear-gradient(145deg, rgba(88, 166, 255, 0.09), rgba(255, 255, 255, 0.025));
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+}
+
+.ai-pipeline-card:focus-visible {
+  outline: 2px solid var(--accent-color, #58a6ff);
+  outline-offset: 2px;
+}
+
+.ai-pipeline-card.active {
+  border-color: var(--accent-color, #58a6ff);
+  background: linear-gradient(145deg, rgba(31, 111, 235, 0.26), rgba(56, 189, 248, 0.08));
+  box-shadow:
+    0 0 0 1px rgba(88, 166, 255, 0.45),
+    0 8px 24px rgba(31, 111, 235, 0.24);
+}
+
+.ai-pipeline-card-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ai-pipeline-card-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #9fb3c8;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.ai-pipeline-card.active .ai-pipeline-card-icon {
+  background: rgba(88, 166, 255, 0.22);
+  border-color: rgba(88, 166, 255, 0.55);
+  color: #79c0ff;
+}
+
+.ai-pipeline-card-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.ai-pipeline-card-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f0f6fc;
+  line-height: 1.2;
+}
+
+.ai-pipeline-card-tag {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: #8b949e;
+}
+
+.ai-pipeline-card.active .ai-pipeline-card-tag {
+  color: #a5d6ff;
+}
+
+.ai-pipeline-active-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.35px;
+  background: rgba(88, 166, 255, 0.2);
+  border: 1px solid rgba(88, 166, 255, 0.55);
+  color: #e6f3ff;
+  opacity: 0;
+  transform: scale(0.92);
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.ai-pipeline-active-pill .app-icon {
+  width: 11px;
+  height: 11px;
+}
+
+.ai-pipeline-card.active .ai-pipeline-active-pill {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.ai-pipeline-card-desc {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #9ba7b4;
+}
+
+.ai-pipeline-card.active .ai-pipeline-card-desc {
+  color: #d2e3f5;
+}
+
+.ai-pipeline-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: auto;
+  padding-top: 2px;
+}
+
+.ai-pipeline-card-meta span {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #8b949e;
+}
+
+.ai-pipeline-card.active .ai-pipeline-card-meta span {
+  background: rgba(88, 166, 255, 0.16);
+  border-color: rgba(88, 166, 255, 0.35);
+  color: #c9e4ff;
+}
+
+.ai-pipeline-custom-badge {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fbbf24;
 }
 
 .settings-section {

@@ -919,11 +919,11 @@ describe('MeshEditorApp, PluginManager & HostAppAdapter Integration Tests', () =
     expect(panelAI.hidden).toBe(false);
     expect(panelEditing.hidden).toBe(true);
 
-    // Modify AI Endpoint, API Key, Model, Polygon bounds, and Neural 3D provider
+    // Modify AI Endpoint, API Key, Model, Polygon budget, and Neural 3D provider
     const endpointInput = container.querySelector('#aiEndpointUrlInput') as HTMLInputElement;
     const apiKeyInput = container.querySelector('#aiApiKeyInput') as HTMLInputElement;
     const modelSelect = container.querySelector('#aiModelSelect') as HTMLSelectElement;
-    const minPolyInput = container.querySelector('#aiMinPolyInput') as HTMLInputElement;
+    const maxPolyInput = container.querySelector('#aiMaxPolyInput') as HTMLInputElement;
     const trellisCheck = container.querySelector('#aiNeuralEnabled_trellis') as HTMLInputElement;
 
     endpointInput.value = 'https://custom-llm.example.com/v1';
@@ -935,8 +935,8 @@ describe('MeshEditorApp, PluginManager & HostAppAdapter Integration Tests', () =
     modelSelect.value = 'gpt-4o';
     modelSelect.dispatchEvent(new Event('change', { bubbles: true }));
 
-    minPolyInput.value = '500';
-    minPolyInput.dispatchEvent(new Event('input', { bubbles: true }));
+    maxPolyInput.value = '50000';
+    maxPolyInput.dispatchEvent(new Event('input', { bubbles: true }));
 
     trellisCheck.checked = true;
     trellisCheck.dispatchEvent(new Event('change', { bubbles: true }));
@@ -945,7 +945,7 @@ describe('MeshEditorApp, PluginManager & HostAppAdapter Integration Tests', () =
     expect(storedAI.baseUrl).toBe('https://custom-llm.example.com/v1');
     expect(storedAI.apiKey).toBe('sk-test-12345');
     expect(storedAI.model).toBe('gpt-4o');
-    expect(storedAI.minPolygons).toBe(500);
+    expect(storedAI.maxPolygons).toBe(50000);
     expect(storedAI.neural3DProviders?.trellis?.enabled).toBe(true);
 
     // Re-instantiate MeshEditorApp and verify AI settings restore from localStorage
@@ -965,14 +965,14 @@ describe('MeshEditorApp, PluginManager & HostAppAdapter Integration Tests', () =
     );
     expect((container.querySelector('#aiApiKeyInput') as HTMLInputElement).value).toBe('sk-test-12345');
     expect((container.querySelector('#aiModelSelect') as HTMLSelectElement).value).toBe('gpt-4o');
-    expect((container.querySelector('#aiMinPolyInput') as HTMLInputElement).value).toBe('500');
+    expect((container.querySelector('#aiMaxPolyInput') as HTMLInputElement).value).toBe('50000');
     expect((container.querySelector('#aiNeuralEnabled_trellis') as HTMLInputElement).checked).toBe(true);
 
     // Reset Defaults while on AI tab restores AI defaults without wiping Editing settings
     (container.querySelector('#btnResetSettings') as HTMLButtonElement).click();
     expect(app.service.aiAgent.getConfig().baseUrl).toBe(DEFAULT_AI_AGENT_CONFIG.baseUrl);
     expect(app.service.aiAgent.getConfig().apiKey).toBe(DEFAULT_AI_AGENT_CONFIG.apiKey);
-    expect(app.service.aiAgent.getConfig().minPolygons).toBe(DEFAULT_AI_AGENT_CONFIG.minPolygons);
+    expect(app.service.aiAgent.getConfig().maxPolygons).toBe(DEFAULT_AI_AGENT_CONFIG.maxPolygons);
     expect(app.service.aiAgent.getEnabledNeural3DProviders()).toEqual([]);
 
     const footerFeedback = container.querySelector('#settingsFooterFeedback') as HTMLElement;

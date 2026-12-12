@@ -72,9 +72,8 @@ export class PlanModelTool extends AbstractTool {
   };
 
   public execute(args: any, context: ToolExecutionContext): string {
-    const minBudget = context.aiAgent?.config?.minPolygons ?? 200;
     const maxBudget = context.aiAgent?.config?.maxPolygons ?? 25000;
-    const targetMidBudget = Math.min(maxBudget, Math.max(minBudget, Math.round(maxBudget * 0.75)));
+    const targetMidBudget = Math.min(maxBudget, Math.max(200, Math.round(maxBudget * 0.75)));
 
     const rawParts: PlannedPartSpec[] = Array.isArray(args.parts) ? args.parts : [];
     if (rawParts.length === 0) {
@@ -179,7 +178,7 @@ export class PlanModelTool extends AbstractTool {
       status: 'ok',
       assetName: args.assetName,
       category: args.category,
-      budgetRange: { minPolygons: minBudget, maxPolygons: maxBudget },
+      budgetRange: { maxPolygons: maxBudget },
       totalPlannedPolygons,
       parts: allocatedParts,
       warnings,

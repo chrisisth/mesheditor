@@ -653,8 +653,6 @@ export class SettingsUIService {
     const btnFetchModels = this.app.getElement<HTMLButtonElement>('btnFetchAIModels');
     const modelDatalist = this.app.getElement<HTMLDataListElement>('aiModelDatalist');
     const settingsStatus = this.app.getElement<HTMLElement>('aiSettingsStatus');
-    const minPolyInput = this.app.getElement<HTMLInputElement>('aiMinPolyInput');
-    const minPolyVal = this.app.getElement<HTMLElement>('aiMinPolyVal');
     const maxPolyInput = this.app.getElement<HTMLInputElement>('aiMaxPolyInput');
     const maxPolyVal = this.app.getElement<HTMLElement>('aiMaxPolyVal');
     const maxIterationsInput = this.app.getElement<HTMLInputElement>('aiMaxIterationsInput');
@@ -669,6 +667,8 @@ export class SettingsUIService {
     const checkZFightingCheckQuick = this.app.getElement<HTMLInputElement>('aiCheckZFightingCheckQuick');
     const btnToolsCorePreset = this.app.getElement<HTMLButtonElement>('btnAIToolsCorePreset');
     const btnToolsAllPreset = this.app.getElement<HTMLButtonElement>('btnAIToolsAllPreset');
+    const pipelineCustomBadge = this.app.getElement<HTMLElement>('aiPipelineCustomBadge');
+    const pipelinePresetIds = ['fast', 'standard', 'neural', 'full'] as const;
     const promptSuffixInput = this.app.getElement<HTMLTextAreaElement>('aiPromptSuffixInput');
 
     const populateModelSelect = (models: string[], selectedModel?: string) => {
@@ -696,6 +696,7 @@ export class SettingsUIService {
         const modelEl = this.app.getElement<HTMLInputElement>(`aiNeuralModel_${id}`);
         const urlEl = this.app.getElement<HTMLInputElement>(`aiNeuralUrl_${id}`);
         const keyEl = this.app.getElement<HTMLInputElement>(`aiNeuralKey_${id}`);
+        const supportsTexEl = this.app.getElement<HTMLInputElement>(`aiNeuralSupportsTex_${id}`);
 
         const protocol = (protoEl?.value || currentMap[id].protocol) as Neural3DProtocol;
         const preset = NEURAL_3D_PROTOCOL_DEFAULTS[id][protocol] || NEURAL_3D_PROTOCOL_DEFAULTS[id].omlx;
@@ -708,6 +709,7 @@ export class SettingsUIService {
           modelId: rawModel || (fallbackToPreset ? preset.modelId : ''),
           endpointUrl: rawUrl || (fallbackToPreset ? preset.endpointUrl : ''),
           apiKey: keyEl ? keyEl.value.trim() : currentMap[id].apiKey,
+          supportsTextures: supportsTexEl ? !!supportsTexEl.checked : currentMap[id].supportsTextures,
         };
       }
       return currentMap;
@@ -723,6 +725,7 @@ export class SettingsUIService {
         const modelEl = this.app.getElement<HTMLInputElement>(`aiNeuralModel_${id}`);
         const urlEl = this.app.getElement<HTMLInputElement>(`aiNeuralUrl_${id}`);
         const keyEl = this.app.getElement<HTMLInputElement>(`aiNeuralKey_${id}`);
+        const supportsTexEl = this.app.getElement<HTMLInputElement>(`aiNeuralSupportsTex_${id}`);
 
         if (enableEl) enableEl.checked = !!p.enabled;
         if (bodyEl) bodyEl.style.display = p.enabled ? 'flex' : 'none';
@@ -730,6 +733,7 @@ export class SettingsUIService {
         if (modelEl) modelEl.value = p.modelId || '';
         if (urlEl) urlEl.value = p.endpointUrl || '';
         if (keyEl) keyEl.value = p.apiKey || '';
+        if (supportsTexEl) supportsTexEl.checked = p.supportsTextures !== false;
       }
     };
 
@@ -919,13 +923,7 @@ export class SettingsUIService {
       populateModelSelect([], cfg.model);
       syncProtocolAndPresetUI();
 
-      const minPolys = cfg.minPolygons ?? 200;
       const maxPolys = Math.min(500000, cfg.maxPolygons ?? 25000);
-      if (minPolyInput) {
-        minPolyInput.value = String(minPolys);
-        this.syncSliderVisual(minPolyInput, minPolys, 'polys');
-      }
-      if (minPolyVal) minPolyVal.textContent = minPolys.toLocaleString();
       if (maxPolyInput) {
         maxPolyInput.value = String(maxPolys);
         this.syncSliderVisual(maxPolyInput, maxPolys, 'polys');
@@ -956,6 +954,21 @@ export class SettingsUIService {
       if (checkZFightingCheckQuick) checkZFightingCheckQuick.checked = zFightOn;
 
       if (promptSuffixInput) promptSuffixInput.value = cfg.promptSuffix || '';
+
+      const defaultPipeline = this.app.service.aiAgent.getDefaultPipeline();
+      if (pipelineCustomBadge) {
+        pipelineCustomBadge.style.display = defaultPipeline === 'custom' ? 'inline-flex' : 'none';
+      }
+      for (const pid of pipelinePresetIds) {
+        const card = this.app.getElement<HTMLButtonElement>(`btnAIPipeline_${pid}`);
+        const isActive = defaultPipeline === pid;
+        card?.classList.toggle('active', isActive);
+        card?.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+      }
+      const agentPipelineSelect = this.app.getElement<HTMLSelectElement>('aiPipelineSelect');
+      if (agentPipelineSelect) {
+        agentPipelineSelect.value = this.app.service.aiAgent.getActivePipeline();
+      }
 
       syncNeuralProvidersUI();
       syncImageGenUI();
@@ -1091,31 +1104,16 @@ export class SettingsUIService {
       }
     });
 
-    // Polygon budget sliders & preset chips (persist immediately to localStorage)
+    // Maximum polygon budget slider & preset chips (persist immediately to localStorage)
     const persistPolyBudget = () => {
-      const minVal = minPolyInput ? Math.max(50, Number(minPolyInput.value) || 200) : 200;
-      const maxVal = maxPolyInput ? Math.max(minVal, Number(maxPolyInput.value) || 25000) : 25000;
-      if (minPolyVal) minPolyVal.textContent = minVal.toLocaleString();
+      const maxVal = maxPolyInput ? Math.max(500, Number(maxPolyInput.value) || 25000) : 25000;
       if (maxPolyVal) maxPolyVal.textContent = maxVal.toLocaleString();
-      if (minPolyInput) this.syncSliderVisual(minPolyInput, minVal, 'polys');
       if (maxPolyInput) this.syncSliderVisual(maxPolyInput, maxVal, 'polys');
-      this.app.service.aiAgent.saveConfig({ minPolygons: minVal, maxPolygons: maxVal });
+      this.app.service.aiAgent.saveConfig({ maxPolygons: maxVal });
       this.app.refreshAIEndpointBadge();
     };
 
-    minPolyInput?.addEventListener('input', () => {
-      const val = Number(minPolyInput.value);
-      if (maxPolyInput && Number(maxPolyInput.value) < val) {
-        maxPolyInput.value = String(val);
-      }
-      persistPolyBudget();
-    });
-
     maxPolyInput?.addEventListener('input', () => {
-      const val = Number(maxPolyInput.value);
-      if (minPolyInput && Number(minPolyInput.value) > val) {
-        minPolyInput.value = String(val);
-      }
       persistPolyBudget();
     });
 
@@ -1179,14 +1177,38 @@ export class SettingsUIService {
       this.app.refreshAIEndpointBadge();
     });
 
+    const applyPipelineSelection = (pid: (typeof pipelinePresetIds)[number]) => {
+      this.app.service.aiAgent.applyPipeline(pid);
+      const notice = this.app.getElement<HTMLElement>('aiPipelineDefaultNotice');
+      if (notice) notice.style.display = 'none';
+      if (typeof localStorage !== 'undefined') {
+        try {
+          localStorage.setItem('mesheditor_script_first_notice_dismissed', '1');
+        } catch {
+          // ignore
+        }
+      }
+      this.app.renderAISkills();
+      this.app.renderAIToolSet();
+      syncAllAIControls();
+      this.app.refreshAIEndpointBadge();
+    };
+
+    for (const pid of pipelinePresetIds) {
+      const card = this.app.getElement<HTMLButtonElement>(`btnAIPipeline_${pid}`);
+      card?.addEventListener('click', () => applyPipelineSelection(pid));
+    }
+
     btnToolsCorePreset?.addEventListener('click', () => {
       this.app.service.aiAgent.setToolPreset('core');
       this.app.renderAIToolSet();
+      syncAllAIControls();
     });
 
     btnToolsAllPreset?.addEventListener('click', () => {
       this.app.service.aiAgent.setToolPreset('all');
       this.app.renderAIToolSet();
+      syncAllAIControls();
     });
 
     // Neural 3D Generators (TRELLIS 2, Hunyuan3D, Hi3D)
@@ -1197,6 +1219,7 @@ export class SettingsUIService {
       const modelEl = this.app.getElement<HTMLInputElement>(`aiNeuralModel_${id}`);
       const urlEl = this.app.getElement<HTMLInputElement>(`aiNeuralUrl_${id}`);
       const keyEl = this.app.getElement<HTMLInputElement>(`aiNeuralKey_${id}`);
+      const supportsTexEl = this.app.getElement<HTMLInputElement>(`aiNeuralSupportsTex_${id}`);
       const testBtn = this.app.getElement<HTMLButtonElement>(`btnTestNeural_${id}`);
 
       enableEl?.addEventListener('change', () => {
@@ -1204,6 +1227,10 @@ export class SettingsUIService {
         if (bodyEl) bodyEl.style.display = enabled ? 'flex' : 'none';
         this.app.service.aiAgent.saveConfig({ neural3DProviders: readNeuralProvidersFromDOM() });
         this.app.refreshAIEndpointBadge();
+      });
+
+      supportsTexEl?.addEventListener('change', () => {
+        this.app.service.aiAgent.saveConfig({ neural3DProviders: readNeuralProvidersFromDOM() });
       });
 
       protoEl?.addEventListener('change', () => {

@@ -1,19 +1,28 @@
 import * as BABYLON_CORE from '@babylonjs/core';
 import {
+  Angle,
+  Axis,
   Color3,
   Color4,
   CSG,
   CSG2,
+  Curve3,
   DynamicTexture,
-  Material,
+  GlowLayer,
   Matrix,
   Mesh,
   MeshBuilder,
   MultiMaterial,
+  Path3D,
   PBRMaterial,
+  PolygonMeshBuilder,
   Quaternion,
+  Space,
   StandardMaterial,
   Texture,
+  Tools,
+  TransformNode,
+  Vector2,
   Vector3,
   VertexBuffer,
   VertexData,
@@ -22,6 +31,8 @@ import * as earcutModule from 'earcut';
 const earcut: any = (earcutModule as any).default || earcutModule;
 import { AbstractTool } from '../AbstractTool';
 import { ToolExecutionContext } from '../ToolExecutionContext';
+import { createScriptPbrHelpers } from './babylonScriptPbrHelpers';
+import { createScriptGeometryHelpers } from './babylonScriptGeometryHelpers';
 
 function createFallback2DContext(): Record<string, any> {
   const noop = () => {};
@@ -109,7 +120,7 @@ class SafeDynamicTexture extends DynamicTexture {
 export class ExecuteBabylonCodeTool extends AbstractTool {
   public readonly name = 'modeler_execute_babylon_code';
   public readonly description =
-    'Executes custom procedural Babylon.js JavaScript code directly against the live scene. Ideal for complex parametric models with loops, math curves, CSG2 chains, or custom VertexData.';
+    'Executes custom procedural Babylon.js JavaScript code directly against the live scene with full PBR material and high-level geometry helpers. Ideal for building complete 3D models in a single call.';
 
   public readonly parameters = {
     type: 'object',
@@ -118,7 +129,7 @@ export class ExecuteBabylonCodeTool extends AbstractTool {
       code: {
         type: 'string',
         description:
-          'JavaScript function body (supports async/await). Available variables in scope: scene, service, MeshBuilder, Mesh, Vector3, Color3, Color4, Quaternion, Matrix, PBRMaterial, StandardMaterial, MultiMaterial, Texture, DynamicTexture, VertexData, VertexBuffer, CSG, CSG2, earcut, registerMesh(mesh), createMaterial(name, hexColor, roughness, metallic), autoUV(mesh, scale), await booleanOp(baseMesh, toolMesh, op, newName, keepTool). Return a summary string or created mesh(es).',
+          'JavaScript function body (supports async/await; PBR-only). Scope includes Babylon classes (scene, service, BABYLON, MeshBuilder, Mesh, TransformNode, Vector2, Vector3, Color3, Color4, Quaternion, Matrix, Curve3, Path3D, Axis, Space, Angle, Tools, PolygonMeshBuilder, GlowLayer, PBRMaterial, MultiMaterial, Texture, DynamicTexture, VertexData, VertexBuffer, CSG, CSG2, earcut), PBR helpers (createPBRMaterial, createMaterial, createPBRFromCanvas, createFacadeMaterial, createWaterMaterial, await generatePBRTexture, paintVertexGradient, applyWorldUV, autoUV), Geometry/Architecture helpers (createBeveledBox, extrudeShape2D, createWallWithOpenings, createSweptProfile, await createArch, await createStairs, createLathe, createTube, createLoft), Organic/Nature helpers (await createSDFMesh, subdSmooth, deformMesh, createTree, createFoliageCluster, createTerrainPatch), Layout/Boolean helpers (mergeMeshes, mirrorMesh, arrayAlongPath, radialArray, gridArray, scatterOnMesh, groundMesh, placeOnTop, await booleanOp, registerMesh, getPolyCount). Return a summary string or object.',
       },
     },
     required: ['code'],
@@ -131,6 +142,8 @@ export class ExecuteBabylonCodeTool extends AbstractTool {
     }
 
     const meshesBefore = new Set(context.service.scene.meshes);
+    const materialsBefore = new Set(context.service.scene.materials);
+    const transformNodesBefore = new Set(context.service.scene.transformNodes);
     const explicitlyRegistered: Mesh[] = [];
 
     const registerMesh = (m: Mesh) => {
@@ -141,61 +154,8 @@ export class ExecuteBabylonCodeTool extends AbstractTool {
       return m;
     };
 
-    const createMaterial = (
-      name: string,
-      hexColor: string = '#58a6ff',
-      roughness: number = 0.45,
-      metallic: number = 0.1,
-      emissiveHex?: string
-    ) => {
-      const mat = context.getOrCreateMaterial(name, hexColor, roughness, metallic);
-      if (emissiveHex) {
-        mat.emissiveColor = Color3.FromHexString(this.normalizeHex(emissiveHex));
-      }
-      return mat;
-    };
-
-    const autoUV = (m: Mesh, scale: number = 1.0) => {
-      if (m && m instanceof Mesh && !m.isDisposed()) {
-        // Preserve and scale existing clean UVs on curved meshes (e.g. cylinders, spheres, lathes)
-        // because triplanar projection swaps X/Z axes at 45° and creates diagonal triangle seams.
-        const existingUvs = m.getVerticesData(VertexBuffer.UVKind);
-        const normals = m.getVerticesData(VertexBuffer.NormalKind);
-        const indices = m.getIndices();
-        let hasCurvedSeam = false;
-        if (existingUvs && normals && indices && indices.length >= 3) {
-          const dominantAxis = (idx: number): number => {
-            const nx = Math.abs(normals[idx * 3]);
-            const ny = Math.abs(normals[idx * 3 + 1]);
-            const nz = Math.abs(normals[idx * 3 + 2]);
-            if (ny >= nx && ny >= nz) return 1;
-            return nx >= nz ? 0 : 2;
-          };
-          for (let t = 0; t + 2 < indices.length; t += 3) {
-            const a = dominantAxis(indices[t]);
-            const b = dominantAxis(indices[t + 1]);
-            const c = dominantAxis(indices[t + 2]);
-            if (a !== b || b !== c) {
-              hasCurvedSeam = true;
-              break;
-            }
-          }
-        }
-        if (hasCurvedSeam && existingUvs) {
-          const scaled = new Float32Array(existingUvs.length);
-          for (let i = 0; i < existingUvs.length; i++) {
-            scaled[i] = existingUvs[i] * scale;
-          }
-          m.setVerticesData(VertexBuffer.UVKind, scaled);
-        } else {
-          const prev = context.service.selectedMesh;
-          context.service.selectedMesh = m;
-          context.service.applyTriplanarUVs(scale);
-          context.service.selectedMesh = prev;
-        }
-      }
-      return m;
-    };
+    const pbrHelpers = createScriptPbrHelpers(context);
+    const geomHelpers = createScriptGeometryHelpers(context, registerMesh);
 
     const resolveMeshArg = async (arg: any): Promise<Mesh | null> => {
       const resolved = await Promise.resolve(arg);
@@ -221,7 +181,7 @@ export class ExecuteBabylonCodeTool extends AbstractTool {
       const resolvedTool = await resolveMeshArg(toolMesh);
       if (!resolvedBase || !resolvedTool) {
         throw new Error(
-          `booleanOp requires two valid meshes (received base=${typeof baseMesh === 'string' ? baseMesh : resolvedBase?.name || String(resolvedBase)}, tool=${typeof toolMesh === 'string' ? toolMesh : resolvedTool?.name || String(resolvedTool)}). Note: booleanOp is async, use await booleanOp(...).`
+          `booleanOp requires two valid meshes (received base=${typeof baseMesh === 'string' ? baseMesh : resolvedBase?.name || String(baseMesh)}, tool=${typeof toolMesh === 'string' ? toolMesh : resolvedTool?.name || String(toolMesh)}). Note: booleanOp is async, use await booleanOp(...).`
         );
       }
       const res = await context.service.performCSGOperation(resolvedBase, resolvedTool, op, keepTool);
@@ -234,63 +194,130 @@ export class ExecuteBabylonCodeTool extends AbstractTool {
       DynamicTexture: SafeDynamicTexture,
     };
 
-    const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-    const fn = new AsyncFunction(
-      'scene',
-      'service',
-      'BABYLON',
-      'MeshBuilder',
-      'Mesh',
-      'Vector3',
-      'Color3',
-      'Color4',
-      'Quaternion',
-      'Matrix',
-      'PBRMaterial',
-      'StandardMaterial',
-      'MultiMaterial',
-      'Texture',
-      'DynamicTexture',
-      'VertexData',
-      'VertexBuffer',
-      'CSG',
-      'CSG2',
-      'earcut',
-      'registerMesh',
-      'createMaterial',
-      'createPBRMaterial',
-      'autoUV',
-      'booleanOp',
-      code
-    );
+    const formatScriptError = (err: any, source: string): Error => {
+      const msg = err?.message || String(err);
+      const stack = String(err?.stack || '');
+      const lines = source.split('\n');
+      let lineNum: number | null = null;
+      const match =
+        stack.match(/<anonymous>:(\d+):(\d+)/) ||
+        stack.match(/Function:(\d+):(\d+)/) ||
+        stack.match(/eval:(\d+):(\d+)/);
+      if (match) {
+        const candidate = Math.max(1, parseInt(match[1], 10) - 2);
+        if (candidate <= lines.length) {
+          lineNum = candidate;
+        }
+      }
+      let snippet = '';
+      if (lineNum !== null) {
+        const start = Math.max(1, lineNum - 3);
+        const end = Math.min(lines.length, lineNum + 3);
+        const excerpt: string[] = [];
+        for (let l = start; l <= end; l++) {
+          const marker = l === lineNum ? '>>>' : '   ';
+          excerpt.push(`${marker} ${String(l).padStart(3, ' ')} | ${lines[l - 1]}`);
+        }
+        snippet = `\nNear line ${lineNum}:\n${excerpt.join('\n')}`;
+      }
+      return new Error(`Babylon script failed (scene rolled back cleanly): ${msg}${snippet}`);
+    };
 
-    const returnVal = await fn(
-      context.scene,
-      context.service,
-      BABYLON_NS,
-      MeshBuilder,
-      Mesh,
-      Vector3,
-      Color3,
-      Color4,
-      Quaternion,
-      Matrix,
-      PBRMaterial,
-      StandardMaterial,
-      MultiMaterial,
-      Texture,
-      SafeDynamicTexture,
-      VertexData,
-      VertexBuffer,
-      CSG,
-      CSG2,
-      earcut,
-      registerMesh,
-      createMaterial,
-      createMaterial,
-      autoUV,
-      booleanOp
-    );
+    const scopeEntries: Array<[string, any]> = [
+      ['scene', context.scene],
+      ['service', context.service],
+      ['BABYLON', BABYLON_NS],
+      ['MeshBuilder', MeshBuilder],
+      ['Mesh', Mesh],
+      ['TransformNode', TransformNode],
+      ['Vector2', Vector2],
+      ['Vector3', Vector3],
+      ['Color3', Color3],
+      ['Color4', Color4],
+      ['Quaternion', Quaternion],
+      ['Matrix', Matrix],
+      ['Curve3', Curve3],
+      ['Path3D', Path3D],
+      ['Axis', Axis],
+      ['Space', Space],
+      ['Angle', Angle],
+      ['Tools', Tools],
+      ['PolygonMeshBuilder', PolygonMeshBuilder],
+      ['GlowLayer', GlowLayer],
+      ['PBRMaterial', PBRMaterial],
+      ['StandardMaterial', StandardMaterial],
+      ['MultiMaterial', MultiMaterial],
+      ['Texture', Texture],
+      ['DynamicTexture', SafeDynamicTexture],
+      ['VertexData', VertexData],
+      ['VertexBuffer', VertexBuffer],
+      ['CSG', CSG],
+      ['CSG2', CSG2],
+      ['earcut', earcut],
+      ['registerMesh', registerMesh],
+      // PBR material & surface helpers
+      ['createMaterial', pbrHelpers.createMaterial],
+      ['createPBRMaterial', pbrHelpers.createPBRMaterial],
+      ['createPBRFromCanvas', pbrHelpers.createPBRFromCanvas],
+      ['createFacadeMaterial', pbrHelpers.createFacadeMaterial],
+      ['createWaterMaterial', pbrHelpers.createWaterMaterial],
+      ['generatePBRTexture', pbrHelpers.generatePBRTexture],
+      ['paintVertexGradient', pbrHelpers.paintVertexGradient],
+      ['applyWorldUV', pbrHelpers.applyWorldUV],
+      // Geometry, architecture, organic, nature & array helpers
+      ['createBeveledBox', geomHelpers.createBeveledBox],
+      ['createRoundedBox', geomHelpers.createBeveledBox],
+      ['extrudeShape2D', geomHelpers.extrudeShape2D],
+      ['createWallWithOpenings', geomHelpers.createWallWithOpenings],
+      ['createSweptProfile', geomHelpers.createSweptProfile],
+      ['createArch', geomHelpers.createArch],
+      ['createStairs', geomHelpers.createStairs],
+      ['createLathe', geomHelpers.createLathe],
+      ['createTube', geomHelpers.createTube],
+      ['createLoft', geomHelpers.createLoft],
+      ['createSDFMesh', geomHelpers.createSDFMesh],
+      ['subdSmooth', geomHelpers.subdSmooth],
+      ['deformMesh', geomHelpers.deformMesh],
+      ['createTree', geomHelpers.createTree],
+      ['createFoliageCluster', geomHelpers.createFoliageCluster],
+      ['createTerrainPatch', geomHelpers.createTerrainPatch],
+      ['mergeMeshes', geomHelpers.mergeMeshes],
+      ['mirrorMesh', geomHelpers.mirrorMesh],
+      ['arrayAlongPath', geomHelpers.arrayAlongPath],
+      ['radialArray', geomHelpers.radialArray],
+      ['gridArray', geomHelpers.gridArray],
+      ['scatterOnMesh', geomHelpers.scatterOnMesh],
+      ['groundMesh', geomHelpers.groundMesh],
+      ['placeOnTop', geomHelpers.placeOnTop],
+      ['autoUV', geomHelpers.autoUV],
+      ['getPolyCount', geomHelpers.getPolyCount],
+      ['booleanOp', booleanOp],
+    ];
+
+    let returnVal: any;
+    try {
+      const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+      const fn = new AsyncFunction(...scopeEntries.map(([k]) => k), code);
+      returnVal = await fn(...scopeEntries.map(([, v]) => v));
+    } catch (err: any) {
+      for (const m of [...context.service.scene.meshes]) {
+        if (!meshesBefore.has(m) && !m.isDisposed() && !context.service.isEditorHelper(m)) {
+          m.dispose(false, false);
+        }
+      }
+      for (const tn of [...context.service.scene.transformNodes]) {
+        if (!transformNodesBefore.has(tn) && !tn.isDisposed()) {
+          tn.dispose();
+        }
+      }
+      for (const mat of [...context.service.scene.materials]) {
+        if (!materialsBefore.has(mat)) {
+          mat.dispose(false, false);
+        }
+      }
+      context.service.importedMeshes = context.service.importedMeshes.filter((m) => !m.isDisposed());
+      throw formatScriptError(err, code);
+    }
 
     // Automatically register any new non-disposed meshes added to the scene during script execution
     const newlyAdded: string[] = [];
@@ -310,11 +337,26 @@ export class ExecuteBabylonCodeTool extends AbstractTool {
     // Remove any disposed meshes from importedMeshes
     context.service.importedMeshes = context.service.importedMeshes.filter((m) => !m.isDisposed());
 
+    // Compute scene polygon telemetry for budget awareness
+    const meshPolyStats = context.service.importedMeshes
+      .filter((m) => !m.isDisposed() && !context.service.isEditorHelper(m))
+      .map((m) => ({
+        name: m.name,
+        triangles: Math.floor(m.getTotalIndices() / 3),
+      }))
+      .sort((a, b) => b.triangles - a.triangles);
+    const totalTriangles = meshPolyStats.reduce((sum, item) => sum + item.triangles, 0);
+    const maxPolygons = context.aiAgent?.config?.maxPolygons ?? 25000;
+    const budgetStatus = totalTriangles > maxPolygons ? 'exceeds_maximum' : 'within_budget';
+
     return JSON.stringify({
       status: 'ok',
       createdMeshes: Array.from(new Set([...explicitlyRegistered.map((m) => m.name), ...newlyAdded])),
+      totalTriangles,
+      maxPolygons,
+      budgetStatus,
+      heaviestMeshes: meshPolyStats.slice(0, 3),
       result: returnVal !== undefined ? returnVal : undefined,
     });
   }
 }
-
