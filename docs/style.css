@@ -2949,7 +2949,11 @@ a:hover {
 .ai-pipeline-diagram[data-focus="human"] [data-layer~="human"],
 .ai-pipeline-diagram[data-focus="agent"] [data-layer~="agent"],
 .ai-pipeline-diagram[data-focus="critique"] [data-layer~="critique"],
-.ai-pipeline-diagram[data-focus="collab"] [data-layer~="collab"] {
+.ai-pipeline-diagram[data-focus="collab"] [data-layer~="collab"],
+.ai-pipeline-diagram[data-focus="image"] [data-layer~="image"],
+.ai-pipeline-diagram[data-focus="neural"] [data-layer~="neural"],
+.ai-pipeline-diagram[data-focus="routing"] [data-layer~="routing"],
+.ai-pipeline-diagram[data-focus="scene"] [data-layer~="scene"] {
   opacity: 1;
   filter: none;
   border-color: rgba(121, 192, 255, 0.65);
