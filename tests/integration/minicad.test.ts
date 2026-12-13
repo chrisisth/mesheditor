@@ -324,6 +324,7 @@ describe('MiniCAD Studio Integration Tests', () => {
       expect(inspectRes.printability.stats.triangleCount).toBeGreaterThan(0);
       expect(inspectRes.cutList.length).toBeGreaterThanOrEqual(1);
 
+      service.aiAgent.applyPipeline('standard');
       const prompt = service.aiAgent.buildSystemPrompt({
         prompt: 'Design a 3D printable enclosure with 2 mm wall thickness and M3 corner holes',
         hasImages: false,

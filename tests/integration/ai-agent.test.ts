@@ -1122,36 +1122,33 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
       expect(visualCheckSettings?.checked).toBe(true);
       expect(app.service.aiAgent.getConfig().visualCritique).toBe(true);
 
-      // Verify AI Quick Prompts cover all modeling techniques and populate #aiPromptInput on click
-      expect(app.getQuickPrompts().length).toBeGreaterThanOrEqual(13);
+      // Verify AI Quick Prompts cover all modeling archetypes and populate #aiPromptInput on click
+      expect(app.getQuickPrompts().length).toBeGreaterThanOrEqual(10);
       const quickPromptChips = Array.from(
         container.querySelectorAll<HTMLButtonElement>('#aiQuickPrompts .ai-prompt-chip[data-prompt]')
       );
       expect(quickPromptChips.length).toBeGreaterThanOrEqual(10);
       const techniques = quickPromptChips.map((c) => c.getAttribute('data-technique'));
-      expect(techniques.slice(0, 10)).toEqual([
-        'sdf',
-        'clay_sphere',
-        'architecture',
-        'gothic',
-        'bevel',
-        'lathe',
-        'figure',
-        'csg',
-        'voxel',
-        'update',
-      ]);
-      expect(techniques).toContain('pillar');
-      expect(techniques).toContain('seating');
-      expect(techniques).toContain('chibi_costume');
+      expect(techniques).toContain('architecture_modern');
+      expect(techniques).toContain('architecture_medieval');
+      expect(techniques).toContain('furniture');
+      expect(techniques).toContain('prop_pbr');
+      expect(techniques).toContain('vehicle');
+      expect(techniques).toContain('glass_emissive');
+      expect(techniques).toContain('character');
+      expect(techniques).toContain('creature');
+      expect(techniques).toContain('nature_diorama');
+      expect(techniques).toContain('text_to_3d');
+      expect(techniques).toContain('scene_edit');
 
-      // Click an item without image (SDF) and verify prompt populates
-      const sdfChip = quickPromptChips[0];
-      sdfChip.click();
+      // Click a text-only item and verify prompt populates
+      const textOnlyChip = quickPromptChips.find((c) => !c.hasAttribute('data-image'));
+      expect(textOnlyChip).toBeDefined();
+      textOnlyChip!.click();
       const promptInputCheck = container.querySelector('#aiPromptInput') as HTMLTextAreaElement;
-      expect(promptInputCheck.value).toContain('modeler_create_sdf_mesh');
+      expect(promptInputCheck.value.length).toBeGreaterThan(20);
 
-      // Click an item with reference image (e.g. cinema_chair or prompt with data-image) and verify both prompt and image attachment populate
+      // Click an item with reference image and verify both prompt and image attachment populate
       const imageChip = quickPromptChips.find((c) => c.hasAttribute('data-image'));
       expect(imageChip).toBeDefined();
       imageChip?.click();

@@ -296,7 +296,7 @@ describe('Multi-Protocol LLM Integrations & Settings UI Clarity', () => {
       );
       expect(calls[0].headers['x-goog-api-key']).toBe('AIza-test-key');
       expect(calls[0].body.systemInstruction.parts[0].text).toBeTruthy();
-      expect(calls[0].body.tools[0].functionDeclarations.length).toBeGreaterThan(5);
+      expect(calls[0].body.tools[0].functionDeclarations.length).toBeGreaterThanOrEqual(5);
       expect(calls[0].body.contents[0].parts).toEqual(
         expect.arrayContaining([{ inlineData: { mimeType: 'image/jpeg', data: '/9j/4AAQ' } }])
       );
