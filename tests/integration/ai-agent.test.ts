@@ -1033,7 +1033,8 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
     });
 
     it('enforces size-adaptive tessellation (eye has fewer polygons than torso) and supports clay sphere sculpting', async () => {
-      // 1. Verify figure-sculptor skill allows clay sphere sculpting when requested
+      // 1. Verify figure-sculptor skill allows clay sphere sculpting when requested in Core Tools pipeline
+      service.aiAgent.applyPipeline('standard');
       const sysPrompt = service.aiAgent.buildSystemPrompt();
       expect(sysPrompt).not.toContain('NEVER Attempt to Sculpt a Character from `sculpt_sphere`');
       expect(sysPrompt).toContain('Explicit Clay Sphere Requests');
@@ -1744,6 +1745,12 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
             deformMesh(loft, (pos) => { pos.x += Math.sin(pos.y * 3) * 0.03; });
             subdSmooth(createBeveledBox('smooth_cushion', { width: 0.5, height: 0.2, depth: 0.5, material: mat }), 1);
             solidifyMesh(MeshBuilder.CreateSphere('solid_bowl', { diameter: 0.4, slice: 0.5 }, scene), 0.03);
+            const boxForFacets = MeshBuilder.CreateBox('facet_box', { width: 1, height: 1, depth: 1 }, scene);
+            registerMesh(boxForFacets);
+            facetInset(boxForFacets, 'front', 0.2, -0.05);
+            facetExtrude(boxForFacets, 'top', 0.25);
+            const foundBox = getMesh('facet_box');
+            const boxBounds = foundBox ? getBounds(foundBox) : null;
 
             const palm = createTree('lowpoly_palm', { style: 'palm', height: 3.0, fronds: 7, trunkMat, foliageMat, position: [2, 0, 0] });
             const bush = createFoliageCluster('terrace_bush', { radius: 0.4, lobes: 4, material: foliageMat, position: [-2, 0, 0] });
@@ -1778,6 +1785,7 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
               scatterCount: scatterRes.length,
               waterAlpha: waterMat.alpha,
               facadeClearcoat: facadeMat.clearCoat.isEnabled,
+              boxHeight: boxBounds?.size?.y ?? 0,
             };
           `,
         })
@@ -1804,6 +1812,7 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
       expect(codeRes.result.scatterCount).toBe(1);
       expect(codeRes.result.waterAlpha).toBeCloseTo(0.8, 2);
       expect(codeRes.result.facadeClearcoat).toBe(true);
+      expect(codeRes.result.boxHeight).toBeGreaterThan(1.1);
       expect(codeRes.createdMeshes).toContain('pillar_left');
       expect(codeRes.createdMeshes).toContain('pillar_right');
       expect(codeRes.createdMeshes).toContain('fence_row');
@@ -3175,6 +3184,8 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
         sceneMeshCount: 0,
       });
       expect(contextualPrompt).toContain('SKILL: Script-First Babylon.js Modeler');
+      expect(contextualPrompt).toContain('Key Execution Rules (Script-First)');
+      expect(contextualPrompt).not.toContain('modeler_plan_model');
       expect(contextualPrompt).not.toContain('SKILL: Procedural Modeler');
       expect(contextualPrompt).not.toContain('SKILL: Image to 3D Mesh Vision Analyzer');
       expect(contextualPrompt).not.toContain('SKILL: Mesh Updater');

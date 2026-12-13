@@ -1627,14 +1627,20 @@ export class AIAgentService {
     const activeImageGenerator = createTextures ? this.getActiveExternalImageGenerator() : null;
     const enabledNeural = this.getEnabledNeural3DProviders();
 
+    const isScriptFirst = this.getActivePipeline() === 'fast';
+
     const normalMapRule = createNormalMaps
-      ? ` Normal maps are ENABLED: use \`normalMapUrl\` / \`bumpTextureUrl\`, \`modeler_generate_texture\` (automatic 4-map de-lit Albedo + Sobel Normal + ORM + Cavity AO), or \`withProceduralMaps: true\` in \`modeler_create_material\` (with \`bumpLevel\`, \`invertNormalMapY\`, or \`useParallax\`) to add realistic tactile depth and surface micro-relief (for smooth cartoon/stylized characters, keep \`bumpLevel\` subtle at \`0.05..0.15\` or omit noisy normal relief on smooth helmets/skin).`
+      ? isScriptFirst
+        ? ` Normal maps are ENABLED: \`createPBRMaterial\`, \`createPBRFromCanvas\`, \`createFacadeMaterial\`, and \`generatePBRTexture\` synthesize matching normal & ORM maps automatically (keep \`bumpLevel\` subtle at \`0.05..0.15\` on smooth stylized surfaces).`
+        : ` Normal maps are ENABLED: use \`normalMapUrl\` / \`bumpTextureUrl\`, \`modeler_generate_texture\` (automatic 4-map de-lit Albedo + Sobel Normal + ORM + Cavity AO), or \`withProceduralMaps: true\` in \`modeler_create_material\` (with \`bumpLevel\`, \`invertNormalMapY\`, or \`useParallax\`) to add realistic tactile depth and surface micro-relief (for smooth cartoon/stylized characters, keep \`bumpLevel\` subtle at \`0.05..0.15\` or omit noisy normal relief on smooth helmets/skin).`
       : ` Normal maps are DISABLED by the user: do not apply bump or normal maps.`;
 
     const textureGuidance = activeImageGenerator
-      ? `   - **External Image Generator Active (\`${activeImageGenerator.id}\`)**: For primary visible surfaces (e.g. walls, arches, columns, moldings, stairs, floors, roofs, skins, cloth, leather, foliage, wood, props), ALWAYS call \`modeler_generate_texture\` (with a surface-material-only \`prompt\`, matching \`style\`, optional \`materialPreset\`, and \`applyToMesh\`) OR pass \`texturePrompt\` directly to architectural tools (\`modeler_create_column\`, \`modeler_create_wall\`, \`modeler_create_arch\`, \`modeler_create_molding\`, \`modeler_create_roof\`, \`modeler_create_stairs\`) so the configured external image generator synthesizes the textures. Do NOT substitute \`modeler_create_material\` with \`proceduralTexture\` / \`withProceduralMaps\` for primary surfaces when an external image generator is active.
-   - **SURFACE-ONLY PROMPTING RULE (NO OBJECT MOTIFS)**: Diffusion models draw whatever object nouns appear in \`prompt\`. NEVER put the 3D object, character, creature, or part name into \`modeler_generate_texture\` (e.g., NEVER write \`"mushroom"\`, \`"mushroom cap"\`, \`"mushroom stem"\`, \`"frog"\`, \`"sword"\`, \`"robot"\`, \`"chair"\`). Describe ONLY the flat macro surface material filling the entire square frame edge-to-edge (color, micro-grain, pores, fibers, roughness, masonry, weave) — e.g., \`"matte crimson organic fungal skin with fine micro-pores and subtle tonal variation"\` or \`"matte warm cream fibrous organic pith with faint vertical striations"\`. Generate one texture per distinct primary material and reuse it via \`materialName\`; use \`modeler_create_material\` (solid PBR color / \`materialPreset\`) for tiny tertiary accents like eyes, pupils, eyebrows, spots, buttons, or rivets.`
-      : `   - For primary visible surfaces (e.g. walls, floors, columns, skins, cloth, leather, foilage, wood, props), call \`modeler_generate_texture\` (with a surface-material-only \`prompt\`, \`style\`, optional \`materialPreset\`, \`palette\`, and \`applyToMesh\`) OR \`modeler_create_material\` with \`materialPreset\` (\`skin\`, \`velvet\`, \`leather\`, \`fur\`, \`hair\`, \`bone_horn\`, \`glazed_ceramic\`, \`painted_metal\`, \`candy_coat\`, \`brushed_steel\`, \`oak_wood\`, \`sandstone\`, etc.) and \`withProceduralMaps: true\` so a coordinated 4-map PBR set (PBR-safe de-lit Albedo clamped to \`[30, 240]\`, Sobel Normal, ORM Roughness variation, Cavity AO) plus Babylon \`clearcoat\`, \`sheen\`, \`anisotropy\`, and \`subsurfaceTranslucency\` is bound cleanly!
+      ? `   - **External Image Generator Active (\`${activeImageGenerator.id}\`)**: For primary visible surfaces (e.g. walls, arches, columns, moldings, stairs, floors, roofs, skins, cloth, leather, foliage, wood, props), ALWAYS call \`modeler_generate_texture\` (or \`await generatePBRTexture(...)\` inside scripts) with a surface-material-only \`prompt\`, matching \`style\`, optional \`materialPreset\`, and \`applyToMesh\`. Do NOT substitute procedural textures for primary surfaces when an external image generator is active.
+   - **SURFACE-ONLY PROMPTING RULE (NO OBJECT MOTIFS)**: Diffusion models draw whatever object nouns appear in \`prompt\`. NEVER put the 3D object, character, creature, or part name into \`modeler_generate_texture\` (e.g., NEVER write \`"mushroom"\`, \`"mushroom cap"\`, \`"mushroom stem"\`, \`"frog"\`, \`"sword"\`, \`"robot"\`, \`"chair"\`). Describe ONLY the flat macro surface material filling the entire square frame edge-to-edge (color, micro-grain, pores, fibers, roughness, masonry, weave) — e.g., \`"matte crimson organic fungal skin with fine micro-pores and subtle tonal variation"\`. Reuse generated textures across matching parts via \`materialName\`; use solid PBR colors for tiny tertiary accents.`
+      : isScriptFirst
+        ? `   - For primary visible surfaces, use \`createPBRMaterial(name, { preset, pattern, color, ... })\`, \`createFacadeMaterial\`, \`createWaterMaterial\`, \`createPBRFromCanvas\`, or \`await generatePBRTexture(name, prompt, opts)\` inside \`modeler_execute_babylon_code\` so every surface gets coordinated 4-map PBR (de-lit Albedo, Normal, ORM Roughness, AO) plus physical \`clearcoat\`, \`sheen\`, \`anisotropy\`, or \`subsurface\`.`
+        : `   - For primary visible surfaces (e.g. walls, floors, columns, skins, cloth, leather, foilage, wood, props), call \`modeler_generate_texture\` (with a surface-material-only \`prompt\`, \`style\`, optional \`materialPreset\`, \`palette\`, and \`applyToMesh\`) OR \`modeler_create_material\` with \`materialPreset\` (\`skin\`, \`velvet\`, \`leather\`, \`fur\`, \`hair\`, \`bone_horn\`, \`glazed_ceramic\`, \`painted_metal\`, \`candy_coat\`, \`brushed_steel\`, \`oak_wood\`, \`sandstone\`, etc.) and \`withProceduralMaps: true\` so a coordinated 4-map PBR set (PBR-safe de-lit Albedo clamped to \`[30, 240]\`, Sobel Normal, ORM Roughness variation, Cavity AO) plus Babylon \`clearcoat\`, \`sheen\`, \`anisotropy\`, and \`subsurfaceTranslucency\` is bound cleanly!
    - You can also pass \`texturePrompt\` directly to architectural tools (\`modeler_create_column\`, \`modeler_create_wall\`, \`modeler_create_arch\`, \`modeler_create_molding\`, \`modeler_create_roof\`, \`modeler_create_stairs\`), or \`palette\` + \`colorGradient\` + \`proceduralTexture\` in \`modeler_create_material\`.`;
 
     const textureRule = createTextures
@@ -1680,19 +1686,20 @@ When requested to create complex organic figures, creatures, statues, busts, mon
 - If the user asks to create a new object or model while other meshes already exist in the scene, **keep all existing meshes intact** and add the new meshes alongside them (offsetting their position if needed so they do not overlap existing geometry, unless exact coordinates are requested).\n`
         : '';
 
-    return `You are the built-in 3D AI Mesh Agent in **Mesh Editor**.
-Your mission is to procedurally build high-quality 3D meshes or accurately update existing meshes directly in the active Babylon.js 3D scene from text prompts and/or reference images ("Text-to-Mesh", "Image-to-Mesh", "Text/Image-to-Mesh Update").
-
-You have built-in Babylon.js modeling tools (\`modeler_*\`) and the following built-in skills available:
-
-${activeSkillsText}
-${externalImageGenSection}${neuralDelegationSection}${preserveSceneSection}
-## Current 3D Scene State
-\`\`\`json
-${sceneStateJson}
-\`\`\`
-
-## Key Execution Rules
+    const executionRulesSection = isScriptFirst
+      ? `## Key Execution Rules (Script-First)
+1. **Single-Script Efficiency**: Actively call \`modeler_execute_babylon_code\` to build the complete 3D asset and all PBR materials in **one single script call** whenever possible! Never reply with text alone when the user requests a 3D model or update.
+2. **Descriptive Naming**: Give every created mesh and PBR material a meaningful name (e.g., \`"Tower_CurtainWall"\`, \`"Stone_Base_PBR"\`).
+${textureRule}
+4. **Polygon Budget & Proportional Density**:
+   - Maximum Polygon Budget: **up to ${maxPoly.toLocaleString()} triangles**.
+   - Give primary volumes **50–65%**, secondary parts **25–35%**, and small details/foliage **< 10–15%** (use \`tessellation: 6–8\`, \`createTree\`, or \`createFoliageCluster\` so small parts never consume the budget).
+5. **Clean Double-Sided PBR & Zero Z-Fighting**:
+   - Materials from \`createPBRMaterial\` are already double-sided (\`backFaceCulling = false\`). Never combine \`sideOrientation: Mesh.DOUBLESIDE\` on closed solids with \`backFaceCulling = false\`.
+   - Offset surface panels, windows, trims, and rugs by \`0.01–0.03m\` along the face normal (or use \`facetInset\` / \`createWallWithOpenings\`) to prevent Z-fighting.
+   ${checkZFightingEnabled ? `- Call \`modeler_check_z_fighting\` if needed to verify zero coplanar overlaps.` : `- **Z-Fighting Check DISABLED by user**: Do NOT call \`modeler_check_z_fighting\`.`}
+6. **Concise Summary at the End**: Briefly summarize what you built or updated.`
+      : `## Key Execution Rules
 1. **Actively call the provided tools** to create or modify geometry in the scene! Never reply with text alone when the user requests a 3D model or modification.
    - **Batch & Script Efficiency**: Minimize sequential LLM round-trips! Either batch multiple \`modeler_*\` tool calls in the same turn OR use \`modeler_execute_babylon_code\` to construct multi-part geometry and materials in a single script instead of creating 1 part per turn.
 2. **Descriptive Naming**: Give every created mesh and material a meaningful name (e.g., \`"stone_pillar_base"\`, \`"gear_wheel"\`, \`"oak_wood_mat"\`).
@@ -1723,6 +1730,20 @@ ${textureRule}
    - NEVER place two faces on the exact same geometric plane (e.g. a flush panel, door, window, trim, sign, or rug at \`0.000m\` offset on a wall or floor face). Coplanar overlapping faces cause Z-fighting and texture bleeding.
    - To add recessed or raised surface detail (windows, doors, panels, screens, inlays), prefer \`modeler_facet_inset\` (with non-zero \`depth\`, e.g. \`depth: -0.02\` or \`0.02\`) and \`modeler_facet_extrude\` (e.g. \`distance: 0.02\`), OR offset secondary meshes by at least \`0.01\` to \`0.03m\` along the face normal, OR carve cleanly with \`modeler_boolean_operation\`.
    ${checkZFightingEnabled ? `- Call \`modeler_check_z_fighting\` after assembling multi-part geometry to verify zero coplanar overlaps remain, and fix any flagged faces via \`modeler_facet_extrude\`, \`modeler_facet_inset\`, or \`modeler_transform_mesh\`.` : `- **Z-Fighting Check DISABLED by user**: Do NOT call \`modeler_check_z_fighting\`.`}`;
+
+    return `You are the built-in 3D AI Mesh Agent in **Mesh Editor**.
+Your mission is to procedurally build high-quality 3D meshes or accurately update existing meshes directly in the active Babylon.js 3D scene from text prompts and/or reference images ("Text-to-Mesh", "Image-to-Mesh", "Text/Image-to-Mesh Update").
+
+You have built-in Babylon.js modeling tools (\`modeler_*\`) and the following built-in skills available:
+
+${activeSkillsText}
+${externalImageGenSection}${neuralDelegationSection}${preserveSceneSection}
+## Current 3D Scene State
+\`\`\`json
+${sceneStateJson}
+\`\`\`
+
+${executionRulesSection}`;
   }
 
   /* =========================================================================

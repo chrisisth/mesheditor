@@ -592,6 +592,162 @@ export function createScriptGeometryHelpers(
     return null;
   };
 
+  const createColumn = async (name: string, opts: Record<string, any> = {}): Promise<Mesh | null> => {
+    const registry = context.aiAgent?.toolRegistry;
+    if (registry) {
+      const resStr = await registry.execute('modeler_create_column', { name, ...opts }, context);
+      const parsed = JSON.parse(resStr);
+      const found = context.scene.getMeshByName(parsed?.name || name) as Mesh | null;
+      if (found) {
+        if (opts.material) found.material = opts.material;
+        return registerMesh(found);
+      }
+    }
+    return null;
+  };
+
+  const createRoof = async (name: string, opts: Record<string, any> = {}): Promise<Mesh | null> => {
+    const registry = context.aiAgent?.toolRegistry;
+    if (registry) {
+      const resStr = await registry.execute('modeler_create_roof', { name, ...opts }, context);
+      const parsed = JSON.parse(resStr);
+      const found = context.scene.getMeshByName(parsed?.name || name) as Mesh | null;
+      if (found) {
+        if (opts.material) found.material = opts.material;
+        return registerMesh(found);
+      }
+    }
+    return null;
+  };
+
+  const createMolding = async (name: string, opts: Record<string, any> = {}): Promise<Mesh | null> => {
+    const registry = context.aiAgent?.toolRegistry;
+    if (registry) {
+      const resStr = await registry.execute('modeler_create_molding', { name, ...opts }, context);
+      const parsed = JSON.parse(resStr);
+      const found = context.scene.getMeshByName(parsed?.name || name) as Mesh | null;
+      if (found) {
+        if (opts.material) found.material = opts.material;
+        return registerMesh(found);
+      }
+    }
+    return null;
+  };
+
+  const facetExtrude = (
+    mesh: Mesh,
+    direction: 'top' | 'bottom' | 'front' | 'back' | 'left' | 'right' = 'top',
+    distance: number = 0.25,
+    faceId?: number
+  ): Mesh => {
+    if (!mesh || mesh.isDisposed()) return mesh;
+    context.service.extrudeFacet(mesh, { direction, faceId }, distance);
+    return mesh;
+  };
+
+  const facetInset = (
+    mesh: Mesh,
+    direction: 'top' | 'bottom' | 'front' | 'back' | 'left' | 'right' = 'front',
+    insetAmount: number = 0.2,
+    depth: number = -0.05,
+    faceId?: number
+  ): Mesh => {
+    if (!mesh || mesh.isDisposed()) return mesh;
+    context.service.insetFacet(mesh, { direction, faceId }, insetAmount, depth);
+    return mesh;
+  };
+
+  const facetArc = (
+    mesh: Mesh,
+    direction: 'top' | 'bottom' | 'front' | 'back' | 'left' | 'right' = 'top',
+    segments: number = 6,
+    height: number = 0.5,
+    faceId?: number
+  ): Mesh => {
+    if (!mesh || mesh.isDisposed()) return mesh;
+    context.service.arcFacet(mesh, { direction, faceId }, segments, height);
+    return mesh;
+  };
+
+  const facetCutThrough = (
+    mesh: Mesh,
+    direction: 'top' | 'bottom' | 'front' | 'back' | 'left' | 'right' = 'front',
+    depth: number = 1.0,
+    faceId?: number
+  ): Mesh => {
+    if (!mesh || mesh.isDisposed()) return mesh;
+    context.service.cutThroughFacet(mesh, { direction, faceId }, depth);
+    return mesh;
+  };
+
+  const subdivideMesh = (mesh: Mesh, iterations: number = 1): Mesh => {
+    if (!mesh || mesh.isDisposed()) return mesh;
+    const iters = Math.max(1, Math.min(3, Math.round(iterations) || 1));
+    for (let i = 0; i < iters; i++) {
+      context.service.subdivideMesh(mesh);
+    }
+    return mesh;
+  };
+
+  const bakeTextures = async (
+    lowPolyMesh: Mesh | string,
+    highPolyMesh: Mesh | string,
+    opts: Record<string, any> = {}
+  ): Promise<any> => {
+    const registry = context.aiAgent?.toolRegistry;
+    if (!registry) return null;
+    const lowName = typeof lowPolyMesh === 'string' ? lowPolyMesh : lowPolyMesh?.name;
+    const highName = typeof highPolyMesh === 'string' ? highPolyMesh : highPolyMesh?.name;
+    const resStr = await registry.execute(
+      'modeler_bake_textures',
+      { lowPolyMeshName: lowName, highPolyMeshName: highName, ...opts },
+      context
+    );
+    return JSON.parse(resStr);
+  };
+
+  const separateMesh = (mesh: Mesh, mode: 'loose_parts' | 'submeshes' = 'loose_parts'): Mesh[] => {
+    if (!mesh || mesh.isDisposed()) return [];
+    const before = new Set(context.service.importedMeshes);
+    context.service.selectMesh(mesh);
+    if (mode === 'submeshes') {
+      context.service.separateSelectedSubMeshes();
+    } else {
+      context.service.separateSelectedLooseParts();
+    }
+    return context.service.importedMeshes.filter((m) => !before.has(m) && !m.isDisposed());
+  };
+
+  const getMesh = (nameOrId: string): Mesh | null => {
+    if (!nameOrId) return null;
+    return (
+      context.findMeshByNameOrId(nameOrId) ||
+      (context.scene.getMeshByName(nameOrId) as Mesh | null) ||
+      null
+    );
+  };
+
+  const getBounds = (mesh: Mesh | string): {
+    min: { x: number; y: number; z: number };
+    max: { x: number; y: number; z: number };
+    size: { x: number; y: number; z: number };
+    center: { x: number; y: number; z: number };
+  } | null => {
+    const target = typeof mesh === 'string' ? getMesh(mesh) : mesh;
+    if (!target || target.isDisposed()) return null;
+    target.computeWorldMatrix(true);
+    target.refreshBoundingInfo({});
+    const bb = target.getBoundingInfo().boundingBox;
+    const min = bb.minimumWorld;
+    const max = bb.maximumWorld;
+    return {
+      min: { x: min.x, y: min.y, z: min.z },
+      max: { x: max.x, y: max.y, z: max.z },
+      size: { x: max.x - min.x, y: max.y - min.y, z: max.z - min.z },
+      center: { x: (min.x + max.x) * 0.5, y: (min.y + max.y) * 0.5, z: (min.z + max.z) * 0.5 },
+    };
+  };
+
   const createSDFMesh = async (
     name: string,
     primitives: any[],
@@ -1205,6 +1361,18 @@ export function createScriptGeometryHelpers(
     createSweptProfile,
     createArch,
     createStairs,
+    createColumn,
+    createRoof,
+    createMolding,
+    facetExtrude,
+    facetInset,
+    facetArc,
+    facetCutThrough,
+    subdivideMesh,
+    bakeTextures,
+    separateMesh,
+    getMesh,
+    getBounds,
     createSDFMesh,
     subdSmooth,
     solidifyMesh,

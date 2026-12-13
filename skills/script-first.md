@@ -33,7 +33,8 @@ Build the **entire 3D model in ONE single `modeler_execute_babylon_code` call** 
   - `extrudeShape2D(name, points2D, height, { holes, y, bevel, material, position })` — bottom-aligned 2D polygon extrusion (`[x, z]` points, optional `bevel` chamfer, auto `earcut`).
   - `createWallWithOpenings(name, { width, height, thickness, openings: [{ x, y, width, height }], material, position })` — clean manifold wall with window/door cutouts (no CSG needed).
   - `createSweptProfile(name, profile2D, path3D, { smooth, cap, scale, material })` — moldings, cornices, frames, handrails, pipes.
-  - `await createArch(name, opts)` / `await createStairs(name, opts)` — parametric arches and stairs.
+  - `await createArch(name, opts)` / `await createStairs(name, opts)` / `await createColumn(name, opts)` / `await createRoof(name, opts)` / `await createMolding(name, opts)` — parametric architecture.
+  - `facetExtrude(mesh, dir, dist)` / `facetInset(mesh, dir, inset, depth)` / `facetArc(mesh, dir, segs, height)` / `facetCutThrough(mesh, dir, depth)` / `subdivideMesh(mesh, iters)` — quick box-modeling edits.
 - **Curved, Organic, Terrain & Post-Processing**:
   - `createLathe(name, profile2D, { tessellation, cap, material, position })` — revolved solid from `[radius, y]` pairs.
   - `createTube(name, pathPoints, { radius, radiusStart, radiusEnd, tessellation, smooth, material })` — smooth or tapered tubes/limbs/cables.
@@ -45,7 +46,7 @@ Build the **entire 3D model in ONE single `modeler_execute_babylon_code` call** 
   - `await createTextMesh(text, { name, font, size, depth, color, material, position })` — 3D signage & typography.
   - `await placeDecal(targetMesh, { preset, prompt, position, size })` — surface decals & emblems.
   - `await createHeightmap(name, { preset, width, depth, maxHeight, ... })` — full sculpted terrain.
-  - `await retopologizeMesh(mesh, { mode: 'decimate', targetTriangles })` / `await uvUnwrap(mesh)` / `await rigMesh(mesh, { rigType: 'humanoid'|'quadruped'|'spine' })`.
+  - `await retopologizeMesh(mesh, { mode: 'decimate', targetTriangles })` / `await uvUnwrap(mesh)` / `await bakeTextures(lowMesh, highMesh)` / `await rigMesh(mesh, { rigType: 'humanoid'|'quadruped'|'spine' })` / `separateMesh(mesh)`.
 - **Nature & Terrain**:
   - `createTree(name, { style: 'palm'|'pine'|'oak'|'cypress', height, bend, fronds, seed, trunkMat, foliageMat, position })` — clean low-poly trees (~200–350 tris).
   - `createFoliageCluster(name, { radius, lobes, detail: 'low'|'medium', seed, material, position })` — low-poly bushes, hedges, and canopies (~80–150 tris).
@@ -58,6 +59,7 @@ Build the **entire 3D model in ONE single `modeler_execute_babylon_code` call** 
   - `gridArray(mesh, { cols, rows, layers, spacingX, spacingZ, spacingY, center, keepOriginal, merge, name })`
   - `scatterOnMesh(proto, target, count, { seed, minScale, maxScale, randomYaw, yOffset, keepOriginal, merge, name })`
   - `await booleanOp(baseMesh, toolMesh, 'subtract'|'union'|'intersect', newName, keepTool)`
+  - `getMesh(name)` / `getBounds(mesh)` — find existing scene meshes and inspect `{ min, max, size, center }` cleanly.
   - `getPolyCount(mesh?)` — inspect triangle count of a mesh or the whole scene.
 
 ## 4. Clean Output & Anti-Pitfalls

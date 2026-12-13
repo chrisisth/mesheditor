@@ -22,6 +22,7 @@ export class AIAgentUIService {
   private speechInitialPrompt: string = '';
   private hasInitializedImagePreviewModal: boolean = false;
   private supportsDisplayTransitionCache: boolean | undefined;
+  private stepErrorPopoverEl: HTMLElement | null = null;
   public syncAIAgentImageGenUI: (() => void) | null = null;
   public readonly promptHistoryStore = new PromptHistoryStore();
   private promptHistoryCursor: number = -1;
@@ -31,6 +32,9 @@ export class AIAgentUIService {
 
   public dispose(): void {
     this.stopSpeechRecognition();
+    this.hideStepErrorPopover();
+    this.stepErrorPopoverEl?.remove();
+    this.stepErrorPopoverEl = null;
     void this.closeAIImagePreview(true);
   }
 
@@ -761,9 +765,6 @@ export class AIAgentUIService {
         const toAttach = rawImages.map((u) => normalizePromptImageUrl(u) || u);
         this.aiPendingImages = [...toAttach];
         this.renderAIAttachments();
-        this.app.showToast(`Selected: ${prompt.title} (+ image attached)`, 'info');
-      } else {
-        this.app.showToast(`Selected: ${prompt.title}`, 'info');
       }
 
       // Update select trigger button UI
@@ -1248,6 +1249,22 @@ export class AIAgentUIService {
             <span class="ai-step-summary">${this.escapeHtml(String(argSummary))}</span>
             <span class="ai-step-duration">${step.durationMs ? `${step.durationMs}ms` : ''}</span>
           `;
+          if (isErr) {
+            const errDetail = this.extractStepErrorMessage(step.result);
+            stepEl.dataset.errorDetail = errDetail;
+            stepEl.setAttribute('tabindex', '0');
+            stepEl.onmouseenter = () => this.showStepErrorPopover(stepEl!, step.toolName, errDetail);
+            stepEl.onmouseleave = () => this.hideStepErrorPopover();
+            stepEl.onfocus = () => this.showStepErrorPopover(stepEl!, step.toolName, errDetail);
+            stepEl.onblur = () => this.hideStepErrorPopover();
+          } else {
+            delete stepEl.dataset.errorDetail;
+            stepEl.removeAttribute('tabindex');
+            stepEl.onmouseenter = null;
+            stepEl.onmouseleave = null;
+            stepEl.onfocus = null;
+            stepEl.onblur = null;
+          }
           if (chatLog) chatLog.scrollTop = chatLog.scrollHeight;
         },
         onStatus: (statusText: string) => {
@@ -1351,6 +1368,75 @@ export class AIAgentUIService {
       if (this.app.statusIndicator) this.app.statusIndicator.classList.remove('busy');
       this.app.updateOutliner();
       this.app.updatePanelButtonStates();
+    }
+  }
+
+  private extractStepErrorMessage(rawResult: string): string {
+    const text = String(rawResult || '').trim();
+    if (!text) return 'Tool execution failed.';
+    try {
+      const parsed = JSON.parse(text);
+      if (typeof parsed?.error === 'string' && parsed.error.trim()) {
+        return parsed.error.trim();
+      }
+      if (typeof parsed?.message === 'string' && parsed.message.trim()) {
+        return parsed.message.trim();
+      }
+    } catch {
+      // Plain text error
+    }
+    return text;
+  }
+
+  private showStepErrorPopover(anchorEl: HTMLElement, toolName: string, errorMessage: string): void {
+    if (!this.stepErrorPopoverEl) {
+      const el = document.createElement('div');
+      el.id = 'aiStepErrorPopover';
+      el.className = 'ai-step-error-popover';
+      el.setAttribute('role', 'tooltip');
+      el.style.display = 'none';
+      const host = this.app.rootContainer || document.body;
+      host.appendChild(el);
+      this.stepErrorPopoverEl = el;
+    }
+
+    const popover = this.stepErrorPopoverEl;
+    const cleanName = toolName.replace(/^modeler_/, '');
+    popover.innerHTML = `
+      <div class="ai-step-error-popover-header">⚠ ${this.escapeHtml(cleanName)} failed</div>
+      <pre class="ai-step-error-popover-body">${this.escapeHtml(errorMessage)}</pre>
+    `;
+    popover.style.display = 'block';
+
+    // Position cleanly to the left or above the hovered step without leaving the viewport
+    const rect = anchorEl.getBoundingClientRect();
+    const popW = Math.min(360, popover.offsetWidth || 340);
+    const popH = Math.min(260, popover.offsetHeight || 120);
+    const margin = 8;
+
+    let left = rect.left - popW - margin;
+    if (left < margin) {
+      left = Math.max(margin, Math.min(window.innerWidth - popW - margin, rect.left));
+    }
+    let top = rect.top;
+    if (left >= rect.left - 10) {
+      // Placed above instead of to the left
+      top = rect.top - popH - margin;
+    }
+    if (top < margin) {
+      top = Math.min(window.innerHeight - popH - margin, rect.bottom + margin);
+    }
+    if (top + popH > window.innerHeight - margin) {
+      top = Math.max(margin, window.innerHeight - popH - margin);
+    }
+
+    popover.style.left = `${Math.round(left)}px`;
+    popover.style.top = `${Math.round(top)}px`;
+  }
+
+  private hideStepErrorPopover(): void {
+    if (this.stepErrorPopoverEl) {
+      this.stepErrorPopoverEl.style.display = 'none';
     }
   }
 }

@@ -4890,6 +4890,7 @@ progress.loading-spinner:indeterminate {
   flex-direction: column;
   gap: 8px;
   max-height: calc(100vh - 110px);
+  overflow: hidden;
 }
 
 .ai-mode-bar {
@@ -5312,7 +5313,8 @@ progress.loading-spinner:indeterminate {
 }
 
 .ai-chat-log {
-  min-height: 280px;
+  flex: 1 1 220px;
+  min-height: 80px;
   max-height: 480px;
   overflow-y: auto;
   overflow-x: hidden;
@@ -5600,13 +5602,57 @@ progress.loading-spinner:indeterminate {
   gap: 6px;
 }
 
+.ai-tool-step.is-error,
 .ai-tool-step.error {
   background: rgba(248, 81, 73, 0.14);
-  border-color: rgba(248, 81, 73, 0.35);
+  border-color: rgba(248, 81, 73, 0.45);
   color: #ff7b72;
+  cursor: help;
+}
+
+.ai-tool-step.is-error:hover,
+.ai-tool-step.is-error:focus-visible {
+  background: rgba(248, 81, 73, 0.22);
+  border-color: #f85149;
+  outline: none;
+}
+
+.ai-step-error-popover {
+  position: fixed;
+  z-index: 9999;
+  max-width: 360px;
+  min-width: 220px;
+  background: #161b22;
+  border: 1px solid rgba(248, 81, 73, 0.6);
+  border-radius: 7px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75);
+  padding: 8px 10px;
+  pointer-events: none;
+}
+
+.ai-step-error-popover-header {
+  font-size: 11px;
+  font-weight: 600;
+  color: #ff7b72;
+  margin-bottom: 5px;
+}
+
+.ai-step-error-popover-body {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: #e6edf3;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 220px;
+  overflow-y: auto;
 }
 
 .ai-image-attachments {
+  flex-shrink: 0;
+  max-height: 68px;
+  overflow-y: auto;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -5681,6 +5727,7 @@ progress.loading-spinner:indeterminate {
 }
 
 .ai-input-area {
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
