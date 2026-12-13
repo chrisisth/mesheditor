@@ -17,8 +17,6 @@ import {
   CreatePrimitiveEditorTool,
   CSGEditorTool,
   FacetEditorTool,
-  TextureOptimizerEditorTool,
-  CompressModelEditorTool,
   VoxelPainterEditorTool,
   SculptEditorTool,
   PathExtrusionEditorTool,
@@ -281,9 +279,9 @@ describe('Modular Tools Architecture (ToolInterface, AbstractTool, ToolRegistry)
   });
 
   describe('4. Tool Abstraction, In-App Help Guides & Dialog Wiring', () => {
-    it('provides unified ToolInterface metadata and comprehensive English help text for all 26 editor tools', () => {
+    it('provides unified ToolInterface metadata and comprehensive English help text for all 24 editor tools', () => {
       const editorTools = getBuiltinEditorTools();
-      expect(editorTools.length).toBe(26);
+      expect(editorTools.length).toBe(24);
 
       const requiredTools = [
         'scene_outliner',
@@ -294,8 +292,6 @@ describe('Modular Tools Architecture (ToolInterface, AbstractTool, ToolRegistry)
         'sculpt_retopo',
         'uv_unwrap',
         'texture_baker',
-        'texture_optimizer',
-        'compress_model',
         'voxel_painter',
         'path_extrusion',
         'ai_agent',
@@ -458,7 +454,7 @@ describe('Modular Tools Architecture (ToolInterface, AbstractTool, ToolRegistry)
 
     it('instantiates all decentralized editor tool classes with self-contained configurations and help guides', () => {
       const tools = createBuiltinEditorTools();
-      expect(tools.length).toBe(26);
+      expect(tools.length).toBe(24);
 
       const heightmapTool = new HeightmapEditorTool();
       expect(heightmapTool.name).toBe('heightmap_terrain');
@@ -488,15 +484,6 @@ describe('Modular Tools Architecture (ToolInterface, AbstractTool, ToolRegistry)
       expect(sculpt.name).toBe('sculpt_retopo');
       expect(sculpt.dialogId).toBe('dialog-sculpt');
       expect(sculpt.helpText).toContain('Figure Sculpt & Retopo');
-
-      const tex = new TextureOptimizerEditorTool();
-      expect(tex.name).toBe('texture_optimizer');
-      expect(tex.dialogId).toBe('dialog-textures');
-
-      const compressTool = new CompressModelEditorTool();
-      expect(compressTool.name).toBe('compress_model');
-      expect(compressTool.dialogId).toBe('dialog-compress-model');
-      expect(compressTool.helpText).toContain('Compress Model');
 
       const voxel = new VoxelPainterEditorTool();
       expect(voxel.name).toBe('voxel_painter');
@@ -682,7 +669,6 @@ describe('Modular Tools Architecture (ToolInterface, AbstractTool, ToolRegistry)
           'Node Graph (NGE / NME)',
           'Photogrammetry (Multi-View)',
         ],
-        Optimization: ['Compress Model', 'Texture Optimizer'],
         Characters: ['Rigging & Weight Paint'],
       };
 
@@ -695,7 +681,6 @@ describe('Modular Tools Architecture (ToolInterface, AbstractTool, ToolRegistry)
         'Generic',
         'Materials',
         'Creation',
-        'Optimization',
         'Characters',
       ]);
 

@@ -2181,6 +2181,7 @@ body.layout-dock #dialog-outliner .dialog-body,
 /* Help & Export Modals */
 #aboutModal,
 #exportModal,
+#optimizeActionModal,
 #toolHelpModal,
 #promptHelpModal,
 #heightmapPaintModal {
@@ -2197,6 +2198,7 @@ body.layout-dock #dialog-outliner .dialog-body,
 
 #aboutModal.active,
 #exportModal.active,
+#optimizeActionModal.active,
 #toolHelpModal.active,
 #promptHelpModal.active,
 #heightmapPaintModal.active {
@@ -3116,8 +3118,10 @@ body.layout-dock #dialog-outliner .dialog-body,
 .export-modal-body {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 20px;
+  gap: 14px;
+  padding: 18px 20px;
+  max-height: calc(90vh - 125px);
+  overflow-y: auto;
 }
 
 .export-form-group {
@@ -3286,11 +3290,89 @@ body.layout-dock #dialog-outliner .dialog-body,
   color: var(--warning-color);
 }
 
+.export-opt-box {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.export-opt-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.export-opt-sublabel {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.export-opt-select {
+  flex: 1;
+}
+
+.export-opt-hint {
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.35;
+}
+
+.export-opt-advanced {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.export-opt-divider-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.export-slider-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.export-tex-controls {
+  padding-left: 23px;
+}
+
+.export-tex-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  align-items: end;
+}
+
+.export-tex-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .export-modal-footer {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
+}
+
+.export-modal-footer .tool-btn-primary {
+  width: auto;
+  flex-shrink: 0;
 }
 
 /* Notification Toast */

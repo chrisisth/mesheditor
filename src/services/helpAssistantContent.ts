@@ -899,14 +899,14 @@ export const HELP_ASSISTANT_TOPICS: HelpTopicDefinition[] = [
     heroActions: [
       {
         action: 'open-compress',
-        label: 'Open Compress Model',
-        icon: 'file-archive',
+        label: 'Export with Compression',
+        icon: 'download',
         variant: 'primary',
       },
       {
         action: 'open-texture-optimizer',
-        label: 'Open Texture Optimizer',
-        icon: 'zap',
+        label: 'Optimize Scene Mesh & Textures',
+        icon: 'file-archive',
         variant: 'secondary',
       },
     ],
@@ -918,34 +918,34 @@ export const HELP_ASSISTANT_TOPICS: HelpTopicDefinition[] = [
         layout: 'grid',
         items: [
           {
-            title: '1. Clean & Draco-Compress Geometry',
+            title: '1. Clean & Draco-Compress on Export',
             badge: 'Up to 70–85% Smaller',
-            icon: 'file-archive',
+            icon: 'download',
             descriptionHtml:
-              'Open <strong>Tools → Optimization → Compress Model</strong>. Choose your <strong>Active Scene</strong> or switch <strong>Source</strong> to <strong>Import 3D File</strong> to drop a file directly. Pick <strong>Draco Compression (High)</strong> for huge file-size savings with nearly identical looks!',
-            actions: [{ action: 'open-compress', label: 'Open Compress Model', icon: 'file-archive' }],
+              'Open <strong>File → Export...</strong> and choose a preset under <strong>Optimization &amp; Compression</strong>. Pick <strong>Draco Compression (High)</strong> for GLB/glTF to shrink file sizes non-destructively without altering your working scene.',
+            actions: [{ action: 'open-compress', label: 'Open Export Dialog', icon: 'download' }],
           },
           {
             title: '2. Simplify Ultra-Dense Meshes',
             badge: 'Decimation',
             icon: 'triangle',
             descriptionHtml:
-              '3D scans and some AI meshes have hundreds of thousands of tiny triangles. Pick <strong>Balanced Decimation (50%)</strong>—or slide <strong>Polygon Decimation</strong> in Custom—to reduce triangle count while keeping the silhouette intact.',
+              '3D scans and some AI meshes have hundreds of thousands of tiny triangles. Use <strong>Balanced Decimation (50%)</strong> on export, or run <strong>Actions → Optimize Mesh &amp; Textures...</strong> to simplify meshes directly in your scene with full Undo support.',
           },
           {
             title: '3. Shrink Heavy Textures to WebP',
-            badge: 'Texture Optimizer',
+            badge: 'WebP & Resize',
             icon: 'zap',
             descriptionHtml:
-              'Often the hidden culprit behind a 50 MB model is giant PNG/JPG images! Use <strong>Convert textures to WebP</strong> inside Compress Model, or open <strong>Texture Optimizer</strong> to inspect GPU memory and resize/compress textures.',
-            actions: [{ action: 'open-texture-optimizer', label: 'Open Texture Optimizer', icon: 'zap' }],
+              'Often the hidden culprit behind a 50 MB model is giant PNG/JPG images! Enable <strong>Optimize textures to WebP</strong> in the Export dialog (with Max Resolution &amp; Quality), or convert scene textures in-place via <strong>Actions → Optimize Mesh &amp; Textures...</strong>.',
+            actions: [{ action: 'open-texture-optimizer', label: 'Optimize Mesh & Textures', icon: 'file-archive' }],
           },
           {
-            title: '4. Preview Live Savings First',
-            badge: 'Before & After',
+            title: '4. Non-Destructive Export vs. Scene Action',
+            badge: 'Flexible Workflow',
             icon: 'check-circle-2',
             descriptionHtml:
-              'Watch the <strong>Optimization Results</strong> dashboard show your new Size, Vertex count, Polygon count, and <strong>% saved</strong>. Click <strong>Compress &amp; Download</strong> or <strong>Apply to Scene</strong> (with full Undo!).',
+              '<strong>File → Export...</strong> applies compression and WebP conversion non-destructively to the exported file only. <strong>Actions → Optimize Mesh &amp; Textures...</strong> optimizes the active scene in-place (with full <kbd>Cmd+Z</kbd> Undo).',
           },
         ],
       },

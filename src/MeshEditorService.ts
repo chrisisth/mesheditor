@@ -9075,6 +9075,8 @@ export class MeshEditorService {
       format: (options?.format || this.exportParams.format || 'glb') as ExportOptions['format'],
       filename: (options?.filename || this.exportParams.filename || 'model_edited').trim(),
       selectedOnly: options?.selectedOnly ?? this.exportParams.selectedOnly ?? false,
+      compression: options?.compression ?? this.exportParams.compression,
+      textureOptimization: options?.textureOptimization ?? this.exportParams.textureOptimization,
     };
 
     const format = opts.format.toLowerCase() as ExportOptions['format'];
@@ -9098,7 +9100,70 @@ export class MeshEditorService {
       this.shouldExportNode(node, opts.selectedOnly) &&
       (format === 'babylon' || (!isGaussianSplatMesh(node) && !isGaussianSplatProxyMesh(node)));
 
+    // Non-destructive export-time geometry & texture optimization snapshots
+    const preExportVertexSnapshots: Array<{ mesh: Mesh; vertexData: VertexData }> = [];
+    const preExportTextureReplacements: Array<{ oldTex: Texture; newTex: Texture }> = [];
+    let useDracoCompression = false;
+
+    const isMeshFormat = format === 'glb' || format === 'gltf' || format === 'obj' || format === 'stl';
+    const isGltfFormat = format === 'glb' || format === 'gltf';
+
     try {
+      if (isMeshFormat && opts.compression && opts.compression.preset !== 'none') {
+        const targetMeshes = this.importedMeshes.filter((m) => !m.isDisposed() && shouldExport(m));
+        const comp = opts.compression;
+        const preset = opts.compression.preset;
+        const decimatePercent = Math.max(0, Math.min(80, comp.decimatePercent ?? (preset === 'decimate_50' ? 50 : 0)));
+        const simplifyRatio = (100 - decimatePercent) / 100;
+        const resolved = ModelCompressor.resolveOptions({
+          preset,
+          weldVertices: comp.weldVertices,
+          removeDegenerateFaces: comp.removeDegenerateFaces,
+          removeUnusedVertices: comp.removeUnusedVertices,
+          dracoCompression: comp.dracoCompression,
+          simplifyMesh: simplifyRatio < 1.0,
+          simplifyRatio,
+          exportFormat: format,
+        });
+
+        useDracoCompression = isGltfFormat && !!resolved.dracoCompression;
+
+        const needsGeometryPass =
+          targetMeshes.length > 0 &&
+          (resolved.weldVertices || resolved.removeDegenerateFaces || resolved.removeUnusedVertices || resolved.simplifyMesh);
+
+        if (needsGeometryPass) {
+          this.events.onStatusChanged?.('Optimizing geometry for export...', true);
+          for (const m of targetMeshes) {
+            preExportVertexSnapshots.push({
+              mesh: m,
+              vertexData: VertexData.ExtractFromMesh(m),
+            });
+          }
+          await ModelCompressor.optimizeMeshes(targetMeshes, resolved);
+        }
+      }
+
+      if (isGltfFormat && opts.textureOptimization?.enabled) {
+        const textures = this.scanSceneTextures();
+        if (textures.length > 0) {
+          this.events.onStatusChanged?.('Optimizing textures to WebP for export...', true);
+          const quality = Math.max(0.1, Math.min(1, (opts.textureOptimization.quality ?? 80) / 100));
+          const maxResolution = opts.textureOptimization.maxResolution ?? 1024;
+          for (const tex of textures) {
+            try {
+              const optimizedTexture = await this.convertTextureToWebP(tex, quality, maxResolution);
+              if (optimizedTexture) {
+                this.replaceTextureInAllMaterials(tex, optimizedTexture);
+                preExportTextureReplacements.push({ oldTex: tex, newTex: optimizedTexture });
+              }
+            } catch (e) {
+              console.warn('Failed to optimize texture for export:', tex.name, e);
+            }
+          }
+        }
+      }
+
       let exportedBlob: Blob | null = null;
       let downloadFallback: (() => void) | null = null;
 
@@ -9119,6 +9184,7 @@ export class MeshEditorService {
       } else if (format === 'glb') {
         const glb = await GLTF2Export.GLBAsync(this.scene, opts.filename, {
           shouldExportNode: shouldExport,
+          ...(useDracoCompression ? { meshCompressionMethod: 'Draco' as const } : {}),
         });
         const fileMap = (glb as any)._glTFData?.files || (glb as any).files;
         if (fileMap) {
@@ -9133,6 +9199,7 @@ export class MeshEditorService {
       } else if (format === 'gltf') {
         const gltf = await GLTF2Export.GLTFAsync(this.scene, opts.filename, {
           shouldExportNode: shouldExport,
+          ...(useDracoCompression ? { meshCompressionMethod: 'Draco' as const } : {}),
         });
         const fileMap = (gltf as any)._glTFData?.files || (gltf as any).files;
         if (fileMap) {
@@ -9245,7 +9312,11 @@ export class MeshEditorService {
 
       if (!handledByAdapter && downloadFallback) {
         downloadFallback();
-        this.events.onToast?.(`Model successfully exported as ${format.toUpperCase()}!`, 'success');
+        const sizeNote =
+          exportedBlob && (preExportVertexSnapshots.length > 0 || preExportTextureReplacements.length > 0 || useDracoCompression)
+            ? ` (${exportedBlob.size < 1024 * 1024 ? `${(exportedBlob.size / 1024).toFixed(1)} KB` : `${(exportedBlob.size / (1024 * 1024)).toFixed(2)} MB`})`
+            : '';
+        this.events.onToast?.(`Model successfully exported as ${format.toUpperCase()}${sizeNote}!`, 'success');
         this.events.onStatusChanged?.('Export complete');
       } else if (handledByAdapter) {
         this.events.onStatusChanged?.('Ready');
@@ -9255,6 +9326,25 @@ export class MeshEditorService {
       this.events.onToast?.(`Export failed: ${err.message || err}`, 'error');
       this.events.onStatusChanged?.('Export error');
     } finally {
+      // Restore non-destructive export-time texture replacements
+      for (let i = preExportTextureReplacements.length - 1; i >= 0; i--) {
+        const { oldTex, newTex } = preExportTextureReplacements[i];
+        try {
+          this.replaceTextureInAllMaterials(newTex, oldTex);
+          newTex.dispose();
+        } catch {
+          // Ignore disposal errors
+        }
+      }
+      // Restore non-destructive export-time geometry snapshots
+      for (const snap of preExportVertexSnapshots) {
+        if (!snap.mesh.isDisposed()) {
+          snap.vertexData.applyToMesh(
+            snap.mesh,
+            snap.mesh.isVertexBufferUpdatable(VertexBuffer.PositionKind)
+          );
+        }
+      }
       this.heightmapController?.restoreMeshesAfterExport();
       this.texturePaintController?.restoreAfterExport();
       this.weightPaintController?.restoreMeshesAfterExport();

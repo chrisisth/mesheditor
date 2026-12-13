@@ -93,7 +93,6 @@ export interface MeshEditorAppHost {
   renderVoxelPalette(): void;
   renderVoxelTextureGallery(): void;
   renderPathExtrusionUI(): void;
-  updateCompressModelUI(): void;
   updateSculptUI(): void;
   updateUVUnwrapUI(): void;
   updateBakingUI(): void;
@@ -119,6 +118,8 @@ export interface MeshEditorAppHost {
   switchSettingsTab(tab: 'editing' | 'ai'): void;
   openExportDialog(): void;
   closeExportDialog(): void;
+  openOptimizeActionDialog(): void;
+  closeOptimizeActionDialog(): void;
   saveBabylonScene(): void;
   openScreenshotDialog(): void;
   closeScreenshotDialog(): void;

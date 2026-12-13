@@ -12,8 +12,6 @@ import { OutlinerEditorTool } from './OutlinerEditorTool';
 import { PathExtrusionEditorTool } from './PathExtrusionEditorTool';
 import { RiggingEditorTool } from './RiggingEditorTool';
 import { SceneEnvironmentEditorTool } from './SceneEnvironmentEditorTool';
-import { TextureOptimizerEditorTool } from './TextureOptimizerEditorTool';
-import { CompressModelEditorTool } from './CompressModelEditorTool';
 import { UVUnwrapEditorTool } from './UVUnwrapEditorTool';
 import { VoxelPainterEditorTool } from './VoxelPainterEditorTool';
 import { SculptEditorTool } from './SculptEditorTool';
@@ -42,8 +40,6 @@ export {
   PathExtrusionEditorTool,
   RiggingEditorTool,
   SceneEnvironmentEditorTool,
-  TextureOptimizerEditorTool,
-  CompressModelEditorTool,
   UVUnwrapEditorTool,
   VoxelPainterEditorTool,
   SculptEditorTool,
@@ -78,8 +74,6 @@ export function createBuiltinEditorTools(): ToolInterface[] {
     new MaterialEditorTool(),
     new UVUnwrapEditorTool(),
     new BakingEditorTool(),
-    new TextureOptimizerEditorTool(),
-    new CompressModelEditorTool(),
     new SceneEnvironmentEditorTool(),
     new AnimationPlayerEditorTool(),
     new RiggingEditorTool(),

@@ -51,7 +51,6 @@ import { HeightmapUIService } from './heightmap/HeightmapUIService';
 import { GaussianSplatUIService } from './splatting/GaussianSplatUIService';
 import { VoxelPainterUIService } from './voxel/VoxelPainterUIService';
 import { PathExtrusionUIService } from './pathExtrusion/PathExtrusionUIService';
-import { CompressModelUIService } from './compression/CompressModelUIService';
 import { MiniCadUIService } from './minicad/MiniCadUIService';
 
 export { DEFAULT_MESH_EDITOR_SETTINGS, MeshEditorSettings, SETTINGS_STORAGE_KEY };
@@ -156,22 +155,9 @@ export class MeshEditorApp {
   public readonly gaussianSplatUI: GaussianSplatUIService = new GaussianSplatUIService(this as unknown as MeshEditorAppHost);
   public readonly voxelPainterUI: VoxelPainterUIService = new VoxelPainterUIService(this as unknown as MeshEditorAppHost);
   public readonly pathExtrusionUI: PathExtrusionUIService = new PathExtrusionUIService(this as unknown as MeshEditorAppHost);
-  public readonly compressModelUI: CompressModelUIService = new CompressModelUIService(this as unknown as MeshEditorAppHost);
   public readonly miniCadUI: MiniCadUIService = new MiniCadUIService(this as unknown as MeshEditorAppHost);
 
   // Backwards-compatible accessors to service-owned state
-  public get compressLoadedFile(): File | null {
-    return this.compressModelUI.compressLoadedFile;
-  }
-  public set compressLoadedFile(file: File | null) {
-    this.compressModelUI.compressLoadedFile = file;
-  }
-  public get compressLoadedFiles(): File[] {
-    return this.compressModelUI.compressLoadedFiles;
-  }
-  public set compressLoadedFiles(files: File[]) {
-    this.compressModelUI.compressLoadedFiles = files;
-  }
   public get uvControllers() {
     return this.inspectorGui.uvControllers;
   }
@@ -198,12 +184,6 @@ export class MeshEditorApp {
   }
   public get facetParams() {
     return this.inspectorGui.facetParams;
-  }
-  public get textureControllers() {
-    return this.inspectorGui.textureControllers;
-  }
-  public get textureParams() {
-    return this.inspectorGui.textureParams;
   }
   public get isDraggingGuiSlider(): boolean {
     return this.inspectorGui.isDraggingGuiSlider;
@@ -761,6 +741,11 @@ export class MeshEditorApp {
       if (this.isAIGenerating) return;
       this.service.mergeSelectedMeshes();
     });
+    this.getElement('btnOptimizeModelAction')?.addEventListener('click', () => {
+      this.closeAllDropdowns();
+      if (this.isAIGenerating) return;
+      this.openOptimizeActionDialog();
+    });
     document.getElementById('btnGroup')?.addEventListener('click', () => {
       this.closeAllDropdowns();
       if (this.isAIGenerating) return;
@@ -915,6 +900,8 @@ export class MeshEditorApp {
           Boolean(document.querySelector('.dropdown-wrapper.open'));
         const exportModal = this.getElement('exportModal');
         const hadExportModal = Boolean(exportModal?.classList.contains('active'));
+        const optimizeActionModal = this.getElement('optimizeActionModal');
+        const hadOptimizeActionModal = Boolean(optimizeActionModal?.classList.contains('active'));
         const screenshotModal = this.getElement<HTMLDialogElement>('screenshotModal');
         const hadScreenshotModal = Boolean(
           screenshotModal && (screenshotModal.open || screenshotModal.hasAttribute('open'))
@@ -932,6 +919,7 @@ export class MeshEditorApp {
 
         this.closeAllDropdowns();
         this.closeExportDialog();
+        this.closeOptimizeActionDialog();
         this.closeScreenshotDialog();
         this.hidePromptHelp();
         if (hadHelpModal) {
@@ -952,6 +940,7 @@ export class MeshEditorApp {
         if (
           hadOpenDropdown ||
           hadExportModal ||
+          hadOptimizeActionModal ||
           hadScreenshotModal ||
           hadPromptHelp ||
           hadHelpModal ||
@@ -982,7 +971,6 @@ export class MeshEditorApp {
     this.initVoxelPainterUI();
     this.initEmbeddedTexturesUI();
     this.initPathExtrusionUI();
-    this.initCompressModelUI();
     this.initSculptUI();
     this.initCSGBevelUI();
     this.initUVUnwrapUI();
@@ -1412,6 +1400,14 @@ export class MeshEditorApp {
 
   public closeExportDialog(): void {
     this.exportAndScreenshot.closeExportDialog();
+  }
+
+  public openOptimizeActionDialog(): void {
+    this.exportAndScreenshot.openOptimizeActionDialog();
+  }
+
+  public closeOptimizeActionDialog(): void {
+    this.exportAndScreenshot.closeOptimizeActionDialog();
   }
 
   /**
@@ -1957,17 +1953,6 @@ export class MeshEditorApp {
 
   private renderPathWaysUI(): void {
     this.pathExtrusionUI.renderPathWaysUI();
-  }
-
-  /* =========================================================================
-     COMPRESS MODEL EDITOR TOOL UI
-     ========================================================================= */
-  private initCompressModelUI(): void {
-    this.compressModelUI.initCompressModelUI();
-  }
-
-  public updateCompressModelUI(): void {
-    this.compressModelUI.updateCompressModelUI();
   }
 
   public triggerDownloadBlob(blob: Blob, filename: string): void {

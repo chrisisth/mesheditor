@@ -53,10 +53,29 @@ export interface PrimitiveConfig {
 
 export type CSGOperationType = 'subtract' | 'union' | 'intersect' | 'slice';
 
+export type ExportCompressionPreset = 'none' | 'lossless' | 'draco_balanced' | 'draco_ultra' | 'decimate_50' | 'custom';
+
+export interface ExportCompressionOptions {
+  preset: ExportCompressionPreset;
+  weldVertices?: boolean;
+  removeDegenerateFaces?: boolean;
+  removeUnusedVertices?: boolean;
+  dracoCompression?: boolean;
+  decimatePercent?: number;
+}
+
+export interface ExportTextureOptimizationOptions {
+  enabled: boolean;
+  quality?: number;
+  maxResolution?: number;
+}
+
 export interface ExportOptions {
   format: 'glb' | 'gltf' | 'obj' | 'stl' | 'babylon' | 'splat' | 'ply';
   filename: string;
   selectedOnly?: boolean;
+  compression?: ExportCompressionOptions;
+  textureOptimization?: ExportTextureOptimizationOptions;
 }
 
 export type ScreenshotMode = 'current' | '4-directions' | '8-directions';

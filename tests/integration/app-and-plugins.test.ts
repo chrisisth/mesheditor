@@ -43,7 +43,6 @@ describe('MeshEditorApp, PluginManager & HostAppAdapter Integration Tests', () =
       'dialog-mesh',
       'dialog-material',
       'dialog-anim',
-      'dialog-textures',
     ];
 
     for (const id of expectedDialogs) {

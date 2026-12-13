@@ -1012,9 +1012,6 @@ export class WindowLayoutService {
         dialog = tool.renderView(container);
         if (dialog) {
           this.setupFloatingDialog(dialog);
-          if (id === 'dialog-compress-model') {
-            this.app.initCompressModelUI();
-          }
           this.app.initSculptUI();
           this.app.initCSGBevelUI();
           this.app.initUVUnwrapUI();

@@ -89,6 +89,10 @@
               <span class="btn-icon"><i class="app-icon" data-lucide="combine"></i></span>
               <span class="btn-label">Merge Meshes</span>
             </button>
+            <button class="dropdown-item" id="btnOptimizeModelAction" title="Clean up geometry, decimate polygons, or optimize textures in the current scene">
+              <span class="btn-icon"><i class="app-icon" data-lucide="file-archive"></i></span>
+              <span class="btn-label">Optimize Mesh &amp; Textures...</span>
+            </button>
             <div class="dropdown-divider"></div>
             <button class="dropdown-item" id="btnGroup" title="Group selected meshes (Cmd+G / Ctrl+G)">
               <span class="btn-icon"><i class="app-icon" data-lucide="folder-plus"></i></span>
@@ -442,8 +446,6 @@
         <%- include('./tools/editor/MaterialEditorTool.ejs') %>
         <%- include('./tools/editor/UVUnwrapEditorTool.ejs') %>
         <%- include('./tools/editor/BakingEditorTool.ejs') %>
-        <%- include('./tools/editor/TextureOptimizerEditorTool.ejs') %>
-        <%- include('./tools/editor/CompressModelEditorTool.ejs') %>
         <%- include('./tools/editor/SceneEnvironmentEditorTool.ejs') %>
         <%- include('./tools/editor/AnimationPlayerEditorTool.ejs') %>
         <%- include('./tools/editor/RiggingEditorTool.ejs') %>
@@ -1744,12 +1746,194 @@
                 </div>
               </div>
             </div>
+
+            <div class="export-form-group">
+              <label class="export-form-label" for="exportCompressionPreset">Optimization &amp; Compression</label>
+              <div class="export-opt-box">
+                <div class="export-opt-row">
+                  <label class="export-opt-sublabel" for="exportCompressionPreset">Geometry</label>
+                  <select id="exportCompressionPreset" class="tool-select export-opt-select">
+                    <option value="none" selected>None (Original Geometry)</option>
+                    <option value="lossless">Lossless Cleanup (Weld &amp; Clean)</option>
+                    <option value="draco_balanced">Draco Compression (High - GLB / glTF)</option>
+                    <option value="draco_ultra">Draco Compression (Ultra - Smallest Size)</option>
+                    <option value="decimate_50">Balanced Decimation (50% Poly Reduction)</option>
+                    <option value="custom">Custom Configuration...</option>
+                  </select>
+                </div>
+                <div id="exportCompressionDesc" class="export-opt-hint">
+                  Exports original scene geometry without modification.
+                </div>
+
+                <div id="exportCompressionAdvanced" class="export-opt-advanced" style="display: none">
+                  <label class="export-checkbox-container">
+                    <input type="checkbox" id="chkExportWeld" class="export-checkbox" checked />
+                    <span class="export-checkbox-title">Weld duplicate vertices</span>
+                  </label>
+                  <label class="export-checkbox-container">
+                    <input type="checkbox" id="chkExportDegenerate" class="export-checkbox" checked />
+                    <span class="export-checkbox-title">Remove degenerate / zero-area faces</span>
+                  </label>
+                  <label class="export-checkbox-container">
+                    <input type="checkbox" id="chkExportUnused" class="export-checkbox" checked />
+                    <span class="export-checkbox-title">Purge unreferenced vertex buffers</span>
+                  </label>
+                  <label class="export-checkbox-container" id="exportDracoRow">
+                    <input type="checkbox" id="chkExportDraco" class="export-checkbox" />
+                    <span class="export-checkbox-title">Draco geometry encoding (GLB / glTF)</span>
+                  </label>
+                  <div class="export-slider-row">
+                    <div class="tool-row">
+                      <span class="export-opt-sublabel">Polygon Decimation</span>
+                      <span id="exportDecimateValue" class="compress-slider-val">0% (Lossless)</span>
+                    </div>
+                    <input type="range" id="sliderExportDecimate" min="0" max="80" step="5" value="0" class="tool-range" />
+                  </div>
+                </div>
+
+                <div id="exportTextureOptSection" class="export-opt-divider-group">
+                  <label class="export-checkbox-container">
+                    <input type="checkbox" id="chkExportOptimizeTextures" class="export-checkbox" />
+                    <span class="export-checkbox-title">Optimize textures to WebP</span>
+                  </label>
+                  <div id="exportTextureOptControls" class="export-tex-controls" style="display: none">
+                    <div class="export-tex-grid">
+                      <div class="export-tex-field">
+                        <label class="export-opt-sublabel" for="exportTextureMaxRes">Max Resolution</label>
+                        <select id="exportTextureMaxRes" class="tool-select">
+                          <option value="0">Original</option>
+                          <option value="2048">2048 px</option>
+                          <option value="1024" selected>1024 px</option>
+                          <option value="512">512 px</option>
+                          <option value="256">256 px</option>
+                        </select>
+                      </div>
+                      <div class="export-tex-field">
+                        <div class="tool-row">
+                          <label class="export-opt-sublabel" for="exportTextureQuality">WebP Quality</label>
+                          <span id="exportTextureQualityVal" class="compress-slider-val">80%</span>
+                        </div>
+                        <input type="range" id="exportTextureQuality" min="10" max="100" step="5" value="80" class="tool-range" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
           <div class="modal-footer export-modal-footer">
             <button class="tool-btn" id="btnCancelExport">Cancel</button>
             <button class="tool-btn btn-export" id="btnConfirmExport">
               <span class="btn-icon"><i class="app-icon" data-lucide="download"></i></span>
               <span class="btn-label">Export</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Optimize Mesh & Textures Action Modal -->
+      <div id="optimizeActionModal">
+        <div class="modal-content export-modal-content">
+          <div class="modal-header">
+            <h3><i class="app-icon" data-lucide="file-archive"></i> Optimize Mesh &amp; Textures</h3>
+            <button class="dialog-btn btn-close" id="btnCloseOptimizeAction" title="Close"><i class="app-icon" data-lucide="x"></i></button>
+          </div>
+          <div class="modal-body export-modal-body">
+            <div class="compress-stats-card" id="optimizeActionStatsCard">
+              <div class="compress-stats-header">
+                <span class="compress-stats-title"><i class="app-icon" data-lucide="bar-chart-2"></i> Current Target</span>
+                <span id="optimizeActionTargetBadge" class="format-option-tag">Scene</span>
+              </div>
+              <div class="compress-metrics-grid">
+                <div class="compress-metric-item">
+                  <div class="compress-metric-label">Vertices</div>
+                  <div id="optimizeActionVerts" class="compress-metric-val">--</div>
+                </div>
+                <div class="compress-metric-item">
+                  <div class="compress-metric-label">Polygons</div>
+                  <div id="optimizeActionFaces" class="compress-metric-val">--</div>
+                </div>
+                <div class="compress-metric-item">
+                  <div class="compress-metric-label">Textures</div>
+                  <div id="optimizeActionTextures" class="compress-metric-val">--</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="export-form-group">
+              <label class="export-form-label" for="optimizeActionPreset">Geometry Cleanup &amp; Decimation</label>
+              <div class="export-opt-box">
+                <select id="optimizeActionPreset" class="tool-select">
+                  <option value="lossless" selected>Lossless Cleanup (Weld &amp; Remove Degenerate Faces)</option>
+                  <option value="decimate_25">Light Decimation (25% Polygon Reduction)</option>
+                  <option value="decimate_50">Balanced Decimation (50% Polygon Reduction)</option>
+                  <option value="custom">Custom Configuration...</option>
+                  <option value="none">Skip Geometry Optimization</option>
+                </select>
+                <div id="optimizeActionPresetDesc" class="export-opt-hint">
+                  Welds duplicate vertices and strips zero-area faces without changing silhouettes.
+                </div>
+
+                <div id="optimizeActionAdvanced" class="export-opt-advanced" style="display: none">
+                  <label class="export-checkbox-container">
+                    <input type="checkbox" id="chkOptimizeActionWeld" class="export-checkbox" checked />
+                    <span class="export-checkbox-title">Weld duplicate vertices</span>
+                  </label>
+                  <label class="export-checkbox-container">
+                    <input type="checkbox" id="chkOptimizeActionDegenerate" class="export-checkbox" checked />
+                    <span class="export-checkbox-title">Remove degenerate / zero-area faces</span>
+                  </label>
+                  <label class="export-checkbox-container">
+                    <input type="checkbox" id="chkOptimizeActionUnused" class="export-checkbox" checked />
+                    <span class="export-checkbox-title">Purge unreferenced vertex buffers</span>
+                  </label>
+                  <div class="export-slider-row">
+                    <div class="tool-row">
+                      <span class="export-opt-sublabel">Polygon Decimation</span>
+                      <span id="optimizeActionDecimateVal" class="compress-slider-val">0% (Lossless)</span>
+                    </div>
+                    <input type="range" id="sliderOptimizeActionDecimate" min="0" max="80" step="5" value="0" class="tool-range" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="export-form-group">
+              <label class="export-form-label">Texture Optimization</label>
+              <div class="export-opt-box">
+                <label class="export-checkbox-container">
+                  <input type="checkbox" id="chkOptimizeActionTextures" class="export-checkbox" />
+                  <span class="export-checkbox-title">Convert scene textures to WebP &amp; resize</span>
+                </label>
+                <div id="optimizeActionTextureControls" class="export-tex-controls" style="display: none">
+                  <div class="export-tex-grid">
+                    <div class="export-tex-field">
+                      <label class="export-opt-sublabel" for="optimizeActionTexMaxRes">Max Resolution</label>
+                      <select id="optimizeActionTexMaxRes" class="tool-select">
+                        <option value="0">Original</option>
+                        <option value="2048">2048 px</option>
+                        <option value="1024" selected>1024 px</option>
+                        <option value="512">512 px</option>
+                        <option value="256">256 px</option>
+                      </select>
+                    </div>
+                    <div class="export-tex-field">
+                      <div class="tool-row">
+                        <label class="export-opt-sublabel" for="optimizeActionTexQuality">WebP Quality</label>
+                        <span id="optimizeActionTexQualityVal" class="compress-slider-val">85%</span>
+                      </div>
+                      <input type="range" id="optimizeActionTexQuality" min="10" max="100" step="5" value="85" class="tool-range" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer export-modal-footer">
+            <button class="tool-btn" id="btnCancelOptimizeAction">Cancel</button>
+            <button class="tool-btn btn-export" id="btnConfirmOptimizeAction">
+              <span class="btn-icon"><i class="app-icon" data-lucide="check"></i></span>
+              <span class="btn-label">Apply to Scene</span>
             </button>
           </div>
         </div>

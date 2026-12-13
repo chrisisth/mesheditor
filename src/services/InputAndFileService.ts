@@ -453,6 +453,7 @@ export class InputAndFileService {
         const hadOpenOverlay =
           inDropdownMenu ||
           Boolean(this.app.getElement('exportModal')?.classList.contains('active')) ||
+          Boolean(this.app.getElement('optimizeActionModal')?.classList.contains('active')) ||
           Boolean((this.app.getElement('aboutModal') || document.getElementById('aboutModal'))?.classList.contains('active')) ||
           this.app.isHelpModalOpen() ||
           this.app.helpModals.wasRecentlyClosedByEscape() ||
@@ -463,6 +464,7 @@ export class InputAndFileService {
 
         this.app.closeAllDropdowns();
         this.app.closeExportDialog();
+        this.app.closeOptimizeActionDialog();
         this.app.closeAboutModal();
         this.app.closeHelpModal();
         this.app.closeGuidedTour(true);

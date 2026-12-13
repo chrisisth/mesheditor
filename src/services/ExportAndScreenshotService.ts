@@ -1,5 +1,12 @@
-import type { ExportOptions, ScreenshotMode } from '../types';
+import type {
+  ExportCompressionOptions,
+  ExportCompressionPreset,
+  ExportOptions,
+  ExportTextureOptimizationOptions,
+  ScreenshotMode,
+} from '../types';
 import type { MeshEditorAppHost } from './MeshEditorAppHost';
+import { ModelCompressor } from '../compression/ModelCompressor';
 
 export class ExportAndScreenshotService {
   public selectedScreenshotMode: ScreenshotMode = 'current';
@@ -16,6 +23,14 @@ export class ExportAndScreenshotService {
     const filenameInput = this.app.getElement<HTMLInputElement>('exportFilenameInput');
     const selectedOnlyCheckbox = this.app.getElement<HTMLInputElement>('exportSelectedOnlyCheckbox');
     const formatCards = modal.querySelectorAll<HTMLElement>('.export-format-option');
+
+    const presetSelect = this.app.getElement<HTMLSelectElement>('exportCompressionPreset');
+    const sliderDecimate = this.app.getElement<HTMLInputElement>('sliderExportDecimate');
+    const decimateVal = this.app.getElement('exportDecimateValue');
+    const chkOptimizeTex = this.app.getElement<HTMLInputElement>('chkExportOptimizeTextures');
+    const texControls = this.app.getElement('exportTextureOptControls');
+    const texQualitySlider = this.app.getElement<HTMLInputElement>('exportTextureQuality');
+    const texQualityVal = this.app.getElement('exportTextureQualityVal');
 
     btnClose?.addEventListener('click', () => this.closeExportDialog());
     btnCancel?.addEventListener('click', () => this.closeExportDialog());
@@ -34,12 +49,30 @@ export class ExportAndScreenshotService {
         this.app.service.exportParams.format = format;
         const badge = this.app.getElement('exportExtensionBadge');
         if (badge) badge.textContent = '.' + format;
+        this.updateExportFormatOptimizationVisibility(format);
       });
     });
 
     selectedOnlyCheckbox?.addEventListener('change', () => {
       this.app.service.exportParams.selectedOnly = selectedOnlyCheckbox.checked;
       this.updateExportScopeDetails();
+    });
+
+    presetSelect?.addEventListener('change', () => {
+      this.applyExportCompressionPresetUI(presetSelect.value as ExportCompressionPreset);
+    });
+
+    sliderDecimate?.addEventListener('input', () => {
+      const v = parseInt(sliderDecimate.value, 10) || 0;
+      if (decimateVal) decimateVal.textContent = v === 0 ? '0% (Lossless)' : `${v}% (Decimation)`;
+    });
+
+    chkOptimizeTex?.addEventListener('change', () => {
+      if (texControls) texControls.style.display = chkOptimizeTex.checked ? 'block' : 'none';
+    });
+
+    texQualitySlider?.addEventListener('input', () => {
+      if (texQualityVal) texQualityVal.textContent = `${texQualitySlider.value}%`;
     });
 
     btnConfirm?.addEventListener('click', () => {
@@ -55,6 +88,87 @@ export class ExportAndScreenshotService {
         this.closeExportDialog();
       }
     });
+
+    this.initOptimizeActionDialog();
+  }
+
+  private applyExportCompressionPresetUI(preset: ExportCompressionPreset): void {
+    const presetDesc = this.app.getElement('exportCompressionDesc');
+    const advancedBox = this.app.getElement('exportCompressionAdvanced');
+    const chkWeld = this.app.getElement<HTMLInputElement>('chkExportWeld');
+    const chkDegenerate = this.app.getElement<HTMLInputElement>('chkExportDegenerate');
+    const chkUnused = this.app.getElement<HTMLInputElement>('chkExportUnused');
+    const chkDraco = this.app.getElement<HTMLInputElement>('chkExportDraco');
+    const sliderDecimate = this.app.getElement<HTMLInputElement>('sliderExportDecimate');
+    const decimateVal = this.app.getElement('exportDecimateValue');
+
+    if (advancedBox) advancedBox.style.display = preset === 'custom' ? 'flex' : 'none';
+
+    switch (preset) {
+      case 'none':
+        if (presetDesc) presetDesc.textContent = 'Exports original scene geometry without modification.';
+        if (chkDraco) chkDraco.checked = false;
+        if (sliderDecimate) sliderDecimate.value = '0';
+        if (decimateVal) decimateVal.textContent = '0% (Lossless)';
+        break;
+      case 'lossless':
+        if (presetDesc) {
+          presetDesc.textContent = 'Welds duplicate vertices and strips zero-area faces without altering silhouettes.';
+        }
+        if (chkWeld) chkWeld.checked = true;
+        if (chkDegenerate) chkDegenerate.checked = true;
+        if (chkUnused) chkUnused.checked = true;
+        if (chkDraco) chkDraco.checked = false;
+        if (sliderDecimate) sliderDecimate.value = '0';
+        if (decimateVal) decimateVal.textContent = '0% (Lossless)';
+        break;
+      case 'draco_balanced':
+        if (presetDesc) {
+          presetDesc.textContent = 'Cleaned geometry + Khronos Draco compression (GLB/glTF) for up to 75% size reduction.';
+        }
+        if (chkWeld) chkWeld.checked = true;
+        if (chkDegenerate) chkDegenerate.checked = true;
+        if (chkUnused) chkUnused.checked = true;
+        if (chkDraco) chkDraco.checked = true;
+        if (sliderDecimate) sliderDecimate.value = '0';
+        if (decimateVal) decimateVal.textContent = '0% (Lossless)';
+        break;
+      case 'draco_ultra':
+        if (presetDesc) {
+          presetDesc.textContent = 'Aggressive Draco quantization for ultra-compact web streaming and mobile delivery.';
+        }
+        if (chkWeld) chkWeld.checked = true;
+        if (chkDegenerate) chkDegenerate.checked = true;
+        if (chkUnused) chkUnused.checked = true;
+        if (chkDraco) chkDraco.checked = true;
+        if (sliderDecimate) sliderDecimate.value = '0';
+        if (decimateVal) decimateVal.textContent = '0% (Lossless)';
+        break;
+      case 'decimate_50':
+        if (presetDesc) {
+          presetDesc.textContent = 'Reduces polygon count by 50% using Quadric Error Metrics (plus Draco for GLB/glTF).';
+        }
+        if (chkWeld) chkWeld.checked = true;
+        if (chkDegenerate) chkDegenerate.checked = true;
+        if (chkUnused) chkUnused.checked = true;
+        if (chkDraco) chkDraco.checked = true;
+        if (sliderDecimate) sliderDecimate.value = '50';
+        if (decimateVal) decimateVal.textContent = '50% (Decimation)';
+        break;
+      case 'custom':
+        if (presetDesc) {
+          presetDesc.textContent = 'Fine-tune vertex welding, degenerate face culling, Draco encoding, and decimation.';
+        }
+        break;
+    }
+  }
+
+  private updateExportFormatOptimizationVisibility(format: string): void {
+    const isGltf = format === 'glb' || format === 'gltf';
+    const texSection = this.app.getElement('exportTextureOptSection');
+    const dracoRow = this.app.getElement('exportDracoRow');
+    if (texSection) texSection.style.display = isGltf ? 'flex' : 'none';
+    if (dracoRow) dracoRow.style.display = isGltf ? 'flex' : 'none';
   }
 
   public openExportDialog(): void {
@@ -86,6 +200,34 @@ export class ExportAndScreenshotService {
       selectedOnlyCheckbox.checked = !!this.app.service.exportParams.selectedOnly;
     }
 
+    // Restore compression & texture optimization controls
+    const savedComp = this.app.service.exportParams.compression;
+    const presetSelect = this.app.getElement<HTMLSelectElement>('exportCompressionPreset');
+    if (presetSelect) {
+      const preset = (savedComp?.preset || 'none') as ExportCompressionPreset;
+      presetSelect.value = preset;
+      this.applyExportCompressionPresetUI(preset);
+    }
+
+    const savedTex = this.app.service.exportParams.textureOptimization;
+    const chkOptimizeTex = this.app.getElement<HTMLInputElement>('chkExportOptimizeTextures');
+    const texControls = this.app.getElement('exportTextureOptControls');
+    const texMaxRes = this.app.getElement<HTMLSelectElement>('exportTextureMaxRes');
+    const texQuality = this.app.getElement<HTMLInputElement>('exportTextureQuality');
+    const texQualityVal = this.app.getElement('exportTextureQualityVal');
+    if (chkOptimizeTex) {
+      chkOptimizeTex.checked = !!savedTex?.enabled;
+      if (texControls) texControls.style.display = chkOptimizeTex.checked ? 'block' : 'none';
+    }
+    if (texMaxRes && savedTex?.maxResolution !== undefined) {
+      texMaxRes.value = String(savedTex.maxResolution);
+    }
+    if (texQuality && savedTex?.quality !== undefined) {
+      texQuality.value = String(savedTex.quality);
+      if (texQualityVal) texQualityVal.textContent = `${savedTex.quality}%`;
+    }
+
+    this.updateExportFormatOptimizationVisibility(currentFormat);
     this.updateExportScopeDetails();
 
     modal.classList.add('active');
@@ -148,12 +290,250 @@ export class ExportAndScreenshotService {
       return;
     }
 
+    const presetSelect = this.app.getElement<HTMLSelectElement>('exportCompressionPreset');
+    const preset = (presetSelect?.value || 'none') as ExportCompressionPreset;
+    const chkWeld = this.app.getElement<HTMLInputElement>('chkExportWeld');
+    const chkDegenerate = this.app.getElement<HTMLInputElement>('chkExportDegenerate');
+    const chkUnused = this.app.getElement<HTMLInputElement>('chkExportUnused');
+    const chkDraco = this.app.getElement<HTMLInputElement>('chkExportDraco');
+    const sliderDecimate = this.app.getElement<HTMLInputElement>('sliderExportDecimate');
+
+    const compression: ExportCompressionOptions | undefined =
+      preset === 'none'
+        ? undefined
+        : {
+            preset,
+            weldVertices: chkWeld ? chkWeld.checked : true,
+            removeDegenerateFaces: chkDegenerate ? chkDegenerate.checked : true,
+            removeUnusedVertices: chkUnused ? chkUnused.checked : true,
+            dracoCompression: chkDraco ? chkDraco.checked : preset.includes('draco') || preset === 'decimate_50',
+            decimatePercent: sliderDecimate ? parseInt(sliderDecimate.value, 10) || 0 : preset === 'decimate_50' ? 50 : 0,
+          };
+
+    const chkOptimizeTex = this.app.getElement<HTMLInputElement>('chkExportOptimizeTextures');
+    const texMaxRes = this.app.getElement<HTMLSelectElement>('exportTextureMaxRes');
+    const texQuality = this.app.getElement<HTMLInputElement>('exportTextureQuality');
+
+    const textureOptimization: ExportTextureOptimizationOptions | undefined =
+      chkOptimizeTex?.checked && (format === 'glb' || format === 'gltf')
+        ? {
+            enabled: true,
+            quality: texQuality ? parseInt(texQuality.value, 10) || 80 : 80,
+            maxResolution: texMaxRes ? parseInt(texMaxRes.value, 10) || 0 : 1024,
+          }
+        : undefined;
+
     this.app.service.exportParams.filename = filename;
     this.app.service.exportParams.format = format;
     this.app.service.exportParams.selectedOnly = selectedOnly;
+    this.app.service.exportParams.compression = compression;
+    this.app.service.exportParams.textureOptimization = textureOptimization;
 
     this.closeExportDialog();
-    await this.app.service.exportCurrentModel({ filename, format, selectedOnly });
+    const exportPayload: Partial<ExportOptions> = { filename, format, selectedOnly };
+    if (compression) exportPayload.compression = compression;
+    if (textureOptimization) exportPayload.textureOptimization = textureOptimization;
+    await this.app.service.exportCurrentModel(exportPayload);
+  }
+
+  public initOptimizeActionDialog(): void {
+    const modal = this.app.getElement('optimizeActionModal');
+    if (!modal) return;
+
+    const btnClose = this.app.getElement('btnCloseOptimizeAction');
+    const btnCancel = this.app.getElement('btnCancelOptimizeAction');
+    const btnConfirm = this.app.getElement('btnConfirmOptimizeAction');
+    const presetSelect = this.app.getElement<HTMLSelectElement>('optimizeActionPreset');
+    const sliderDecimate = this.app.getElement<HTMLInputElement>('sliderOptimizeActionDecimate');
+    const decimateVal = this.app.getElement('optimizeActionDecimateVal');
+    const chkTextures = this.app.getElement<HTMLInputElement>('chkOptimizeActionTextures');
+    const texControls = this.app.getElement('optimizeActionTextureControls');
+    const texQuality = this.app.getElement<HTMLInputElement>('optimizeActionTexQuality');
+    const texQualityVal = this.app.getElement('optimizeActionTexQualityVal');
+
+    btnClose?.addEventListener('click', () => this.closeOptimizeActionDialog());
+    btnCancel?.addEventListener('click', () => this.closeOptimizeActionDialog());
+
+    presetSelect?.addEventListener('change', () => {
+      this.applyOptimizeActionPresetUI(presetSelect.value);
+    });
+
+    sliderDecimate?.addEventListener('input', () => {
+      const v = parseInt(sliderDecimate.value, 10) || 0;
+      if (decimateVal) decimateVal.textContent = v === 0 ? '0% (Lossless)' : `${v}% (Decimation)`;
+    });
+
+    chkTextures?.addEventListener('change', () => {
+      if (texControls) texControls.style.display = chkTextures.checked ? 'block' : 'none';
+    });
+
+    texQuality?.addEventListener('input', () => {
+      if (texQualityVal) texQualityVal.textContent = `${texQuality.value}%`;
+    });
+
+    btnConfirm?.addEventListener('click', () => {
+      this.confirmOptimizeAction();
+    });
+  }
+
+  private applyOptimizeActionPresetUI(preset: string): void {
+    const desc = this.app.getElement('optimizeActionPresetDesc');
+    const advancedBox = this.app.getElement('optimizeActionAdvanced');
+    const chkWeld = this.app.getElement<HTMLInputElement>('chkOptimizeActionWeld');
+    const chkDegenerate = this.app.getElement<HTMLInputElement>('chkOptimizeActionDegenerate');
+    const chkUnused = this.app.getElement<HTMLInputElement>('chkOptimizeActionUnused');
+    const sliderDecimate = this.app.getElement<HTMLInputElement>('sliderOptimizeActionDecimate');
+    const decimateVal = this.app.getElement('optimizeActionDecimateVal');
+
+    if (advancedBox) advancedBox.style.display = preset === 'custom' ? 'flex' : 'none';
+
+    switch (preset) {
+      case 'lossless':
+        if (desc) desc.textContent = 'Welds duplicate vertices and strips zero-area faces without changing silhouettes.';
+        if (chkWeld) chkWeld.checked = true;
+        if (chkDegenerate) chkDegenerate.checked = true;
+        if (chkUnused) chkUnused.checked = true;
+        if (sliderDecimate) sliderDecimate.value = '0';
+        if (decimateVal) decimateVal.textContent = '0% (Lossless)';
+        break;
+      case 'decimate_25':
+        if (desc) desc.textContent = 'Reduces polygon count by 25% while preserving overall silhouette and UVs.';
+        if (chkWeld) chkWeld.checked = true;
+        if (chkDegenerate) chkDegenerate.checked = true;
+        if (chkUnused) chkUnused.checked = true;
+        if (sliderDecimate) sliderDecimate.value = '25';
+        if (decimateVal) decimateVal.textContent = '25% (Decimation)';
+        break;
+      case 'decimate_50':
+        if (desc) desc.textContent = 'Reduces polygon count by 50% using Quadric Error Metrics.';
+        if (chkWeld) chkWeld.checked = true;
+        if (chkDegenerate) chkDegenerate.checked = true;
+        if (chkUnused) chkUnused.checked = true;
+        if (sliderDecimate) sliderDecimate.value = '50';
+        if (decimateVal) decimateVal.textContent = '50% (Decimation)';
+        break;
+      case 'custom':
+        if (desc) desc.textContent = 'Configure welding, degenerate face removal, and custom polygon decimation.';
+        break;
+      case 'none':
+        if (desc) desc.textContent = 'Leaves mesh geometry untouched (useful when optimizing textures only).';
+        break;
+    }
+  }
+
+  public openOptimizeActionDialog(): void {
+    const modal = this.app.getElement('optimizeActionModal');
+    if (!modal) return;
+
+    const targetMeshes = this.app.service.selectedMesh
+      ? [this.app.service.selectedMesh]
+      : this.app.service.importedMeshes.filter((m) => !m.isDisposed() && m.isEnabled());
+
+    const badge = this.app.getElement('optimizeActionTargetBadge');
+    const vertsEl = this.app.getElement('optimizeActionVerts');
+    const facesEl = this.app.getElement('optimizeActionFaces');
+    const texEl = this.app.getElement('optimizeActionTextures');
+
+    if (badge) {
+      badge.textContent = this.app.service.selectedMesh
+        ? `Selected: ${this.app.service.selectedMesh.name || 'Mesh'}`
+        : `All Scene (${targetMeshes.length})`;
+    }
+
+    let totalVerts = 0;
+    let totalFaces = 0;
+    for (const m of targetMeshes) {
+      totalVerts += m.getTotalVertices();
+      totalFaces += m.getTotalIndices() > 0 ? Math.floor(m.getTotalIndices() / 3) : 0;
+    }
+    const textures = this.app.service.scanSceneTextures();
+
+    if (vertsEl) vertsEl.textContent = totalVerts.toLocaleString();
+    if (facesEl) facesEl.textContent = totalFaces.toLocaleString();
+    if (texEl) texEl.textContent = String(textures.length);
+
+    modal.classList.add('active');
+    this.app.refreshIcons();
+  }
+
+  public closeOptimizeActionDialog(): void {
+    const modal = this.app.getElement('optimizeActionModal');
+    modal?.classList.remove('active');
+    try {
+      this.app.canvas?.focus();
+    } catch {
+      // Ignore
+    }
+  }
+
+  private async confirmOptimizeAction(): Promise<void> {
+    const presetSelect = this.app.getElement<HTMLSelectElement>('optimizeActionPreset');
+    const preset = presetSelect?.value || 'lossless';
+    const chkWeld = this.app.getElement<HTMLInputElement>('chkOptimizeActionWeld');
+    const chkDegenerate = this.app.getElement<HTMLInputElement>('chkOptimizeActionDegenerate');
+    const chkUnused = this.app.getElement<HTMLInputElement>('chkOptimizeActionUnused');
+    const sliderDecimate = this.app.getElement<HTMLInputElement>('sliderOptimizeActionDecimate');
+    const chkTextures = this.app.getElement<HTMLInputElement>('chkOptimizeActionTextures');
+    const texMaxRes = this.app.getElement<HTMLSelectElement>('optimizeActionTexMaxRes');
+    const texQuality = this.app.getElement<HTMLInputElement>('optimizeActionTexQuality');
+
+    const runGeometry = preset !== 'none';
+    const runTextures = !!chkTextures?.checked;
+
+    if (!runGeometry && !runTextures) {
+      this.app.showToast('Enable geometry cleanup or texture optimization to apply.', 'warning');
+      return;
+    }
+
+    this.closeOptimizeActionDialog();
+    this.app.service.events.onStatusChanged?.('Optimizing scene...', true);
+
+    try {
+      const messages: string[] = [];
+
+      if (runGeometry) {
+        const decimatePercent =
+          preset === 'decimate_25'
+            ? 25
+            : preset === 'decimate_50'
+              ? 50
+              : preset === 'custom' && sliderDecimate
+                ? parseInt(sliderDecimate.value, 10) || 0
+                : 0;
+        const simplifyRatio = (100 - decimatePercent) / 100;
+        const resolved = ModelCompressor.resolveOptions({
+          preset: preset === 'decimate_25' || preset === 'custom' ? 'custom' : (preset as any),
+          weldVertices: chkWeld ? chkWeld.checked : true,
+          removeDegenerateFaces: chkDegenerate ? chkDegenerate.checked : true,
+          removeUnusedVertices: chkUnused ? chkUnused.checked : true,
+          dracoCompression: false,
+          simplifyMesh: simplifyRatio < 1.0,
+          simplifyRatio,
+        });
+        const stats = await this.app.service.compressActiveModel(resolved);
+        messages.push(
+          `Geometry optimized (${stats.duplicateVerticesRemoved.toLocaleString()} verts welded, ${stats.originalFaces.toLocaleString()} → ${stats.compressedFaces.toLocaleString()} faces)`
+        );
+      }
+
+      if (runTextures) {
+        const quality = (texQuality ? parseInt(texQuality.value, 10) || 85 : 85) / 100;
+        const maxRes = texMaxRes ? parseInt(texMaxRes.value, 10) || 0 : 1024;
+        const count = await this.app.service.optimizeAllTexturesToWebP(quality, maxRes);
+        if (count > 0) {
+          messages.push(`${count} texture(s) converted to WebP`);
+        }
+      }
+
+      if (messages.length > 0) {
+        this.app.showToast(`${messages.join(' • ')}. Undo with Cmd+Z.`, 'success');
+      }
+      this.app.service.events.onStatusChanged?.('Ready');
+    } catch (err: any) {
+      console.error('Scene optimization failed:', err);
+      this.app.showToast(`Optimization failed: ${err?.message || err}`, 'error');
+      this.app.service.events.onStatusChanged?.('Optimization error');
+    }
   }
 
   public async saveBabylonScene(): Promise<void> {
