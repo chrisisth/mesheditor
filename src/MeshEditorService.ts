@@ -170,6 +170,7 @@ export class MeshEditorService {
   // Babylon Core
   public canvas: HTMLCanvasElement;
   public engine: Engine;
+  private ownsEngine: boolean = false;
   public scene: Scene;
   public camera: UniversalCamera;
   public ambientLight: HemisphericLight;
@@ -367,13 +368,22 @@ export class MeshEditorService {
      1. BABYLON INITIALIZATION
      ========================================================================= */
   private initBabylon(customEngine?: Engine): void {
+    this.ownsEngine = !customEngine;
     this.engine =
       customEngine ||
-      new Engine(this.canvas, true, {
-        preserveDrawingBuffer: true,
-        stencil: true,
-        antialias: true,
-      });
+      new Engine(
+        this.canvas,
+        true,
+        {
+          preserveDrawingBuffer: true,
+          stencil: true,
+          antialias: true,
+        },
+        true
+      );
+    if (this.ownsEngine) {
+      this.syncHardwareScalingLevel();
+    }
 
     // Custom Babylon.js Loading Screen Hook
     this.engine.loadingScreen = {
@@ -488,13 +498,13 @@ export class MeshEditorService {
     });
 
     this.resizeHandler = () => {
-      this.engine?.resize();
+      this.resize();
     };
     window.addEventListener('resize', this.resizeHandler);
 
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => {
-        this.engine?.resize();
+        this.resize();
       });
       this.resizeObserver.observe(this.canvas);
     }
@@ -545,8 +555,28 @@ export class MeshEditorService {
     this.setupLoaderInterceptors();
   }
 
+  private syncHardwareScalingLevel(): boolean {
+    if (!this.engine || typeof this.engine.setHardwareScalingLevel !== 'function') return false;
+    if (typeof window === 'undefined') return false;
+    const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 1), 2);
+    const targetLevel = 1 / dpr;
+    const currentLevel =
+      typeof this.engine.getHardwareScalingLevel === 'function'
+        ? this.engine.getHardwareScalingLevel()
+        : 1;
+    if (Math.abs(currentLevel - targetLevel) > 0.001) {
+      this.engine.setHardwareScalingLevel(targetLevel);
+      return true;
+    }
+    return false;
+  }
+
   public resize(): void {
-    if (this.engine) this.engine.resize();
+    if (!this.engine) return;
+    if (this.ownsEngine && this.syncHardwareScalingLevel()) {
+      return;
+    }
+    this.engine.resize();
   }
 
   public dispose(): void {
@@ -1328,9 +1358,13 @@ export class MeshEditorService {
     const foundNodes = new Set<TransformNode>();
     if (!this.scene || !this.camera) return [];
 
+    const hwScale =
+      typeof this.engine.getHardwareScalingLevel === 'function'
+        ? this.engine.getHardwareScalingLevel()
+        : 1;
     const vp = this.camera.viewport.toGlobal(
-      this.engine.getRenderWidth(),
-      this.engine.getRenderHeight()
+      this.engine.getRenderWidth() * hwScale,
+      this.engine.getRenderHeight() * hwScale
     );
     const tm = this.scene.getTransformMatrix();
     const identity = Matrix.Identity();

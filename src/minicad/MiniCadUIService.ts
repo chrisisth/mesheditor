@@ -454,7 +454,12 @@ export class MiniCadUIService {
         overlayContainer.innerHTML = '';
         return;
       }
-      const viewport = camera.viewport.toGlobal(engine.getRenderWidth(), engine.getRenderHeight());
+      const hwScale =
+        typeof engine.getHardwareScalingLevel === 'function' ? engine.getHardwareScalingLevel() : 1;
+      const viewport = camera.viewport.toGlobal(
+        engine.getRenderWidth() * hwScale,
+        engine.getRenderHeight() * hwScale
+      );
       const transform = scene.getTransformMatrix();
       const pills: string[] = [];
       for (const g of ctrl.activeGuides) {
