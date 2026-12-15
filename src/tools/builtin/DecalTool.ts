@@ -47,7 +47,7 @@ export class DecalTool extends AbstractTool {
       },
       size: {
         description: 'Decal projection size as a single uniform number (e.g. 0.6) or [width, height, depth] array.',
-        oneOf: [
+        anyOf: [
           { type: 'number' },
           { type: 'array', items: { type: 'number' } },
         ],

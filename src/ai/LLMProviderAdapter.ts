@@ -1,4 +1,4 @@
-import { AIAgentEndpointConfig, AIAgentProtocol } from '../types';
+import { AIAgentEndpointConfig, AIAgentProtocol, AIAgentTokenUsage } from '../types';
 
 export interface AIProtocolInfo {
   id: AIAgentProtocol;
@@ -868,6 +868,62 @@ function sanitizeGeminiSchema(schema: any): any {
 }
 
 /**
+ * Recursively cleans JSON schema objects for OpenAI Chat Completions & Responses API compatibility
+ * (converts `oneOf` and union `type` arrays to `anyOf`, ensures objects have `properties` and arrays have `items`).
+ */
+function sanitizeOpenAISchema(schema: any): any {
+  if (!schema || typeof schema !== 'object') return schema;
+  if (Array.isArray(schema)) {
+    return schema.map((item) => sanitizeOpenAISchema(item));
+  }
+
+  const out: Record<string, any> = {};
+  for (const [key, value] of Object.entries(schema)) {
+    if (key === 'oneOf' && Array.isArray(value)) {
+      out.anyOf = value.map((item) => sanitizeOpenAISchema(item));
+      continue;
+    }
+    if (key === 'type' && Array.isArray(value)) {
+      out.anyOf = value.map((t) => ({ type: t }));
+      continue;
+    }
+    if (key === 'properties' && value && typeof value === 'object') {
+      const props: Record<string, any> = {};
+      for (const [pKey, pVal] of Object.entries(value)) {
+        props[pKey] = sanitizeOpenAISchema(pVal);
+      }
+      out.properties = props;
+      continue;
+    }
+    if (key === 'items') {
+      out.items = sanitizeOpenAISchema(value);
+      continue;
+    }
+    out[key] = sanitizeOpenAISchema(value);
+  }
+
+  if (out.type === 'object' && !out.properties) {
+    out.properties = {};
+  }
+  if (out.type === 'array' && !out.items) {
+    out.items = { type: 'string' };
+  }
+  return out;
+}
+
+/**
+ * Returns true for model families known to reject custom temperature values
+ * (only supporting the provider's default temperature).
+ */
+export function modelRejectsCustomTemperature(model: string): boolean {
+  const normalized = (model || '').trim().toLowerCase().replace(/^openai\//, '');
+  if (!normalized) return false;
+  if (/^o[134](?:$|[-._:])/.test(normalized)) return true;
+  if (/^gpt-5(?:$|[-._:])/.test(normalized) && !normalized.startsWith('gpt-5-chat')) return true;
+  return false;
+}
+
+/**
  * Converts OpenAI-style chat messages + tools into Anthropic Messages API payload.
  */
 export function buildAnthropicPayload(
@@ -876,7 +932,7 @@ export function buildAnthropicPayload(
   openAITools: any[],
   includeTools: boolean,
   activeModel: string,
-  options?: { disableCacheControl?: boolean; maxTokensOverride?: number }
+  options?: { disableCacheControl?: boolean; maxTokensOverride?: number; omitTemperature?: boolean }
 ): Record<string, any> {
   const systemParts: string[] = [];
   const rawMessages: Array<{ role: 'user' | 'assistant'; content: any[] }> = [];
@@ -980,7 +1036,12 @@ export function buildAnthropicPayload(
     messages: mergedMessages,
   };
 
-  if (typeof cfg.temperature === 'number' && Number.isFinite(cfg.temperature)) {
+  if (
+    !options?.omitTemperature &&
+    cfg.sendTemperature !== false &&
+    typeof cfg.temperature === 'number' &&
+    Number.isFinite(cfg.temperature)
+  ) {
     body.temperature = cfg.temperature;
   }
 
@@ -1015,7 +1076,7 @@ export function buildGeminiNativePayload(
   messages: any[],
   openAITools: any[],
   includeTools: boolean,
-  options?: { maxOutputTokensOverride?: number }
+  options?: { maxOutputTokensOverride?: number; omitTemperature?: boolean }
 ): Record<string, any> {
   const systemParts: string[] = [];
   const rawContents: Array<{ role: 'user' | 'model'; parts: any[] }> = [];
@@ -1141,7 +1202,12 @@ export function buildGeminiNativePayload(
   }
 
   const generationConfig: Record<string, any> = {};
-  if (typeof cfg.temperature === 'number' && Number.isFinite(cfg.temperature)) {
+  if (
+    !options?.omitTemperature &&
+    cfg.sendTemperature !== false &&
+    typeof cfg.temperature === 'number' &&
+    Number.isFinite(cfg.temperature)
+  ) {
     generationConfig.temperature = cfg.temperature;
   }
   const maxOut = options?.maxOutputTokensOverride || (cfg.maxTokens ? Number(cfg.maxTokens) : undefined);
@@ -1183,7 +1249,7 @@ export function buildOpenAIResponsesPayload(
   openAITools: any[],
   includeTools: boolean,
   activeModel: string,
-  options?: { maxOutputTokensOverride?: number }
+  options?: { maxOutputTokensOverride?: number; omitTemperature?: boolean }
 ): Record<string, any> {
   const systemParts: string[] = [];
   const inputItems: any[] = [];
@@ -1263,7 +1329,13 @@ export function buildOpenAIResponsesPayload(
 
   if (cfg.reasoningEffort && ['low', 'medium', 'high'].includes(cfg.reasoningEffort)) {
     body.reasoning = { effort: cfg.reasoningEffort };
-  } else if (typeof cfg.temperature === 'number' && Number.isFinite(cfg.temperature)) {
+  } else if (
+    !options?.omitTemperature &&
+    cfg.sendTemperature !== false &&
+    !modelRejectsCustomTemperature(activeModel) &&
+    typeof cfg.temperature === 'number' &&
+    Number.isFinite(cfg.temperature)
+  ) {
     body.temperature = cfg.temperature;
   }
 
@@ -1277,7 +1349,9 @@ export function buildOpenAIResponsesPayload(
       type: 'function',
       name: t.function?.name || t.name,
       description: t.function?.description || t.description || '',
-      parameters: t.function?.parameters || t.parameters || { type: 'object', properties: {} },
+      parameters: sanitizeOpenAISchema(
+        t.function?.parameters || t.parameters || { type: 'object', properties: {} }
+      ),
     }));
     body.tool_choice = 'auto';
   }
@@ -1294,7 +1368,7 @@ export function buildOllamaNativePayload(
   openAITools: any[],
   includeTools: boolean,
   activeModel: string,
-  options?: { numPredictOverride?: number }
+  options?: { numPredictOverride?: number; omitTemperature?: boolean }
 ): Record<string, any> {
   const ollamaMessages: any[] = [];
 
@@ -1364,9 +1438,11 @@ export function buildOllamaNativePayload(
 
   const numCtx = Math.max(2048, Number(cfg.ollamaNumCtx) || DEFAULT_OLLAMA_NUM_CTX);
   const ollamaOptions: Record<string, any> = {
-    temperature: cfg.temperature ?? 0.2,
     num_ctx: numCtx,
   };
+  if (!options?.omitTemperature && cfg.sendTemperature !== false) {
+    ollamaOptions.temperature = cfg.temperature ?? 0.2;
+  }
   if (options?.numPredictOverride) {
     ollamaOptions.num_predict = options.numPredictOverride;
   }
@@ -1394,7 +1470,7 @@ export function buildProtocolChatPayload(
   openAITools: any[],
   includeTools: boolean,
   activeModel: string,
-  options?: { disableCacheControl?: boolean }
+  options?: { disableCacheControl?: boolean; omitTemperature?: boolean }
 ): Record<string, any> {
   const protocol = resolveProtocol(cfg);
 
@@ -1402,21 +1478,37 @@ export function buildProtocolChatPayload(
     case 'anthropic':
       return buildAnthropicPayload(cfg, messages, openAITools, includeTools, activeModel, options);
     case 'gemini':
-      return buildGeminiNativePayload(cfg, messages, openAITools, includeTools);
+      return buildGeminiNativePayload(cfg, messages, openAITools, includeTools, options);
     case 'openai_responses':
-      return buildOpenAIResponsesPayload(cfg, messages, openAITools, includeTools, activeModel);
+      return buildOpenAIResponsesPayload(cfg, messages, openAITools, includeTools, activeModel, options);
     case 'ollama_native':
-      return buildOllamaNativePayload(cfg, messages, openAITools, includeTools, activeModel);
+      return buildOllamaNativePayload(cfg, messages, openAITools, includeTools, activeModel, options);
     case 'azure_openai':
     case 'openai':
     default: {
       const body: Record<string, any> = {
         model: activeModel,
         messages,
-        temperature: cfg.temperature ?? 0.2,
       };
+      if (
+        !options?.omitTemperature &&
+        cfg.sendTemperature !== false &&
+        !modelRejectsCustomTemperature(activeModel)
+      ) {
+        body.temperature = cfg.temperature ?? 0.2;
+      }
       if (includeTools && Array.isArray(openAITools) && openAITools.length > 0) {
-        body.tools = openAITools;
+        body.tools = openAITools.map((t) =>
+          t?.function
+            ? {
+                ...t,
+                function: {
+                  ...t.function,
+                  parameters: sanitizeOpenAISchema(t.function.parameters || { type: 'object', properties: {} }),
+                },
+              }
+            : t
+        );
         body.tool_choice = 'auto';
       }
       return body;
@@ -1473,11 +1565,112 @@ export function buildProtocolTestPayload(
       );
     case 'azure_openai':
     case 'openai':
-    default:
-      return minimal
-        ? { model: activeModel, messages: baseMessages }
-        : { model: activeModel, messages: baseMessages, max_tokens: 8, temperature: 0 };
+    default: {
+      if (minimal) {
+        return { model: activeModel, messages: baseMessages };
+      }
+      const testBody: Record<string, any> = { model: activeModel, messages: baseMessages, max_tokens: 8 };
+      if (cfg.sendTemperature !== false && !modelRejectsCustomTemperature(activeModel)) {
+        testBody.temperature = 0;
+      }
+      return testBody;
+    }
   }
+}
+
+function toNonNegativeTokenCount(value: unknown): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+    return null;
+  }
+  return Math.round(value);
+}
+
+/**
+ * Extracts normalized input/output token counts from a raw provider API response.
+ * Returns `null` when the provider did not include token usage metrics.
+ */
+export function extractProtocolTokenUsage(
+  protocol: AIAgentProtocol,
+  data: any
+): AIAgentTokenUsage | null {
+  if (!data || typeof data !== 'object') {
+    return null;
+  }
+
+  let input: number | null = null;
+  let output: number | null = null;
+
+  switch (protocol) {
+    case 'anthropic': {
+      const usage = data.usage;
+      if (usage && typeof usage === 'object') {
+        const baseInput = toNonNegativeTokenCount(usage.input_tokens);
+        const cacheRead = toNonNegativeTokenCount(usage.cache_read_input_tokens) ?? 0;
+        const cacheCreate = toNonNegativeTokenCount(usage.cache_creation_input_tokens) ?? 0;
+        if (baseInput !== null || cacheRead > 0 || cacheCreate > 0) {
+          input = (baseInput ?? 0) + cacheRead + cacheCreate;
+        }
+        output = toNonNegativeTokenCount(usage.output_tokens);
+      }
+      break;
+    }
+
+    case 'gemini': {
+      const meta = data.usageMetadata;
+      if (meta && typeof meta === 'object') {
+        input = toNonNegativeTokenCount(meta.promptTokenCount);
+        const candidates = toNonNegativeTokenCount(meta.candidatesTokenCount);
+        const thoughts = toNonNegativeTokenCount(meta.thoughtsTokenCount) ?? 0;
+        if (candidates !== null || thoughts > 0) {
+          output = (candidates ?? 0) + thoughts;
+        }
+      }
+      break;
+    }
+
+    case 'openai_responses': {
+      const usage = data.usage;
+      if (usage && typeof usage === 'object') {
+        input =
+          toNonNegativeTokenCount(usage.input_tokens) ??
+          toNonNegativeTokenCount(usage.prompt_tokens);
+        output =
+          toNonNegativeTokenCount(usage.output_tokens) ??
+          toNonNegativeTokenCount(usage.completion_tokens);
+      }
+      break;
+    }
+
+    case 'ollama_native': {
+      input = toNonNegativeTokenCount(data.prompt_eval_count);
+      output = toNonNegativeTokenCount(data.eval_count);
+      break;
+    }
+
+    case 'azure_openai':
+    case 'openai':
+    default: {
+      const usage = data.usage;
+      if (usage && typeof usage === 'object') {
+        input =
+          toNonNegativeTokenCount(usage.prompt_tokens) ??
+          toNonNegativeTokenCount(usage.input_tokens);
+        output =
+          toNonNegativeTokenCount(usage.completion_tokens) ??
+          toNonNegativeTokenCount(usage.output_tokens);
+      }
+      break;
+    }
+  }
+
+  if (input === null && output === null) {
+    return null;
+  }
+
+  return {
+    inputTokens: input ?? 0,
+    outputTokens: output ?? 0,
+  };
 }
 
 /**
@@ -1492,6 +1685,8 @@ export function normalizeProtocolResponse(
   if (!data || typeof data !== 'object') {
     return data;
   }
+
+  const tokenUsage = extractProtocolTokenUsage(protocol, data);
 
   switch (protocol) {
     case 'anthropic': {
@@ -1531,6 +1726,7 @@ export function normalizeProtocolResponse(
           },
         ],
         usage: data.usage,
+        ...(tokenUsage ? { tokenUsage } : {}),
       };
     }
 
@@ -1576,6 +1772,7 @@ export function normalizeProtocolResponse(
           },
         ],
         usage: data.usageMetadata,
+        ...(tokenUsage ? { tokenUsage } : {}),
       };
     }
 
@@ -1627,6 +1824,7 @@ export function normalizeProtocolResponse(
           },
         ],
         usage: data.usage,
+        ...(tokenUsage ? { tokenUsage } : {}),
       };
     }
 
@@ -1660,13 +1858,14 @@ export function normalizeProtocolResponse(
             finish_reason: toolCalls.length > 0 ? 'tool_calls' : 'stop',
           },
         ],
+        ...(tokenUsage ? { tokenUsage } : {}),
       };
     }
 
     case 'azure_openai':
     case 'openai':
     default:
-      return data;
+      return tokenUsage ? { ...data, tokenUsage } : data;
   }
 }
 

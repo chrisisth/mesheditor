@@ -191,6 +191,11 @@ export type AIAgentReasoningEffort = '' | 'low' | 'medium' | 'high';
 
 export type AI3DPipelineId = 'fast' | 'standard' | 'neural' | 'full' | 'custom';
 
+export interface AIAgentTokenUsage {
+  inputTokens: number;
+  outputTokens: number;
+}
+
 export interface AIAgentEndpointConfig {
   protocol?: AIAgentProtocol;
   pipeline?: AI3DPipelineId;
@@ -198,11 +203,14 @@ export interface AIAgentEndpointConfig {
   apiKey: string;
   model: string;
   temperature?: number;
+  sendTemperature?: boolean;
   maxTokens?: number;
   promptCaching?: boolean;
   ollamaNumCtx?: number;
   azureApiVersion?: string;
   reasoningEffort?: AIAgentReasoningEffort;
+  inputTokenPricePerMillion?: number;
+  outputTokenPricePerMillion?: number;
   maxIterations?: number;
   maxPolygons?: number;
   createTextures?: boolean;
@@ -241,6 +249,7 @@ export interface AIAgentChatMessage {
   content: string;
   images?: string[];
   toolSteps?: AIAgentToolExecutionStep[];
+  usage?: AIAgentTokenUsage;
   timestamp: number;
 }
 
@@ -255,6 +264,7 @@ export interface AIAgentRequestOptions {
   signal?: AbortSignal;
   onStep?: (step: AIAgentToolExecutionStep) => void;
   onStatus?: (statusText: string) => void;
+  onUsage?: (usage: { generation: AIAgentTokenUsage; session: AIAgentTokenUsage }) => void;
 }
 
 export interface MeshEditorVoxelProjectState {

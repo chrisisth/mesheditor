@@ -8,7 +8,7 @@ import {
   getQuickPromptById,
   normalizePromptImageUrl,
 } from '../tools/editor/aiQuickPrompts';
-import type { AI3DPipelineId, AIAgentProtocol, AIAgentToolExecutionStep } from '../types';
+import type { AI3DPipelineId, AIAgentProtocol, AIAgentTokenUsage, AIAgentToolExecutionStep } from '../types';
 import type { MeshEditorAppHost } from './MeshEditorAppHost';
 import { PromptHistoryStore } from './PromptHistoryStore';
 
@@ -23,6 +23,7 @@ export class AIAgentUIService {
   private hasInitializedImagePreviewModal: boolean = false;
   private supportsDisplayTransitionCache: boolean | undefined;
   private stepErrorPopoverEl: HTMLElement | null = null;
+  private tokenCostPopoverEl: HTMLElement | null = null;
   public syncAIAgentImageGenUI: (() => void) | null = null;
   public readonly promptHistoryStore = new PromptHistoryStore();
   private promptHistoryCursor: number = -1;
@@ -35,6 +36,9 @@ export class AIAgentUIService {
     this.hideStepErrorPopover();
     this.stepErrorPopoverEl?.remove();
     this.stepErrorPopoverEl = null;
+    this.hideTokenCostPopover();
+    this.tokenCostPopoverEl?.remove();
+    this.tokenCostPopoverEl = null;
     void this.closeAIImagePreview(true);
   }
 
@@ -293,6 +297,8 @@ export class AIAgentUIService {
     });
 
     this.refreshAIEndpointBadge();
+    this.initTokenUsageUI();
+    this.refreshTokenUsageUI();
 
     this.app.getElement('btnOpenAISettingsInline')?.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -383,6 +389,8 @@ export class AIAgentUIService {
     this.app.getElement('btnAIClearChat')?.addEventListener('click', (e) => {
       e.stopPropagation();
       this.app.service.aiAgent.clearChatHistory();
+      this.refreshTokenUsageUI();
+      this.hideTokenCostPopover();
       const chatLog = this.app.getElement('aiChatLog');
       if (chatLog) {
         chatLog.innerHTML = this.initialChatEmptyHtml || AI_CHAT_EMPTY_HTML;
@@ -1279,6 +1287,9 @@ export class AIAgentUIService {
           }
           if (chatLog) chatLog.scrollTop = chatLog.scrollHeight;
         },
+        onUsage: () => {
+          this.refreshTokenUsageUI();
+        },
       });
 
       clearInterval(timerInterval);
@@ -1294,6 +1305,28 @@ export class AIAgentUIService {
         breaks: true,
         gfm: true,
       }) as string;
+
+      if (result.usage && (result.usage.inputTokens > 0 || result.usage.outputTokens > 0)) {
+        const tokenFooter = document.createElement('div');
+        tokenFooter.className = 'ai-msg-token-footer';
+        const tokenBadge = document.createElement('span');
+        tokenBadge.className = 'ai-msg-token-badge';
+        tokenBadge.dataset.inputTokens = String(result.usage.inputTokens);
+        tokenBadge.dataset.outputTokens = String(result.usage.outputTokens);
+        tokenBadge.innerHTML = `In: <strong>${result.usage.inputTokens.toLocaleString()}</strong> &middot; Out: <strong>${result.usage.outputTokens.toLocaleString()}</strong>`;
+        const genUsage = { ...result.usage };
+        tokenBadge.addEventListener('mouseenter', () => {
+          this.showTokenCostPopover(tokenBadge, genUsage, 'Generation');
+        });
+        tokenBadge.addEventListener('mouseleave', () => this.hideTokenCostPopover());
+        tokenBadge.addEventListener('focus', () => {
+          this.showTokenCostPopover(tokenBadge, genUsage, 'Generation');
+        });
+        tokenBadge.addEventListener('blur', () => this.hideTokenCostPopover());
+        tokenFooter.appendChild(tokenBadge);
+        assistantEl.appendChild(tokenFooter);
+      }
+      this.refreshTokenUsageUI();
 
       if (modelInput) {
         modelInput.value = this.app.service.aiAgent.getConfig().model;
@@ -1437,6 +1470,165 @@ export class AIAgentUIService {
   private hideStepErrorPopover(): void {
     if (this.stepErrorPopoverEl) {
       this.stepErrorPopoverEl.style.display = 'none';
+    }
+  }
+
+  private initTokenUsageUI(): void {
+    const tokenValuesEl = this.app.getElement<HTMLElement>('aiTokenUsageValues');
+    if (!tokenValuesEl) return;
+
+    tokenValuesEl.addEventListener('mouseenter', () => {
+      this.showTokenCostPopover(
+        tokenValuesEl,
+        this.app.service.aiAgent.getSessionTokenUsage(),
+        'Session'
+      );
+    });
+    tokenValuesEl.addEventListener('mouseleave', () => this.hideTokenCostPopover());
+    tokenValuesEl.addEventListener('focus', () => {
+      this.showTokenCostPopover(
+        tokenValuesEl,
+        this.app.service.aiAgent.getSessionTokenUsage(),
+        'Session'
+      );
+    });
+    tokenValuesEl.addEventListener('blur', () => this.hideTokenCostPopover());
+  }
+
+  private getConfiguredTokenPrices(): {
+    inputPerMillion: number;
+    outputPerMillion: number;
+    hasAnyPrice: boolean;
+  } {
+    const cfg = this.app.service.aiAgent.getConfig();
+    const input =
+      typeof cfg.inputTokenPricePerMillion === 'number' &&
+      Number.isFinite(cfg.inputTokenPricePerMillion) &&
+      cfg.inputTokenPricePerMillion > 0
+        ? cfg.inputTokenPricePerMillion
+        : 0;
+    const output =
+      typeof cfg.outputTokenPricePerMillion === 'number' &&
+      Number.isFinite(cfg.outputTokenPricePerMillion) &&
+      cfg.outputTokenPricePerMillion > 0
+        ? cfg.outputTokenPricePerMillion
+        : 0;
+    return {
+      inputPerMillion: input,
+      outputPerMillion: output,
+      hasAnyPrice: input > 0 || output > 0,
+    };
+  }
+
+  public refreshTokenUsageUI(): void {
+    const sessionUsage = this.app.service.aiAgent.getSessionTokenUsage();
+    const inEl = this.app.getElement<HTMLElement>('aiSessionInputTokens');
+    const outEl = this.app.getElement<HTMLElement>('aiSessionOutputTokens');
+    const valuesEl = this.app.getElement<HTMLElement>('aiTokenUsageValues');
+    const { hasAnyPrice } = this.getConfiguredTokenPrices();
+
+    if (inEl) inEl.textContent = sessionUsage.inputTokens.toLocaleString();
+    if (outEl) outEl.textContent = sessionUsage.outputTokens.toLocaleString();
+
+    if (valuesEl) {
+      valuesEl.classList.toggle('has-price-estimate', hasAnyPrice);
+      if (hasAnyPrice) {
+        valuesEl.setAttribute('tabindex', '0');
+      } else {
+        valuesEl.removeAttribute('tabindex');
+      }
+    }
+
+    const chatLog = this.app.getElement<HTMLElement>('aiChatLog');
+    if (chatLog) {
+      chatLog.querySelectorAll<HTMLElement>('.ai-msg-token-badge').forEach((badge) => {
+        badge.classList.toggle('has-price-estimate', hasAnyPrice);
+        if (hasAnyPrice) {
+          badge.setAttribute('tabindex', '0');
+        } else {
+          badge.removeAttribute('tabindex');
+        }
+      });
+    }
+
+    if (!hasAnyPrice) {
+      this.hideTokenCostPopover();
+    }
+  }
+
+  private formatUsdCost(usd: number): string {
+    if (!Number.isFinite(usd) || usd <= 0) return '$0.00';
+    if (usd < 0.0001) return '< $0.0001';
+    if (usd < 0.1) return `$${usd.toFixed(4)}`;
+    if (usd < 1) return `$${usd.toFixed(3)}`;
+    return `$${usd.toFixed(2)}`;
+  }
+
+  private showTokenCostPopover(
+    anchorEl: HTMLElement,
+    usage: AIAgentTokenUsage,
+    scopeLabel: string
+  ): void {
+    const prices = this.getConfiguredTokenPrices();
+    if (!prices.hasAnyPrice) {
+      this.hideTokenCostPopover();
+      return;
+    }
+
+    if (!this.tokenCostPopoverEl) {
+      const el = document.createElement('div');
+      el.id = 'aiTokenCostPopover';
+      el.className = 'ai-token-cost-popover';
+      el.setAttribute('role', 'tooltip');
+      el.style.display = 'none';
+      const host = this.app.rootContainer || document.body;
+      host.appendChild(el);
+      this.tokenCostPopoverEl = el;
+    }
+
+    const inputCost = (usage.inputTokens / 1_000_000) * prices.inputPerMillion;
+    const outputCost = (usage.outputTokens / 1_000_000) * prices.outputPerMillion;
+    const totalCost = inputCost + outputCost;
+
+    const popover = this.tokenCostPopoverEl;
+    popover.innerHTML = `
+      <div class="ai-token-cost-popover-header">Estimated Cost (${this.escapeHtml(scopeLabel)})</div>
+      <div class="ai-token-cost-row">
+        <span>Input (${usage.inputTokens.toLocaleString()} &times; $${prices.inputPerMillion}/1M)</span>
+        <strong>${this.formatUsdCost(inputCost)}</strong>
+      </div>
+      <div class="ai-token-cost-row">
+        <span>Output (${usage.outputTokens.toLocaleString()} &times; $${prices.outputPerMillion}/1M)</span>
+        <strong>${this.formatUsdCost(outputCost)}</strong>
+      </div>
+      <div class="ai-token-cost-total">
+        <span>Total</span>
+        <strong>~${this.formatUsdCost(totalCost)}</strong>
+      </div>
+      <div class="ai-token-cost-note">
+        Simple estimate from your configured prices. Token caching and provider discounts are not included.
+      </div>
+    `;
+    popover.style.display = 'block';
+
+    const rect = anchorEl.getBoundingClientRect();
+    const popW = Math.min(300, popover.offsetWidth || 270);
+    const popH = Math.min(220, popover.offsetHeight || 130);
+    const margin = 8;
+
+    let left = Math.max(margin, Math.min(window.innerWidth - popW - margin, rect.right - popW));
+    let top = rect.top - popH - margin;
+    if (top < margin) {
+      top = Math.min(window.innerHeight - popH - margin, rect.bottom + margin);
+    }
+
+    popover.style.left = `${Math.round(left)}px`;
+    popover.style.top = `${Math.round(top)}px`;
+  }
+
+  private hideTokenCostPopover(): void {
+    if (this.tokenCostPopoverEl) {
+      this.tokenCostPopoverEl.style.display = 'none';
     }
   }
 }

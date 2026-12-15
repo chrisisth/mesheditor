@@ -108,6 +108,7 @@ export interface MeshEditorAppHost {
   openHeightmapPaintModal(initialTab?: 'height' | 'mix'): void;
   renderToolsMenu(): void;
   refreshAIEndpointBadge(): void;
+  refreshAITokenUsageUI(): void;
   renderAISkills(): void;
   renderAIToolSet(): void;
   setupAnimations(names: string[], currentGroup: any | null): void;

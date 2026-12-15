@@ -5,6 +5,7 @@ import {
   AI_AGENT_STORAGE_KEY,
   AI_ENDPOINT_PRESETS,
   AI_PROTOCOL_INFO,
+  extractProtocolTokenUsage,
   resolveChatEndpointUrl,
   resolveModelsEndpointUrl,
 } from '../../src/AIAgentService';
@@ -377,6 +378,226 @@ describe('Multi-Protocol LLM Integrations & Settings UI Clarity', () => {
         ])
       );
     });
+
+    it('retries without temperature on HTTP 400 unsupported temperature and caches the model behavior across turns', async () => {
+      service.aiAgent.saveConfig({
+        protocol: 'openai',
+        baseUrl: 'https://api.openai.com/v1',
+        apiKey: 'sk-openai-test',
+        model: 'astra',
+        temperature: 0.2,
+      });
+
+      const payloads: any[] = [];
+      service.aiAgent.customFetch = vi.fn().mockImplementation(async (_url: string, init: RequestInit) => {
+        const body = JSON.parse(String(init.body));
+        payloads.push(body);
+
+        if (body.temperature !== undefined) {
+          return {
+            ok: false,
+            status: 400,
+            statusText: 'Bad Request',
+            text: async () =>
+              JSON.stringify({
+                error: {
+                  message:
+                    "Unsupported value: 'temperature' does not support 0.2 with this model. Only the default (1) value is supported.",
+                },
+              }),
+          };
+        }
+
+        if (payloads.length === 2) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              model: 'astra',
+              choices: [
+                {
+                  message: {
+                    role: 'assistant',
+                    content: '',
+                    tool_calls: [
+                      {
+                        id: 'call_temp_1',
+                        type: 'function',
+                        function: {
+                          name: 'modeler_create_primitive',
+                          arguments: JSON.stringify({ shape: 'Box', name: 'Temp_Box' }),
+                        },
+                      },
+                    ],
+                  },
+                },
+              ],
+            }),
+          };
+        }
+
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            model: 'astra',
+            choices: [{ message: { role: 'assistant', content: 'Created Temp_Box without temperature.' } }],
+          }),
+        };
+      }) as any;
+
+      const result = await service.aiAgent.runPrompt({ prompt: 'Create a box', checkZFighting: false });
+      expect(result.content).toBe('Created Temp_Box without temperature.');
+      expect(service.importedMeshes.some((m) => m.name === 'Temp_Box')).toBe(true);
+      // Turn 1 attempt 1 (with temperature -> 400), Turn 1 retry (without temperature -> tool_call),
+      // Turn 2 (cached: immediately omits temperature -> final answer)
+      expect(payloads.length).toBe(3);
+      expect(payloads[0].temperature).toBe(0.2);
+      expect(payloads[1].temperature).toBeUndefined();
+      expect(payloads[2].temperature).toBeUndefined();
+    });
+
+    it('proactively omits temperature for known OpenAI reasoning and gpt-5 models', async () => {
+      service.aiAgent.saveConfig({
+        protocol: 'openai',
+        baseUrl: 'https://api.openai.com/v1',
+        apiKey: 'sk-openai-test',
+        model: 'gpt-5',
+        temperature: 0.2,
+      });
+
+      const payloads: any[] = [];
+      service.aiAgent.customFetch = vi.fn().mockImplementation(async (_url: string, init: RequestInit) => {
+        const body = JSON.parse(String(init.body));
+        payloads.push(body);
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            model: 'gpt-5',
+            choices: [{ message: { role: 'assistant', content: 'Done with default temperature.' } }],
+          }),
+        };
+      }) as any;
+
+      const result = await service.aiAgent.runPrompt({ prompt: 'Hello', checkZFighting: false });
+      expect(result.content).toBe('Done with default temperature.');
+      expect(payloads.length).toBe(1);
+      expect(payloads[0].temperature).toBeUndefined();
+    });
+
+    it('lets users configure custom temperature or disable sending temperature in Settings UI', async () => {
+      const container = document.createElement('div');
+      document.body.appendChild(container);
+      const app = new MeshEditorApp({ container, engine: new NullEngine() });
+
+      try {
+        const sendTempCheck = container.querySelector<HTMLInputElement>('#aiSendTemperatureCheck');
+        const tempInput = container.querySelector<HTMLInputElement>('#aiTemperatureInput');
+        expect(sendTempCheck).toBeTruthy();
+        expect(tempInput).toBeTruthy();
+        expect(sendTempCheck!.checked).toBe(true);
+        expect(tempInput!.disabled).toBe(false);
+        expect(tempInput!.value).toBe('0.2');
+
+        // Change custom temperature
+        tempInput!.value = '0.75';
+        tempInput!.dispatchEvent(new Event('change'));
+        expect(app.service.aiAgent.getConfig().temperature).toBe(0.75);
+
+        const payloads: any[] = [];
+        app.service.aiAgent.saveConfig({
+          protocol: 'openai',
+          baseUrl: 'https://api.openai.com/v1',
+          apiKey: 'sk-test',
+          model: 'gpt-4o',
+        });
+        app.service.aiAgent.customFetch = vi.fn().mockImplementation(async (_url: string, init: RequestInit) => {
+          payloads.push(JSON.parse(String(init.body)));
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              model: 'gpt-4o',
+              choices: [{ message: { role: 'assistant', content: 'OK' } }],
+            }),
+          };
+        }) as any;
+
+        await app.service.aiAgent.runPrompt({ prompt: 'With custom temp', checkZFighting: false });
+        expect(payloads[0].temperature).toBe(0.75);
+
+        // Disable sending temperature via checkbox
+        sendTempCheck!.checked = false;
+        sendTempCheck!.dispatchEvent(new Event('change'));
+        expect(tempInput!.disabled).toBe(true);
+        expect(app.service.aiAgent.getConfig().sendTemperature).toBe(false);
+
+        await app.service.aiAgent.runPrompt({ prompt: 'Without temp', checkZFighting: false });
+        expect(payloads[1].temperature).toBeUndefined();
+
+        // Connection test also respects sendTemperature: false
+        await app.service.aiAgent.testEndpointConnection();
+        expect(payloads[2].temperature).toBeUndefined();
+      } finally {
+        app.dispose();
+        container.remove();
+      }
+    });
+
+    it('injects text-based tool execution instructions and executes Babylon code when endpoint rejects native tools', async () => {
+      service.aiAgent.saveConfig({
+        protocol: 'openai',
+        baseUrl: 'https://api.openai.com/v1',
+        apiKey: 'sk-openai-test',
+        model: 'astra',
+        sendTemperature: false,
+      });
+
+      const payloads: any[] = [];
+      service.aiAgent.customFetch = vi.fn().mockImplementation(async (_url: string, init: RequestInit) => {
+        const body = JSON.parse(String(init.body));
+        payloads.push(body);
+
+        if (body.tools) {
+          return {
+            ok: false,
+            status: 400,
+            statusText: 'Bad Request',
+            text: async () =>
+              JSON.stringify({
+                error: { message: 'Tools are not supported with this model.' },
+              }),
+          };
+        }
+
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            model: 'astra',
+            choices: [
+              {
+                message: {
+                  role: 'assistant',
+                  content:
+                    'Creating the dragon body:\n```javascript\nconst body = BABYLON.MeshBuilder.CreateSphere("Astra_Dragon_Body", { diameter: 1.4 }, scene);\nregisterMesh(body);\n```',
+                },
+              },
+            ],
+          }),
+        };
+      }) as any;
+
+      const result = await service.aiAgent.runPrompt({ prompt: 'Build a dragon', checkZFighting: false });
+      expect(payloads.length).toBe(2);
+      expect(payloads[0].tools).toBeDefined();
+      expect(payloads[1].tools).toBeUndefined();
+      const systemMsg = payloads[1].messages.find((m: any) => m.role === 'system');
+      expect(systemMsg.content).toContain('TEXT-BASED TOOL EXECUTION MODE');
+      expect(service.importedMeshes.some((m) => m.name === 'Astra_Dragon_Body')).toBe(true);
+      expect(result.toolSteps?.some((s) => s.toolName === 'modeler_execute_babylon_code' && !s.isError)).toBe(true);
+    });
   });
 
   describe('4. Ollama Native API Protocol (/api/chat & /api/tags)', () => {
@@ -744,6 +965,211 @@ describe('Multi-Protocol LLM Integrations & Settings UI Clarity', () => {
       await new Promise<void>((resolve) => setTimeout(resolve, 60));
       s2.close();
       await new Promise<void>((resolve) => s1.close(() => resolve()));
+    });
+  });
+
+  describe('Token Usage Tracking & Optional Cost Hover Popup', () => {
+    it('extracts normalized input/output token counts across all supported protocols', () => {
+      expect(
+        extractProtocolTokenUsage('openai', {
+          usage: { prompt_tokens: 1200, completion_tokens: 350, total_tokens: 1550 },
+        })
+      ).toEqual({ inputTokens: 1200, outputTokens: 350 });
+
+      expect(
+        extractProtocolTokenUsage('azure_openai', {
+          usage: { prompt_tokens: 500, completion_tokens: 100 },
+        })
+      ).toEqual({ inputTokens: 500, outputTokens: 100 });
+
+      expect(
+        extractProtocolTokenUsage('openai_responses', {
+          usage: { input_tokens: 2400, output_tokens: 610 },
+        })
+      ).toEqual({ inputTokens: 2400, outputTokens: 610 });
+
+      expect(
+        extractProtocolTokenUsage('anthropic', {
+          usage: {
+            input_tokens: 800,
+            cache_read_input_tokens: 4000,
+            cache_creation_input_tokens: 200,
+            output_tokens: 450,
+          },
+        })
+      ).toEqual({ inputTokens: 5000, outputTokens: 450 });
+
+      expect(
+        extractProtocolTokenUsage('gemini', {
+          usageMetadata: {
+            promptTokenCount: 1500,
+            candidatesTokenCount: 300,
+            thoughtsTokenCount: 120,
+          },
+        })
+      ).toEqual({ inputTokens: 1500, outputTokens: 420 });
+
+      expect(
+        extractProtocolTokenUsage('ollama_native', {
+          prompt_eval_count: 900,
+          eval_count: 250,
+        })
+      ).toEqual({ inputTokens: 900, outputTokens: 250 });
+
+      expect(extractProtocolTokenUsage('openai', { usage: {} })).toBeNull();
+      expect(extractProtocolTokenUsage('openai', {})).toBeNull();
+    });
+
+    it('accumulates generation and session tokens across multi-step runs and resets on clearChatHistory', async () => {
+      service.aiAgent.saveConfig({
+        protocol: 'openai',
+        baseUrl: 'https://api.openai.com/v1',
+        apiKey: 'sk-test',
+        model: 'gpt-4o',
+      });
+
+      let callCount = 0;
+      service.aiAgent.customFetch = vi.fn().mockImplementation(async () => {
+        callCount++;
+        if (callCount === 1) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              model: 'gpt-4o',
+              choices: [
+                {
+                  message: {
+                    role: 'assistant',
+                    content: '',
+                    tool_calls: [
+                      {
+                        id: 'call_tok_1',
+                        type: 'function',
+                        function: {
+                          name: 'modeler_create_primitive',
+                          arguments: JSON.stringify({ shape: 'Box', name: 'Token_Box' }),
+                        },
+                      },
+                    ],
+                  },
+                },
+              ],
+              usage: { prompt_tokens: 1000, completion_tokens: 200 },
+            }),
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            model: 'gpt-4o',
+            choices: [
+              {
+                message: {
+                  role: 'assistant',
+                  content: 'Created Token_Box.',
+                },
+              },
+            ],
+            usage: { prompt_tokens: 1400, completion_tokens: 150 },
+          }),
+        };
+      }) as any;
+
+      const usageEvents: Array<{ generation: { inputTokens: number; outputTokens: number }; session: { inputTokens: number; outputTokens: number } }> = [];
+      const res = await service.aiAgent.runPrompt({
+        prompt: 'Create a box',
+        checkZFighting: false,
+        onUsage: (u) => usageEvents.push(u),
+      });
+
+      expect(res.usage).toEqual({ inputTokens: 2400, outputTokens: 350 });
+      expect(service.aiAgent.getSessionTokenUsage()).toEqual({ inputTokens: 2400, outputTokens: 350 });
+      expect(usageEvents).toHaveLength(2);
+      expect(usageEvents[0].session).toEqual({ inputTokens: 1000, outputTokens: 200 });
+      expect(usageEvents[1].session).toEqual({ inputTokens: 2400, outputTokens: 350 });
+
+      service.aiAgent.clearChatHistory();
+      expect(service.aiAgent.getSessionTokenUsage()).toEqual({ inputTokens: 0, outputTokens: 0 });
+    });
+
+    it('shows cost estimate hover popup only when user configures token prices in AI settings', async () => {
+      const container = document.createElement('div');
+      document.body.appendChild(container);
+      const app = new MeshEditorApp({ container, engine: new NullEngine() });
+      try {
+        // Persist token prices via Settings inputs and verify hover behavior
+        const valuesEl = app.getElement<HTMLElement>('aiTokenUsageValues')!;
+        const inPriceInput = app.getElement<HTMLInputElement>('aiInputTokenPriceInput')!;
+        const outPriceInput = app.getElement<HTMLInputElement>('aiOutputTokenPriceInput')!;
+
+        expect(valuesEl).toBeTruthy();
+        expect(inPriceInput).toBeTruthy();
+        expect(outPriceInput).toBeTruthy();
+
+        // No prices configured -> hovering must NOT show a cost popover
+        expect(valuesEl.classList.contains('has-price-estimate')).toBe(false);
+        valuesEl.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+        const popoverBefore = container.querySelector<HTMLElement>('#aiTokenCostPopover');
+        expect(!popoverBefore || popoverBefore.style.display === 'none').toBe(true);
+
+        // Configure input=$3/1M, output=$15/1M
+        inPriceInput.value = '3';
+        inPriceInput.dispatchEvent(new Event('input', { bubbles: true }));
+        outPriceInput.value = '15';
+        outPriceInput.dispatchEvent(new Event('input', { bubbles: true }));
+
+        expect(app.service.aiAgent.getConfig().inputTokenPricePerMillion).toBe(3);
+        expect(app.service.aiAgent.getConfig().outputTokenPricePerMillion).toBe(15);
+        expect(valuesEl.classList.contains('has-price-estimate')).toBe(true);
+
+        // Simulate a prompt returning 100k input & 10k output tokens -> $0.30 + $0.15 = $0.45
+        app.service.aiAgent.customFetch = vi.fn().mockResolvedValue({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            model: 'gpt-4o',
+            choices: [{ message: { role: 'assistant', content: 'Done.' } }],
+            usage: { prompt_tokens: 100_000, completion_tokens: 10_000 },
+          }),
+        }) as any;
+
+        await app.service.aiAgent.runPrompt({
+          prompt: 'Hi',
+          checkZFighting: false,
+          onUsage: () => app.refreshAITokenUsageUI(),
+        });
+
+        expect(app.getElement<HTMLElement>('aiSessionInputTokens')?.textContent).toBe(
+          (100_000).toLocaleString()
+        );
+        expect(app.getElement<HTMLElement>('aiSessionOutputTokens')?.textContent).toBe(
+          (10_000).toLocaleString()
+        );
+
+        valuesEl.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+        const popoverAfter =
+          container.querySelector<HTMLElement>('#aiTokenCostPopover') ||
+          document.getElementById('aiTokenCostPopover');
+        expect(popoverAfter).toBeTruthy();
+        expect(popoverAfter?.style.display).toBe('block');
+        expect(popoverAfter?.textContent).toContain('$0.300');
+        expect(popoverAfter?.textContent).toContain('$0.150');
+        expect(popoverAfter?.textContent).toContain('~$0.450');
+        expect(popoverAfter?.textContent).toContain('Token caching');
+
+        // Clearing both prices disables the hover popup again
+        inPriceInput.value = '';
+        inPriceInput.dispatchEvent(new Event('input', { bubbles: true }));
+        outPriceInput.value = '';
+        outPriceInput.dispatchEvent(new Event('input', { bubbles: true }));
+        expect(valuesEl.classList.contains('has-price-estimate')).toBe(false);
+        expect(popoverAfter?.style.display).toBe('none');
+      } finally {
+        app.dispose();
+        container.remove();
+      }
     });
   });
 });

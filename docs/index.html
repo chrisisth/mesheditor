@@ -195,7 +195,7 @@
 
         <div class="section-header">
           <p class="section-desc">
-            These example are one shot generations made by the AI Mesh Agent using a Gemini Flash model.<br/>Work in iterations to refine the results.<br/>Use more expensive frontier models to achieve even better results. 
+            These examples are unedited, one-shot generations made by the AI Mesh Agent using different models.<br/>Work in iterations to refine the results. Define higher polygon budgets for more complex meshes.<br/>More expensive (frontier) models produce better results. 
           </p>
         </div>
 
@@ -255,8 +255,8 @@
                 <div class="hero-slide-info">
                   <span class="hero-slide-index" id="heroSlideIndex">1 / 12</span>
                   <div class="hero-slide-desc-wrap">
-                    <span class="hero-slide-title" id="heroBarTitle">Ancient Fluted Pillar</span>
-                    <span class="hero-slide-sub" id="heroBarSub">Procedural Fluted Column &amp; Marble PBR</span>
+                    <span class="hero-slide-title" id="heroBarTitle"></span>
+                    <span class="hero-slide-sub" id="heroBarSub"></span>
                   </div>
                 </div>
 
@@ -1023,6 +1023,9 @@
           </div>
         </div>
 
+         <div class="section-header">
+          <h2 class="section-desc">Use one of 4 AI Pipelines or define a custom one</h2>
+        </div>
         <!-- 4 AI Pipelines Overview Grid -->
         <div class="ai-feature-card-grid" style="margin-top: 28px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));">
           <div class="feature-card" style="padding: 20px;">
@@ -3070,182 +3073,189 @@ docker compose up -d
       {
         id: 'futuristic_bike',
         title: 'Futuristic Hover Bike',
-        sub: 'Created with image-to-3d',
+        aiModel: 'Gemini Neon',
         screenshot: 'screenshots/futuristic_bike.jpg',
         model: 'models/futuristic_bike.glb'
       },
-            {
+      {
+        id: 'steampunk_buildings',
+        title: 'Steampunk Buildings',
+        aiModel: 'GPT Astra 6.3',
+        screenshot: 'screenshots/steampunk_buildings.jpg',
+        model: 'models/steampunk_buildings.glb'
+      },
+      {
+        id: 'baby_dragon',
+        title: 'Baby Dragon',
+        aiModel: 'GPT Astra 6.3',
+        screenshot: 'screenshots/baby_dragon.jpg',
+        model: 'models/baby_dragon.glb'
+      },
+      {
         id: 'brandenburger_tor',
         title: 'Brandenburger Tor - Berlin',
-        sub: 'Created with image-to-3d',
+        aiModel: 'Gemini Neon',
         screenshot: 'screenshots/brandenburger_tor.jpg',
         model: 'models/brandenburger_tor.glb'
       },
       {
         id: 'pistol',
         title: 'Pistol',
-        sub: 'Created with image-to-3d',
+        aiModel: 'Gemini Neon',
         screenshot: 'screenshots/pistol.jpg',
         model: 'models/pistol.glb'
       },
       {
         id: 'gta_tower',
         title: 'GTA Tower',
-        sub: 'GTA Style Tower',
+        aiModel: 'Gemini Flash',
         screenshot: 'screenshots/gta_tower.jpg',
         model: 'models/gta_tower.glb'
       },
       {
         id: 'power_outlet',
         title: 'Power Outlet',
-        sub: 'EU Power Outlet modeled in MiniCAD feature',
+        aiModel: 'Gemini Flash',
         screenshot: 'screenshots/power_outlet.jpg',
         model: 'models/power_outlet.babylon'
       },
       {
         id: 'fern',
         title: 'Fern',
-        sub: 'Fern with gaussian splatting',
+        aiModel: 'Gemini Neon',
         screenshot: 'screenshots/fern.jpg',
         model: 'models/fern.splat'
       },
       {
         id: 'mushroom',
         title: 'Mushroom',
-        sub: 'In Mario style...',
+        aiModel: 'Gemini Flash',
         screenshot: 'screenshots/mushroom.jpg',
         model: 'models/mushroom.glb'
       },
       {
         id: 'floating_island',
         title: 'Floating Island',
-        sub: 'Created from a screenshot',
+        aiModel: 'Gemini Neon',
         screenshot: 'screenshots/floating_island.jpg',
         model: 'models/floating_island.glb'
       },
       {
         id: 'mario_level',
         title: 'Mario Level',
-        sub: 'Created from a screenshot',
+        aiModel: 'Gemini Flash',
         screenshot: 'screenshots/mario_level.jpg',
         model: 'models/mario_level.glb'
       },
       {
         id: 'mario_level_2',
         title: 'Mario Level Variant',
-        sub: 'Created from a screenshot',
+        aiModel: 'Gemini Flash',
         screenshot: 'screenshots/mario_level_2.jpg',
         model: 'models/mario_level_2.glb'
       },
       {
         id: 'star',
         title: 'Star',
-        sub: 'In Mario style...',
+        aiModel: 'Gemini Flash',
         screenshot: 'screenshots/star.jpg',
         model: 'models/star.glb'
       },
       {
-        id: 'baby_dragon',
-        title: 'Baby Dragon',
-        sub: 'Creature modeling',
-        screenshot: 'screenshots/baby_dragon.jpg',
-        model: 'models/baby_dragon.glb'
-      },
-      {
         id: 'museum',
         title: 'Museum',
-        sub: 'using 100K polygon budget',
+        aiModel: 'Gemini Neon',
         screenshot: 'screenshots/museum.jpg',
         model: 'models/museum.glb'
       },
       {
         id: 'golden_flower',
         title: 'Golden Flower',
-        sub: 'In Mario style...',
+        aiModel: 'Gemini Flash',
         screenshot: 'screenshots/golden_flower.jpg',
         model: 'models/golden_flower.glb'
       },
       {
         id: 'stone_pillar',
         title: 'Ancient Fluted Pillar',
-        sub: 'Procedural Fluted Column & Marble PBR',
+        aiModel: 'Gemini Flash',
         screenshot: 'screenshots/stone_pillar.jpg',
         model: 'models/stone_pillar.glb'
       },
       {
         id: 'temple_portico',
         title: 'Classical Temple Portico',
-        sub: 'Monumental Colonnade & Classical Pediment',
+        aiModel: 'Gemini Flash',
         screenshot: 'screenshots/temple_portico.jpg',
         model: 'models/temple_portico.glb'
       },
       {
         id: 'alchemist_flask',
         title: "Alchemist's Glass Flask",
-        sub: 'Translucent Glass Vial & Brass Fittings',
+        aiModel: 'Gemini Flash',
         screenshot: 'screenshots/alchemist_flask.jpg',
         model: 'models/alchemist_flask.glb'
       },
       {
         id: 'treasure_chest',
         title: 'Fantasy Treasure Chest',
-        sub: 'Carved Wood Texture & Iron Reinforcements',
+        aiModel: 'Gemini Neon',
         screenshot: 'screenshots/treasure_chest.jpg',
         model: 'models/treasure_chest.glb'
       },
       {
         id: 'mario',
         title: 'Mario',
-        sub: 'Stylized Adventure Hero',
+        aiModel: 'Gemini Neon',
         screenshot: 'screenshots/mario.jpg',
         model: 'models/mario.glb'
       },
       {
         id: 'cinema_chair',
         title: 'Cinema Theater Chair',
-        sub: 'Velvet Theater Seating & Folding Mechanism',
+        aiModel: 'Gemini Neon',
         screenshot: 'screenshots/cinema_chair.jpg',
         model: 'models/cinema_chair.glb'
       },
       {
         id: 'christmas_tree',
         title: 'Christmas Tree',
-        sub: 'Christmas Tree from text prompt',
+        aiModel: 'Gemini Neon',
         screenshot: 'screenshots/christmas_tree.jpg',
         model: 'models/christmas_tree.glb'
       },
       {
         id: 'gta_round_tower',
         title: 'Round GTA Tower',
-        sub: 'GTA Style Modular Round Tower',
+        aiModel: 'Gemini Flash',
         screenshot: 'screenshots/gta_round_tower.jpg',
         model: 'models/gta_round_tower.glb'
       },
       {
         id: 'building',
         title: 'Glass & Steel Building',
-        sub: 'Modern Architecture',
+        aiModel: 'Gemini Neon',
         screenshot: 'screenshots/building.jpg',
         model: 'models/building.glb'
       },
       {
         id: 'building_gta',
         title: 'Building from GTA 5',
-        sub: 'Modern Architecture',
+        aiModel: 'Gemini Flash',
         screenshot: 'screenshots/building_gta.jpg',
         model: 'models/building_gta.glb'
       },
       {
         id: 'voxel_island',
         title: 'Floating Voxel Island',
-        sub: 'Stylized Floating Sky Island Terrain',
+        aiModel: 'Gemini Flash',
         screenshot: 'screenshots/voxel_island.jpg',
         model: 'models/voxel_island.glb'
       },
       {
         id: 'cartoon_tree',
         title: 'Cartoon Tree',
-        sub: 'Cartoon Tree',
+        aiModel: 'Gemini Flash',
         screenshot: 'screenshots/cartoon_tree.jpg',
         model: 'models/cartoon_tree.glb'
       },
@@ -3360,7 +3370,7 @@ docker compose up -d
       const currentItem = SHOWCASE_ITEMS[index];
       heroShowcaseTitle.textContent = currentItem.title;
       heroBarTitle.textContent = currentItem.title;
-      heroBarSub.textContent = currentItem.sub;
+      heroBarSub.textContent = `Generated by ${currentItem.aiModel}`;
       heroSlideIndex.textContent = `${index + 1} / ${SHOWCASE_ITEMS.length}`;
     }
 

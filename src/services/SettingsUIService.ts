@@ -338,6 +338,8 @@ export class SettingsUIService {
 
     this.app.service.aiAgent.saveConfig({
       ...DEFAULT_AI_AGENT_CONFIG,
+      inputTokenPricePerMillion: undefined,
+      outputTokenPricePerMillion: undefined,
       neural3DProviders: createDefaultNeural3DProviders(),
       imageGeneratorProviders: defaultImageProviders,
       skillStates: {},
@@ -348,6 +350,7 @@ export class SettingsUIService {
     this.app.renderAIToolSet();
     this.syncAISettingsControlsUI?.();
     this.app.refreshAIEndpointBadge();
+    this.app.refreshAITokenUsageUI();
 
     const settingsStatus = this.app.getElement<HTMLElement>('aiSettingsStatus');
     if (settingsStatus) settingsStatus.textContent = 'Defaults restored';
@@ -645,6 +648,10 @@ export class SettingsUIService {
     const azureApiVersionInput = this.app.getElement<HTMLInputElement>('aiAzureApiVersionInput');
     const reasoningEffortSelect = this.app.getElement<HTMLSelectElement>('aiReasoningEffortSelect');
     const responsesMaxTokensInput = this.app.getElement<HTMLInputElement>('aiResponsesMaxTokensInput');
+    const sendTemperatureCheck = this.app.getElement<HTMLInputElement>('aiSendTemperatureCheck');
+    const temperatureInput = this.app.getElement<HTMLInputElement>('aiTemperatureInput');
+    const inputTokenPriceInput = this.app.getElement<HTMLInputElement>('aiInputTokenPriceInput');
+    const outputTokenPriceInput = this.app.getElement<HTMLInputElement>('aiOutputTokenPriceInput');
     const endpointInput = this.app.getElement<HTMLInputElement>('aiEndpointUrlInput');
     const apiKeyInput = this.app.getElement<HTMLInputElement>('aiApiKeyInput');
     const modelInput = this.app.getElement<HTMLInputElement>('aiModelInput');
@@ -803,11 +810,15 @@ export class SettingsUIService {
           : protocol === 'openai_responses'
             ? Number(responsesMaxTokensInput?.value)
             : NaN;
+      const tempRaw = temperatureInput ? Number(temperatureInput.value) : NaN;
       return {
         protocol,
         baseUrl,
         apiKey,
         model,
+        sendTemperature: sendTemperatureCheck ? !!sendTemperatureCheck.checked : undefined,
+        temperature:
+          Number.isFinite(tempRaw) ? Math.max(0, Math.min(2, tempRaw)) : undefined,
         promptCaching: anthropicCachingCheck ? !!anthropicCachingCheck.checked : undefined,
         maxTokens: Number.isFinite(maxTokensRaw) && maxTokensRaw > 0 ? maxTokensRaw : undefined,
         ollamaNumCtx: ollamaNumCtxSelect ? Number(ollamaNumCtxSelect.value) || DEFAULT_OLLAMA_NUM_CTX : undefined,
@@ -923,6 +934,36 @@ export class SettingsUIService {
       populateModelSelect([], cfg.model);
       syncProtocolAndPresetUI();
 
+      const sendTemp = cfg.sendTemperature !== false;
+      if (sendTemperatureCheck) {
+        sendTemperatureCheck.checked = sendTemp;
+      }
+      if (temperatureInput) {
+        const tempVal =
+          typeof cfg.temperature === 'number' && Number.isFinite(cfg.temperature)
+            ? Math.max(0, Math.min(2, cfg.temperature))
+            : (DEFAULT_AI_AGENT_CONFIG.temperature ?? 0.2);
+        temperatureInput.value = String(tempVal);
+        temperatureInput.disabled = !sendTemp;
+      }
+
+      if (inputTokenPriceInput) {
+        inputTokenPriceInput.value =
+          typeof cfg.inputTokenPricePerMillion === 'number' &&
+          Number.isFinite(cfg.inputTokenPricePerMillion) &&
+          cfg.inputTokenPricePerMillion >= 0
+            ? String(cfg.inputTokenPricePerMillion)
+            : '';
+      }
+      if (outputTokenPriceInput) {
+        outputTokenPriceInput.value =
+          typeof cfg.outputTokenPricePerMillion === 'number' &&
+          Number.isFinite(cfg.outputTokenPricePerMillion) &&
+          cfg.outputTokenPricePerMillion >= 0
+            ? String(cfg.outputTokenPricePerMillion)
+            : '';
+      }
+
       const maxPolys = Math.min(500000, cfg.maxPolygons ?? 25000);
       if (maxPolyInput) {
         maxPolyInput.value = String(maxPolys);
@@ -1028,6 +1069,52 @@ export class SettingsUIService {
         this.app.service.aiAgent.saveConfig({ maxTokens: parsed });
       }
     });
+
+    sendTemperatureCheck?.addEventListener('change', () => {
+      const enabled = !!sendTemperatureCheck.checked;
+      if (temperatureInput) {
+        temperatureInput.disabled = !enabled;
+      }
+      this.app.service.aiAgent.saveConfig({ sendTemperature: enabled });
+    });
+
+    temperatureInput?.addEventListener('change', () => {
+      const raw = Number(temperatureInput.value);
+      const parsed = Number.isFinite(raw)
+        ? Math.max(0, Math.min(2, Math.round(raw * 100) / 100))
+        : (DEFAULT_AI_AGENT_CONFIG.temperature ?? 0.2);
+      temperatureInput.value = String(parsed);
+      this.app.service.aiAgent.saveConfig({ temperature: parsed });
+    });
+
+    const parseOptionalTokenPrice = (rawValue: string): number | undefined => {
+      const trimmed = rawValue.trim();
+      if (!trimmed) return undefined;
+      const num = Number(trimmed);
+      if (!Number.isFinite(num) || num < 0) return undefined;
+      return num;
+    };
+
+    const bindTokenPriceInput = (
+      inputEl: HTMLInputElement | null,
+      configKey: 'inputTokenPricePerMillion' | 'outputTokenPricePerMillion'
+    ) => {
+      if (!inputEl) return;
+      inputEl.addEventListener('input', () => {
+        const parsed = parseOptionalTokenPrice(inputEl.value);
+        this.app.service.aiAgent.saveConfig({ [configKey]: parsed });
+        this.app.refreshAITokenUsageUI();
+      });
+      inputEl.addEventListener('change', () => {
+        const parsed = parseOptionalTokenPrice(inputEl.value);
+        inputEl.value = parsed !== undefined ? String(parsed) : '';
+        this.app.service.aiAgent.saveConfig({ [configKey]: parsed });
+        this.app.refreshAITokenUsageUI();
+      });
+    };
+
+    bindTokenPriceInput(inputTokenPriceInput, 'inputTokenPricePerMillion');
+    bindTokenPriceInput(outputTokenPriceInput, 'outputTokenPricePerMillion');
 
     // Endpoint inputs (persist immediately to localStorage)
     endpointInput?.addEventListener('input', () => {

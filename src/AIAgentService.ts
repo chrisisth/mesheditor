@@ -31,6 +31,7 @@ import {
   AIAgentProtocol,
   AIAgentRequestOptions,
   AIAgentSkillDefinition,
+  AIAgentTokenUsage,
   AIAgentToolExecutionStep,
   ImageGeneratorBackendId,
   ImageGeneratorProviderConfig,
@@ -50,6 +51,7 @@ import {
   DEFAULT_OLLAMA_NUM_CTX,
   EndpointPreset,
   extractProtocolErrorMessage,
+  extractProtocolTokenUsage,
   findMatchingPreset,
   normalizeProtocolResponse,
   parseModelsResponse,
@@ -63,6 +65,7 @@ export {
   DEFAULT_ANTHROPIC_MAX_TOKENS,
   DEFAULT_AZURE_API_VERSION,
   DEFAULT_OLLAMA_NUM_CTX,
+  extractProtocolTokenUsage,
   findMatchingPreset,
   resolveProtocol,
   resolveChatEndpointUrl,
@@ -245,6 +248,7 @@ export const DEFAULT_AI_AGENT_CONFIG: AIAgentEndpointConfig = {
   apiKey: '',
   model: 'gemini-3.8-flash-medium',
   temperature: 0.2,
+  sendTemperature: true,
   maxTokens: DEFAULT_ANTHROPIC_MAX_TOKENS,
   promptCaching: true,
   ollamaNumCtx: DEFAULT_OLLAMA_NUM_CTX,
@@ -295,6 +299,12 @@ export class AIAgentService {
   private sessionVisualCritique: boolean | null = null;
   private sessionCheckZFighting: boolean | null = null;
   private sessionMaxIterations: number | null = null;
+  private sessionTokenUsage: AIAgentTokenUsage = { inputTokens: 0, outputTokens: 0 };
+  private modelsWithoutTemperature: Set<string> = new Set();
+
+  private getTemperatureCacheKey(protocol: string, baseUrl: string | undefined, model: string): string {
+    return `${protocol}|${(baseUrl || '').trim().toLowerCase()}|${(model || '').trim().toLowerCase()}`;
+  }
 
   constructor(
     service: MeshEditorService,
@@ -516,7 +526,13 @@ export class AIAgentService {
         apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey : DEFAULT_AI_AGENT_CONFIG.apiKey,
         model: this.normalizeModelName(rawModel, baseUrl),
         temperature:
-          typeof parsed.temperature === 'number' ? parsed.temperature : DEFAULT_AI_AGENT_CONFIG.temperature,
+          typeof parsed.temperature === 'number' && Number.isFinite(parsed.temperature)
+            ? Math.max(0, Math.min(2, parsed.temperature))
+            : DEFAULT_AI_AGENT_CONFIG.temperature,
+        sendTemperature:
+          typeof parsed.sendTemperature === 'boolean'
+            ? parsed.sendTemperature
+            : DEFAULT_AI_AGENT_CONFIG.sendTemperature,
         maxTokens:
           typeof parsed.maxTokens === 'number' && parsed.maxTokens > 0
             ? parsed.maxTokens
@@ -553,6 +569,18 @@ export class AIAgentService {
           typeof parsed.checkZFighting === 'boolean' ? parsed.checkZFighting : DEFAULT_AI_AGENT_CONFIG.checkZFighting,
         promptSuffix:
           typeof parsed.promptSuffix === 'string' ? parsed.promptSuffix : DEFAULT_AI_AGENT_CONFIG.promptSuffix,
+        inputTokenPricePerMillion:
+          typeof parsed.inputTokenPricePerMillion === 'number' &&
+          Number.isFinite(parsed.inputTokenPricePerMillion) &&
+          parsed.inputTokenPricePerMillion >= 0
+            ? parsed.inputTokenPricePerMillion
+            : undefined,
+        outputTokenPricePerMillion:
+          typeof parsed.outputTokenPricePerMillion === 'number' &&
+          Number.isFinite(parsed.outputTokenPricePerMillion) &&
+          parsed.outputTokenPricePerMillion >= 0
+            ? parsed.outputTokenPricePerMillion
+            : undefined,
         neural3DProviders: normalizeNeural3DProviders(parsed.neural3DProviders),
         imageGeneratorEnabled:
           typeof parsed.imageGeneratorEnabled === 'boolean'
@@ -851,8 +879,20 @@ export class AIAgentService {
     return this.skills;
   }
 
+  public getSessionTokenUsage(): AIAgentTokenUsage {
+    return {
+      inputTokens: this.sessionTokenUsage.inputTokens,
+      outputTokens: this.sessionTokenUsage.outputTokens,
+    };
+  }
+
+  public resetSessionTokenUsage(): void {
+    this.sessionTokenUsage = { inputTokens: 0, outputTokens: 0 };
+  }
+
   public clearChatHistory(): void {
     this.chatHistory = [];
+    this.resetSessionTokenUsage();
   }
 
   /**
@@ -1131,6 +1171,9 @@ export class AIAgentService {
         errText = await res.text().catch(() => '');
         // Some reasoning models reject max_tokens / max_output_tokens / temperature: 0 — retry once with minimal payload
         if (res.status === 400 && /max_tokens|max_output_tokens|temperature|reasoning/i.test(errText)) {
+          if (/temperature/i.test(errText)) {
+            this.modelsWithoutTemperature.add(this.getTemperatureCacheKey(protocol, cfg.baseUrl, activeModel));
+          }
           res = await postRequest(buildProtocolTestPayload(cfg, activeModel, true));
           if (!res.ok) {
             errText = await res.text().catch(() => '');
@@ -2496,6 +2539,8 @@ ${executionRulesSection}`;
       };
     }
 
+    const generationTokenUsage: AIAgentTokenUsage = { inputTokens: 0, outputTokens: 0 };
+
     try {
       for (let iteration = 0; iteration < maxIterations; iteration++) {
         if (options.signal?.aborted) {
@@ -2510,9 +2555,42 @@ ${executionRulesSection}`;
 
         const responseData = await this.callChatCompletions(apiMessages, toolsSupported, options.signal);
 
-        // If endpoint rejected `tools` parameter, retry without native tools
+        const stepUsage: AIAgentTokenUsage | null = responseData?.tokenUsage ?? null;
+        if (stepUsage && (stepUsage.inputTokens > 0 || stepUsage.outputTokens > 0)) {
+          generationTokenUsage.inputTokens += stepUsage.inputTokens;
+          generationTokenUsage.outputTokens += stepUsage.outputTokens;
+          this.sessionTokenUsage.inputTokens += stepUsage.inputTokens;
+          this.sessionTokenUsage.outputTokens += stepUsage.outputTokens;
+          options.onUsage?.({
+            generation: { ...generationTokenUsage },
+            session: this.getSessionTokenUsage(),
+          });
+        }
+
+        // If endpoint rejected `tools` parameter, retry in text-based tool execution mode
         if (responseData.__retryWithoutTools) {
           toolsSupported = false;
+          const enabledNames = this.getOpenAITools()
+            .map((t) => t?.function?.name)
+            .filter(Boolean)
+            .join(', ');
+          const textToolFallbackPrompt =
+            `\n\nIMPORTANT — TEXT-BASED TOOL EXECUTION MODE:\n` +
+            `Native function calling was rejected by this endpoint/model, so the Mesh Editor will automatically parse and execute tools directly from your text response.\n` +
+            `Do NOT say that execution tools are unavailable — you CAN create and insert 3D meshes into the scene right now!\n` +
+            `Choose ONE of these formats in your response:\n` +
+            `1. Preferred for 3D modeling: output a fenced \`\`\`javascript code block containing your complete Babylon.js script (using \`BABYLON\`, \`scene\`, \`service\`, \`createPBRMaterial\`, \`createBeveledBox\`, \`mirrorMesh\`, \`arrayAlongPath\`, \`groundMesh\`, \`registerMesh\`, etc.) — the Mesh Editor will execute it automatically via \`modeler_execute_babylon_code\`.\n` +
+            `2. Or output a fenced \`\`\`json block with \`{"tool_calls":[{"name":"<tool_name>","arguments":{...}}]}\` using any enabled tool: ${enabledNames || 'modeler_execute_babylon_code'}.\n`;
+          if (apiMessages.length > 0 && apiMessages[0].role === 'system' && typeof apiMessages[0].content === 'string') {
+            if (!apiMessages[0].content.includes('TEXT-BASED TOOL EXECUTION MODE')) {
+              apiMessages[0] = {
+                ...apiMessages[0],
+                content: apiMessages[0].content + textToolFallbackPrompt,
+              };
+            }
+          } else {
+            apiMessages.unshift({ role: 'system', content: textToolFallbackPrompt.trim() });
+          }
           iteration--;
           continue;
         }
@@ -2813,6 +2891,8 @@ Fix EVERY issue listed above NOW using the appropriate \`modeler_*\` tools:
         'success'
       );
 
+      const hasGenerationUsage =
+        generationTokenUsage.inputTokens > 0 || generationTokenUsage.outputTokens > 0;
       const assistantMsg: AIAgentChatMessage = {
         id: `msg_${Date.now()}_assistant`,
         role: 'assistant',
@@ -2822,6 +2902,7 @@ Fix EVERY issue listed above NOW using the appropriate \`modeler_*\` tools:
             ? `${executedSteps.length} 3D modeling operation(s) successfully executed in the scene.`
             : 'Request completed.'),
         toolSteps: executedSteps,
+        ...(hasGenerationUsage ? { usage: { ...generationTokenUsage } } : {}),
         timestamp: Date.now(),
       };
       this.chatHistory.push(assistantMsg);
@@ -2953,12 +3034,15 @@ Fix EVERY issue listed above NOW using the appropriate \`modeler_*\` tools:
     const url = resolveChatEndpointUrl(this.config, activeModel);
     const headers = buildProtocolHeaders(this.config, false);
     const openAITools = includeTools ? this.getOpenAITools() : [];
+    const tempCacheKey = this.getTemperatureCacheKey(protocol, this.config.baseUrl, activeModel);
+    const omitTemperature = this.modelsWithoutTemperature.has(tempCacheKey);
     const body = buildProtocolChatPayload(
       this.config,
       messages,
       openAITools,
       includeTools,
-      activeModel
+      activeModel,
+      { omitTemperature }
     );
 
     const fetchFn = this.customFetch || globalThis.fetch.bind(globalThis);
@@ -3026,6 +3110,40 @@ Fix EVERY issue listed above NOW using the appropriate \`modeler_*\` tools:
     if (!res.ok) {
       let errText = await res.text().catch(() => '');
 
+      // Retry without temperature if the model rejects custom temperature values (e.g. OpenAI reasoning/flagship models)
+      if (
+        !omitTemperature &&
+        res.status === 400 &&
+        /temperature/i.test(errText) &&
+        !signal?.aborted
+      ) {
+        this.modelsWithoutTemperature.add(tempCacheKey);
+        const retryBody = buildProtocolChatPayload(
+          this.config,
+          messages,
+          openAITools,
+          includeTools,
+          activeModel,
+          { omitTemperature: true }
+        );
+        const retryRes = await this.fetchWithEndpointProxy(
+          fetchFn,
+          url,
+          {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(retryBody),
+            signal,
+          },
+          signal
+        );
+        if (retryRes.ok) {
+          return normalizeProtocolResponse(protocol, await retryRes.json(), activeModel);
+        }
+        res = retryRes;
+        errText = await retryRes.text().catch(() => '');
+      }
+
       // Retry Anthropic-compatible endpoints without cache_control if rejected with HTTP 400
       if (
         protocol === 'anthropic' &&
@@ -3039,7 +3157,7 @@ Fix EVERY issue listed above NOW using the appropriate \`modeler_*\` tools:
           openAITools,
           includeTools,
           activeModel,
-          { disableCacheControl: true }
+          { disableCacheControl: true, omitTemperature: this.modelsWithoutTemperature.has(tempCacheKey) }
         );
         const retryRes = await fetchFn(url, {
           method: 'POST',
@@ -3161,13 +3279,18 @@ Fix EVERY issue listed above NOW using the appropriate \`modeler_*\` tools:
         }
       }
 
-      // If the model/endpoint does not support tool calling (HTTP 400 mentioning tools/functions), retry once without tools
+      // If the model/endpoint does not support tool calling (HTTP 400 mentioning tools/functions), retry once in text-based tool mode
       if (
         includeTools &&
         res.status === 400 &&
         /tool|function/i.test(errText)
       ) {
-        return { __retryWithoutTools: true };
+        const reason = extractProtocolErrorMessage(errText, res.statusText);
+        console.warn(
+          '[AIAgentService] Endpoint rejected native tools (HTTP 400), retrying in text-based tool execution mode:',
+          reason
+        );
+        return { __retryWithoutTools: true, __toolsRejectedReason: reason };
       }
 
       const friendlyError = extractProtocolErrorMessage(errText, res.statusText);

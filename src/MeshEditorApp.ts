@@ -1854,6 +1854,10 @@ export class MeshEditorApp {
     this.aiAgentUI.refreshAIEndpointBadge();
   }
 
+  public refreshAITokenUsageUI(): void {
+    this.aiAgentUI.refreshTokenUsageUI();
+  }
+
   public copyToClipboard(text: string, button?: HTMLElement): void {
     this.aiAgentUI.copyToClipboard(text, button);
   }

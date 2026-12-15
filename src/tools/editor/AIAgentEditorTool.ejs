@@ -78,6 +78,16 @@
             <!-- Chat & Tool Execution Log -->
             <div id="aiChatLog" class="ai-chat-log"></div>
 
+            <!-- Session Token Usage Bar -->
+            <div id="aiTokenUsageBar" class="ai-token-usage-bar" aria-live="polite">
+              <span class="ai-token-usage-label">Session Tokens</span>
+              <span id="aiTokenUsageValues" class="ai-token-usage-values">
+                <span class="ai-token-metric">In: <strong id="aiSessionInputTokens">0</strong></span>
+                <span class="ai-token-sep">&middot;</span>
+                <span class="ai-token-metric">Out: <strong id="aiSessionOutputTokens">0</strong></span>
+              </span>
+            </div>
+
             <!-- Attached Images Preview Bar -->
             <div id="aiImageAttachmentsBar" class="ai-image-attachments" style="display: none"></div>
 

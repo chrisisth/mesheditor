@@ -74,7 +74,7 @@ export class CreateHeightmapTool extends AbstractTool {
       },
       textureScale: {
         description: 'UV tiling scale as a uniform number (e.g. 10) or [scale1, scale2, scale3] array.',
-        oneOf: [
+        anyOf: [
           { type: 'number' },
           { type: 'array', items: { type: 'number' } },
         ],
