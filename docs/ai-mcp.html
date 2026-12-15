@@ -1,0 +1,1049 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Human + AI Co-Creation &amp; Live MCP Server — Mesh Editor</title>
+  <meta name="description" content="Co-create 3D assets with your own cloud or local LLM across 6 native protocols, drive the live 3D viewport from Cursor, Claude Desktop, or Antigravity via MCP, and plug in Neural 3D &amp; AI PBR generators.">
+  <link rel="canonical" href="https://peer2p.github.io/mesheditor/ai-mcp.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Mesh Editor">
+  <meta property="og:url" content="https://peer2p.github.io/mesheditor/ai-mcp.html">
+  <meta property="og:title" content="Human + AI Co-Creation &amp; Live MCP Server — Mesh Editor">
+  <meta property="og:description" content="Co-create 3D assets with your own cloud or local LLM across 6 native protocols, drive the live 3D viewport from Cursor, Claude Desktop, or Antigravity via MCP, and plug in Neural 3D &amp; AI PBR generators.">
+  <meta property="og:image" content="https://peer2p.github.io/mesheditor/cover.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Human + AI Co-Creation &amp; Live MCP Server — Mesh Editor">
+  <meta name="twitter:description" content="Co-create 3D assets with your own cloud or local LLM across 6 native protocols, drive the live 3D viewport from Cursor, Claude Desktop, or Antigravity via MCP, and plug in Neural 3D &amp; AI PBR generators.">
+  <meta name="twitter:image" content="https://peer2p.github.io/mesheditor/cover.jpg">
+  <link rel="icon" type="image/svg+xml" href="app-icon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- =========================================================================
+       NAVIGATION BAR
+       ========================================================================= -->
+  <header class="site-header">
+    <div class="container nav-container">
+      <a href="index.html" class="brand">
+        <img src="app-icon.svg" alt="Mesh Editor Logo" class="brand-icon">
+        <span>Mesh Editor</span>
+      </a>
+
+      <nav aria-label="Primary navigation">
+        <ul class="nav-links">
+          <li><a href="index.html" class="nav-link">Overview</a></li>
+          <li><a href="features.html" class="nav-link">Studio &amp; Formats</a></li>
+          <li><a href="ai-mcp.html" class="nav-link active" aria-current="page">AI &amp; MCP</a></li>
+          <li><a href="developers.html" class="nav-link">Deploy &amp; SDK</a></li>
+          <li><a href="roadmap.html" class="nav-link">Roadmap</a></li>
+        </ul>
+      </nav>
+
+      <div class="nav-actions">
+        <a href="https://github.com/peer2p/mesheditor" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-nav btn-nav-hide-sm">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"></path><path d="M9 18c-4.51 2-5-2-7-2"></path></svg>
+          <span>GitHub</span>
+        </a>
+        <a href="./app.html" class="btn btn-primary btn-nav">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+          <span>Launch Editor</span>
+        </a>
+      </div>
+    </div>
+  </header>
+  <main>
+    <section class="page-hero">
+      <div class="container">
+        <div class="page-breadcrumb">
+          <a href="index.html">Home</a>
+          <span>/</span>
+          <span>AI &amp; MCP</span>
+        </div>
+        <h1 class="page-hero-title">Human + AI Co-Creation &amp; <span class="text-gradient">Live MCP</span></h1>
+        <p class="page-hero-desc">
+          Bring your own cloud or offline LLM, control the live 3D viewport directly from external MCP coding agents (Cursor, Claude Desktop, Antigravity), and combine procedural modeling with Neural 3D &amp; AI PBR texture synthesis.
+        </p>
+        <div class="subnav-pills">
+          <a href="#ai-copilot" class="subnav-pill">Human + AI Copilot</a>
+          <a href="#llm-integrations" class="subnav-pill">6 LLM APIs &amp; Local Models</a>
+          <a href="#mcp-integration" class="subnav-pill">Live MCP Server</a>
+          <a href="#neural-3d" class="subnav-pill">Neural 3D Generators</a>
+          <a href="#ai-textures" class="subnav-pill">AI PBR Textures</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================================
+         CORE FOCUS: HUMAN + AI CO-CREATION
+         ========================================================================= -->
+    <section id="ai-copilot" class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-tag">Human + AI Collaboration</span>
+          <h2 class="section-title">Co-Create With the AI of Your Choice.</h2>
+          <p class="section-desc">
+            Choose from <strong>4 purpose-built AI Pipelines</strong>, direct creative vision with manual 3D gizmos, and let your model build geometries and PBR materials &mdash; with zero vendor lock-in.
+          </p>
+        </div>
+
+        <div class="ai-feature-card-grid">
+          <!-- Card 1 -->
+          <div class="feature-card">
+            <div class="card-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+            </div>
+            <h3 class="card-title">4 Task-Specific AI Pipelines</h3>
+            <p class="card-desc">
+              Pick a default in Settings or switch per prompt in the Agent panel: <strong>Script-First (Default)</strong> for single-call speed, <strong>Core Tools</strong> for local LLMs &amp; CAD, <strong>Neural 3D</strong> for Hunyuan3D/TRELLIS/Hi3D, or <strong>Full Studio</strong> for all 50+ tools &amp; visual checks.
+            </p>
+            <div class="card-tags">
+              <span class="card-tag">Script-First</span>
+              <span class="card-tag">Core Tools</span>
+              <span class="card-tag">Neural 3D</span>
+              <span class="card-tag">Full Studio</span>
+            </div>
+          </div>
+
+          <!-- Card 2 -->
+          <div class="feature-card">
+            <div class="card-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"></path><path d="M2 17l10 5 10-5"></path><path d="M2 12l10 5 10-5"></path></svg>
+            </div>
+            <h3 class="card-title">Better Modeling, Richer PBR &amp; Higher Speed</h3>
+            <p class="card-desc">
+              <strong>Script-First</strong> builds complete, cohesive models in <strong>one Babylon.js script call</strong> instead of dozens of slow tool turns&mdash;backed by <strong>30 canonical PBR presets</strong>, <strong>27 procedural 4-map patterns</strong>, world-space UVs, and automatic rollback on errors.
+            </p>
+            <div class="card-tags">
+              <span class="card-tag">Single-Script Speed</span>
+              <span class="card-tag">30 PBR Presets</span>
+              <span class="card-tag">Auto Error Rollback</span>
+            </div>
+          </div>
+
+          <!-- Card 3 -->
+          <div class="feature-card">
+            <div class="card-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a8 8 0 0 0-8 8c0 3.36 2.08 6.23 5 7.42V20a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-2.58c2.92-1.19 5-4.06 5-7.42a8 8 0 0 0-8-8z"></path><line x1="9" y1="9" x2="9.01" y2="9"></line><line x1="15" y1="9" x2="15.01" y2="9"></line><path d="M10 13a2 2 0 0 0 4 0"></path></svg>
+            </div>
+            <h3 class="card-title">Streamlined BYO-AI Settings &amp; Live MCP</h3>
+            <p class="card-desc">
+              Redesigned <strong>Settings &rarr; AI</strong> with 1-click pipeline cards, <strong>6 native protocols</strong>, <strong>26 presets</strong>, and contextual options that appear only when needed&mdash;plus <strong>Live MCP Server</strong> control from Cursor, Claude Desktop, VS Code, or Antigravity.
+            </p>
+            <div class="card-tags">
+              <span class="card-tag">6 Native Protocols</span>
+              <span class="card-tag">26 Presets</span>
+              <span class="card-tag">Live MCP Server</span>
+            </div>
+          </div>
+
+          <!-- Card 4 -->
+          <div class="feature-card">
+            <div class="card-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+            </div>
+            <h3 class="card-title">Vision, Reference Art &amp; Voice</h3>
+            <p class="card-desc">
+              Attach concept art, toggle <strong>+ 3D View</strong> so the model sees your live viewport, or use <strong>Speech-to-Text</strong> dictation to sculpt and edit hands-free while keeping your hands on the mouse and keyboard.
+            </p>
+            <div class="card-tags">
+              <span class="card-tag">Image-to-Mesh</span>
+              <span class="card-tag">+ 3D View Vision</span>
+              <span class="card-tag">Voice Dictation</span>
+            </div>
+          </div>
+
+          <!-- Card 5 -->
+          <div class="feature-card">
+            <div class="card-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="m4.93 4.93 4.24 4.24"></path><path d="m14.83 9.17 4.24-4.24"></path><path d="m14.83 14.83 4.24 4.24"></path><path d="m9.17 14.83-4.24 4.24"></path></svg>
+            </div>
+            <h3 class="card-title">External Image &amp; Neural 3D Backends</h3>
+            <p class="card-desc">
+              Plug in local or cloud generators seamlessly: <strong>Draw Things</strong>, <strong>ComfyUI</strong>, <strong>Imagen 3</strong>, and <strong>Pollinations</strong> for 4-map PBR textures, plus <strong>TRELLIS 2</strong>, <strong>Hunyuan3D</strong>, and <strong>Hi3D</strong> for organic 3D meshes.
+            </p>
+            <div class="card-tags">
+              <span class="card-tag">4-Map De-Lit PBR</span>
+              <span class="card-tag">TRELLIS / Hunyuan / Hi3D</span>
+              <span class="card-tag">Local &amp; Cloud</span>
+            </div>
+          </div>
+
+          <!-- Card 6 -->
+          <div class="feature-card">
+            <div class="card-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7v6h6"></path><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"></path></svg>
+            </div>
+            <h3 class="card-title">Atomic Undo / Redo &amp; Manual Co-Editing</h3>
+            <p class="card-desc">
+              Every AI run commits as a single undoable step. Refine geometry immediately with 3D gizmos, sculpting, UVs, or MiniCAD, then select any part and iterate again in the same scene.
+            </p>
+            <div class="card-tags">
+              <span class="card-tag">1-Click Undo</span>
+              <span class="card-tag">Live Gizmo Editing</span>
+              <span class="card-tag">Poly Budgets</span>
+            </div>
+          </div>
+        </div>
+
+         <div class="section-header">
+          <h2 class="section-desc">Use one of 4 AI Pipelines or define a custom one</h2>
+        </div>
+        <!-- 4 AI Pipelines Overview Grid -->
+        <div class="ai-feature-card-grid" style="margin-top: 28px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));">
+          <div class="feature-card" style="padding: 20px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+              <h4 class="card-title" style="margin: 0; font-size: 16px;">1. Script-First</h4>
+              <span class="card-tag">Default &bull; Fastest</span>
+            </div>
+            <p class="card-desc" style="font-size: 13.5px; margin-bottom: 10px;">
+              Builds complete PBR models in a single <code>modeler_execute_babylon_code</code> call with 5 orthogonal tools &amp; high-level geometry/PBR helpers. Ideal for frontier LLMs (Gemini, Claude, GPT).
+            </p>
+            <div class="card-tags"><span class="card-tag">5 Skills</span><span class="card-tag">5 Tools</span><span class="card-tag">4 Steps</span></div>
+          </div>
+
+          <div class="feature-card" style="padding: 20px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+              <h4 class="card-title" style="margin: 0; font-size: 16px;">2. Core Tools</h4>
+              <span class="card-tag">Balanced</span>
+            </div>
+            <p class="card-desc" style="font-size: 13.5px; margin-bottom: 10px;">
+              Step-by-step modeling with 20 structured JSON tools (SDF, Lathe, Tube, CSG2, MiniCAD, Splats). Best for smaller/local LLMs (Ollama), precision CAD, or Gaussian Splatting.
+            </p>
+            <div class="card-tags"><span class="card-tag">6 Skills</span><span class="card-tag">20 Tools</span><span class="card-tag">6 Steps</span></div>
+          </div>
+
+          <div class="feature-card" style="padding: 20px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+              <h4 class="card-title" style="margin: 0; font-size: 16px;">3. Neural 3D</h4>
+              <span class="card-tag">Hunyuan / TRELLIS</span>
+            </div>
+            <p class="card-desc" style="font-size: 13.5px; margin-bottom: 10px;">
+              Lean prompt routing straight to Hunyuan3D, TRELLIS 2, or Hi3D without heavy procedural skill bloat, plus Babylon script post-editing and retopology.
+            </p>
+            <div class="card-tags"><span class="card-tag">2 Skills</span><span class="card-tag">7 Tools + Code</span><span class="card-tag">4 Steps</span></div>
+          </div>
+
+          <div class="feature-card" style="padding: 20px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+              <h4 class="card-title" style="margin: 0; font-size: 16px;">4. Full Studio</h4>
+              <span class="card-tag">Maximum</span>
+            </div>
+            <p class="card-desc" style="font-size: 13.5px; margin-bottom: 10px;">
+              Enables every skill, all 50+ tools (Sculpt, Retopo, UV, Bake, Rig), 4-View Visual Critique, and Z-Fighting verification for complex game-asset pipelines.
+            </p>
+            <div class="card-tags"><span class="card-tag">All Skills</span><span class="card-tag">All Tools</span><span class="card-tag">Visual + Z-Fight</span></div>
+          </div>
+        </div>
+
+        <!-- Collaborative AI Pipeline & Human-in-the-Loop Workflow Diagram -->
+        <div class="ai-showcase-box">
+          <figure class="ai-pipeline-diagram" id="aiPipelineDiagram" data-focus="all" aria-labelledby="aiDiagramTitle">
+            <!-- Window Header & Interactive Layer Highlights -->
+            <div class="ai-diag-header">
+              <div class="ai-diag-header-left">
+                <div class="hero-window-dots" aria-hidden="true">
+                  <span class="dot dot-red"></span>
+                  <span class="dot dot-yellow"></span>
+                  <span class="dot dot-green"></span>
+                </div>
+                <span class="ai-diag-title" id="aiDiagramTitle">Collaborative AI Pipeline &amp; Human-in-the-Loop Architecture</span>
+              </div>
+
+              <div class="ai-diag-filters" role="group" aria-label="Highlight pipeline layer">
+                <button type="button" class="ai-diag-filter active" data-diagram-focus="all" aria-pressed="true">Full Loop</button>
+                <button type="button" class="ai-diag-filter" data-diagram-focus="human" aria-pressed="false">Human-in-the-Loop</button>
+                <button type="button" class="ai-diag-filter" data-diagram-focus="agent" aria-pressed="false">AI Pipelines</button>
+                <button type="button" class="ai-diag-filter" data-diagram-focus="critique" aria-pressed="false">Optional Critique</button>
+                <button type="button" class="ai-diag-filter" data-diagram-focus="collab" aria-pressed="false">Undo &amp; Co-Edit</button>
+              </div>
+            </div>
+
+            <div class="ai-diag-canvas">
+              <!-- SWIMLANE 1: HUMAN-IN-THE-LOOP -->
+              <div class="ai-diag-lane lane-human">
+                <div class="ai-diag-lane-head">
+                  <h3 class="ai-diag-lane-title">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#56d364" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                    <span>Human-in-the-Loop Layer</span>
+                  </h3>
+                  <span class="ai-diag-lane-badge badge-human">Creative Director &amp; Manual 3D Precision</span>
+                </div>
+
+                <div class="ai-diag-human-grid">
+                  <!-- Human Node 1 -->
+                  <article class="ai-diag-node node-human" data-layer="human collab">
+                    <div class="ai-diag-node-top">
+                      <span class="ai-diag-step-pill">Human Input</span>
+                      <span class="ai-diag-node-code">Pipeline Selector &bull; Prompt</span>
+                    </div>
+                    <h4 class="ai-diag-node-title">Intent, Pipeline &amp; Multimodal Context</h4>
+                    <ul class="ai-diag-list">
+                      <li><strong>Per-Prompt Pipeline:</strong> Pick <code>Script-First</code>, <code>Core Tools</code>, <code>Neural 3D</code>, or <code>Full Studio</code> right in the Agent panel.</li>
+                      <li><strong>Multimodal Input:</strong> Select target meshes, type or dictate via voice, attach reference images, or toggle <strong>+ 3D View</strong>.</li>
+                    </ul>
+                    <div class="ai-diag-tags">
+                      <span class="ai-diag-tag">4 Pipelines</span>
+                      <span class="ai-diag-tag">Voice &amp; Vision</span>
+                      <span class="ai-diag-tag">Textures / Normals</span>
+                    </div>
+                  </article>
+
+                  <!-- Human Node 2 -->
+                  <article class="ai-diag-node node-human" data-layer="human collab">
+                    <div class="ai-diag-node-top">
+                      <span class="ai-diag-step-pill">Co-Editing</span>
+                      <span class="ai-diag-node-code">Atomic Undo Stack</span>
+                    </div>
+                    <h4 class="ai-diag-node-title">Direct 3D Editing &amp; Instant Revert</h4>
+                    <ul class="ai-diag-list">
+                      <li><strong>Live Manipulation:</strong> Refine geometry immediately with 3D gizmos, Sculpt, UVs, MiniCAD, or <strong>Actions</strong>.</li>
+                      <li><strong>1-Click Safe Revert:</strong> Every AI run commits as one atomic Undo/Redo entry&mdash;zero lock-in.</li>
+                    </ul>
+                    <div class="ai-diag-tags">
+                      <span class="ai-diag-tag">3D Gizmos &amp; Sculpt</span>
+                      <span class="ai-diag-tag">Atomic Undo</span>
+                      <span class="ai-diag-tag">Iterative Handoff</span>
+                    </div>
+                  </article>
+                </div>
+              </div>
+
+              <!-- BI-DIRECTIONAL HANDOFF BRIDGES -->
+              <div class="ai-diag-bridges">
+                <div class="ai-diag-bridge bridge-down" data-layer="human agent">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="12" y1="4" x2="12" y2="19"></line><polyline points="6 13 12 19 18 13"></polyline></svg>
+                  <span>Human &rarr; AI: Prompt + Active Pipeline + Scene Summary JSON + Optional Vision</span>
+                </div>
+                <div class="ai-diag-bridge bridge-up" data-layer="agent critique collab">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="12" y1="20" x2="12" y2="5"></line><polyline points="6 11 12 5 18 11"></polyline></svg>
+                  <span>AI &rarr; Human: Live Babylon.js Update + Auto-Focus + Atomic Undo Record</span>
+                </div>
+              </div>
+
+              <!-- SWIMLANE 2: AI PIPELINE -->
+              <div class="ai-diag-lane lane-agent">
+                <div class="ai-diag-lane-head">
+                  <h3 class="ai-diag-lane-title">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#79c0ff" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"></rect><circle cx="12" cy="5" r="2"></circle><path d="M12 7v4"></path><line x1="8" y1="16" x2="8" y2="16"></line><line x1="16" y1="16" x2="16" y2="16"></line></svg>
+                    <span>Autonomous AI Mesh Pipeline</span>
+                  </h3>
+                  <span class="ai-diag-lane-badge badge-agent">AIAgentService &bull; Lean Skills &amp; Single-Script Speed</span>
+                </div>
+
+                <div class="ai-diag-pipeline-grid">
+                  <!-- Stage 01 -->
+                  <article class="ai-diag-node node-context" data-layer="agent">
+                    <div class="ai-diag-node-top">
+                      <span class="ai-diag-step-pill">01 &bull; Context</span>
+                      <span class="ai-diag-node-code">Pipeline Preset</span>
+                    </div>
+                    <h4 class="ai-diag-node-title">Lean Scene &amp; Skill Assembly</h4>
+                    <ul class="ai-diag-list">
+                      <li>Loads only the skills &amp; tools for the active pipeline (e.g. 5 tools in <code>Script-First</code> vs 20 in <code>Core Tools</code>).</li>
+                      <li>Injects compact <strong>Scene Summary JSON</strong> (bounds, tris, selection) into your BYO-AI endpoint.</li>
+                    </ul>
+                    <div class="ai-diag-tags">
+                      <span class="ai-diag-tag">Low Token Overhead</span>
+                      <span class="ai-diag-tag">BYO-AI / Local</span>
+                    </div>
+                  </article>
+
+                  <!-- Connector 1 -> 2 -->
+                  <div class="ai-diag-connector" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 6 15 12 9 18"></polyline></svg>
+                  </div>
+
+                  <!-- Stage 02 -->
+                  <article class="ai-diag-node node-tools" data-layer="agent">
+                    <div class="ai-diag-node-top">
+                      <span class="ai-diag-step-pill">02 &bull; Build</span>
+                      <span class="ai-diag-node-code">Script or Tools</span>
+                    </div>
+                    <h4 class="ai-diag-node-title">Single-Script PBR or Tool Execution</h4>
+                    <ul class="ai-diag-list">
+                      <li><strong>Script-First:</strong> Builds full PBR models in 1 call with high-level helpers &amp; auto-rollback on error.</li>
+                    </ul>
+                    <div class="ai-diag-subgrid">
+                      <div class="ai-diag-subchip"><strong>PBR Helpers</strong>30 Presets + 27 Maps</div>
+                      <div class="ai-diag-subchip"><strong>Geometry</strong>Bevel, Loft, SDF, CSG2</div>
+                      <div class="ai-diag-subchip"><strong>External AI</strong>Image &amp; Neural 3D</div>
+                      <div class="ai-diag-subchip"><strong>MiniCAD &amp; Game</strong>CAD, UV, Bake, Rig</div>
+                    </div>
+                  </article>
+
+                  <!-- Connector 2 -> 3 -->
+                  <div class="ai-diag-connector" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 6 15 12 9 18"></polyline></svg>
+                  </div>
+
+                  <!-- Stage 03 -->
+                  <article class="ai-diag-node node-critique" data-layer="critique agent">
+                    <div class="ai-diag-node-top">
+                      <span class="ai-diag-step-pill">03 &bull; Verify</span>
+                      <span class="ai-diag-node-code">Optional Checks</span>
+                    </div>
+                    <h4 class="ai-diag-node-title">Visual Critique &amp; Z-Fight Check</h4>
+                    <ul class="ai-diag-list">
+                      <li>Opt-in <strong>4-View Render Sheet</strong> (Front, Side, 3/4 PBR, Wireframe) + Z-fighting audit.</li>
+                      <li>Dispatches targeted follow-up fixes automatically if silhouette or grounding fail.</li>
+                    </ul>
+                    <div class="ai-diag-tags">
+                      <span class="ai-diag-tag">4-View Sheet</span>
+                      <span class="ai-diag-tag">Z-Fight Check</span>
+                    </div>
+                  </article>
+
+                  <!-- Connector 3 -> 4 -->
+                  <div class="ai-diag-connector" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 6 15 12 9 18"></polyline></svg>
+                  </div>
+
+                  <!-- Stage 04 -->
+                  <article class="ai-diag-node node-commit" data-layer="collab agent">
+                    <div class="ai-diag-node-top">
+                      <span class="ai-diag-step-pill">04 &bull; Commit</span>
+                      <span class="ai-diag-node-code">Babylon.js Scene</span>
+                    </div>
+                    <h4 class="ai-diag-node-title">Clean PBR &amp; Artist Handoff</h4>
+                    <ul class="ai-diag-list">
+                      <li>Double-sided PBR, grounded at <code>Y = 0</code>, world-space UVs, and auto-focused camera.</li>
+                      <li>Commits one atomic <strong>Undo / Redo</strong> record and hands control back to you.</li>
+                    </ul>
+                    <div class="ai-diag-tags">
+                      <span class="ai-diag-tag">Grounded Y = 0</span>
+                      <span class="ai-diag-tag">Undo-Ready</span>
+                    </div>
+                  </article>
+                </div>
+
+                <!-- Inner Self-Correction Loop Indicator -->
+                <div class="ai-diag-self-loop" data-layer="critique agent">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>
+                  <span>Optional Self-Correction Loop (Step 03 &rarr; Step 02): Enabled automatically in <code>Full Studio</code> or on-demand via the Visual Check / Z-Fight Check toggles.</span>
+                </div>
+              </div>
+
+              <!-- COLLABORATIVE CO-CREATION LOOP FOOTER -->
+              <div class="ai-diag-loop-bar" data-layer="human collab critique">
+                <div class="ai-diag-loop-label">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"></path><polyline points="21 3 21 8 16 8"></polyline></svg>
+                  <span>Co-Creation Cycle:</span>
+                </div>
+                <ol class="ai-diag-loop-steps">
+                  <li class="ai-diag-loop-step">1. Pick Pipeline &amp; Prompt</li>
+                  <li class="ai-diag-loop-sep" aria-hidden="true">&rarr;</li>
+                  <li class="ai-diag-loop-step">2. Single-Script or Tool Build</li>
+                  <li class="ai-diag-loop-sep" aria-hidden="true">&rarr;</li>
+                  <li class="ai-diag-loop-step">3. Optional Visual Check</li>
+                  <li class="ai-diag-loop-sep" aria-hidden="true">&rarr;</li>
+                  <li class="ai-diag-loop-step">4. Manual Gizmo / Sculpt / Undo</li>
+                  <li class="ai-diag-loop-sep" aria-hidden="true">&rarr;</li>
+                  <li class="ai-diag-loop-step">5. Iterate Live</li>
+                </ol>
+              </div>
+            </div>
+
+            <figcaption class="ai-diag-caption">
+              <strong>Fast by default, deep when needed:</strong> <code>Script-First</code> builds cohesive PBR scenes in one call for rapid iteration, while <code>Core Tools</code>, <code>Neural 3D</code>, and <code>Full Studio</code> scale up to local LLMs, external neural backends, and automated visual verification.
+            </figcaption>
+          </figure>
+        </div>
+
+        <!-- Compact Human + AI Workflow Highlights (MiniCAD, Game Asset Pipeline, Gaussian Splatting) -->
+        <div id="ai-minicad" style="margin-top: 48px; padding-top: 40px; border-top: 1px solid var(--border-color);">
+          <div class="ai-feature-card-grid">
+            <div class="feature-card">
+              <span class="section-tag" style="margin-bottom: 10px;">MiniCAD Studio</span>
+              <h3 class="card-title">Precision CAD + AI Parametric Tools</h3>
+              <p class="card-desc">
+                Block out parts with Click-on-Face and Push/Pull, then ask the AI to hollow walls (mm), add M2&ndash;M6 hardware holes, align lids with exact clearance, or verify watertight printability &amp; lumber cut lists via <code>cad_*</code> tools.
+              </p>
+              <div class="card-tags">
+                <span class="card-tag">cad_create_part</span>
+                <span class="card-tag">Non-Destructive Recipes</span>
+                <span class="card-tag">3D Print &amp; Cut Lists</span>
+              </div>
+            </div>
+
+            <div class="feature-card" id="ai-game-pipeline">
+              <span class="section-tag" style="margin-bottom: 10px;">Game Asset Pipeline</span>
+              <h3 class="card-title">Sculpt, Retopo, UV, Bake &amp; Auto-Rig</h3>
+              <p class="card-desc">
+                Combine SDF sculpting, Catmull-Clark smoothing, quad-cage retopology, uniform <code>px/m</code> UV unwrapping, Tangent Normal/AO cage baking, and 4-bone humanoid/quadruped auto-rigging&mdash;via prompt or manual studio tools.
+              </p>
+              <div class="card-tags">
+                <span class="card-tag">SDF &amp; Sub-D</span>
+                <span class="card-tag">UV &amp; Cage Bake</span>
+                <span class="card-tag">Auto-Rigging</span>
+              </div>
+            </div>
+
+            <div class="feature-card" id="ai-gaussian-splats">
+              <span class="section-tag" style="margin-bottom: 10px;">Gaussian Splatting</span>
+              <h3 class="card-title">Hybrid 3DGS Scans &amp; Foliage Splats</h3>
+              <p class="card-desc">
+                Clean floaters, crop, and ground imported 3DGS captures or convert polygon canopies into crisp anisotropic foliage/moss splats with <code>modeler_gaussian_splat</code> and <code>modeler_mesh_to_splats</code>.
+              </p>
+              <div class="card-tags">
+                <span class="card-tag">3DGS Cleanup</span>
+                <span class="card-tag">Foliage Splats</span>
+                <span class="card-tag">Hybrid Scenes</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- =========================================================================
+         MULTI-PROTOCOL LLM INTEGRATIONS
+         ========================================================================= -->
+    <section id="llm-integrations" class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-tag">Streamlined AI Settings &amp; Multi-Protocol LLMs</span>
+          <h2 class="section-title">Clear AI Setup. Any Cloud, Local, or Enterprise LLM.</h2>
+          <p class="section-desc">
+            Configure <strong>6 native API protocols</strong>, <strong>26 presets</strong>, and your <strong>Default 3D Pipeline</strong> in one clean dialog (<strong>Settings &rarr; AI</strong>)&mdash;with live auth badges, model discovery, and zero clutter.
+          </p>
+        </div>
+
+        <div class="ai-feature-card-grid" style="margin-bottom: 32px;">
+          <div class="feature-card">
+            <h3 class="card-title">Anthropic Claude Native</h3>
+            <p class="card-desc">
+              Direct browser CORS on <code>/v1/messages</code> with <strong>Prompt Caching</strong>, native tool calls, and base64 Vision.
+            </p>
+            <div class="card-tags"><span class="card-tag">/v1/messages</span><span class="card-tag">Prompt Caching</span></div>
+          </div>
+
+          <div class="feature-card">
+            <h3 class="card-title">Google Gemini Native</h3>
+            <p class="card-desc">
+              Direct <code>:generateContent</code> with <code>thoughtSignature</code> preservation, schema sanitization, and native Vision.
+            </p>
+            <div class="card-tags"><span class="card-tag">:generateContent</span><span class="card-tag">thoughtSignature</span></div>
+          </div>
+
+          <div class="feature-card">
+            <h3 class="card-title">OpenAI Chat &amp; Responses</h3>
+            <p class="card-desc">
+              Supports <code>/v1/chat/completions</code> and <code>/v1/responses</code> with configurable <strong>Reasoning Effort</strong> (o3 / GPT-4.1+).
+            </p>
+            <div class="card-tags"><span class="card-tag">Chat &amp; Responses</span><span class="card-tag">Reasoning Effort</span></div>
+          </div>
+
+          <div class="feature-card">
+            <h3 class="card-title">Ollama Native (100% Offline)</h3>
+            <p class="card-desc">
+              Native <code>/api/chat</code> with configurable <code>num_ctx</code> (8K&ndash;128K) so local models never truncate tool schemas.
+            </p>
+            <div class="card-tags"><span class="card-tag">Custom num_ctx</span><span class="card-tag">100% Offline</span></div>
+          </div>
+
+          <div class="feature-card">
+            <h3 class="card-title">Azure OpenAI &amp; AI Foundry</h3>
+            <p class="card-desc">
+              Enterprise <code>api-key</code> header, configurable <code>api-version</code>, and automatic deployment URL expansion.
+            </p>
+            <div class="card-tags"><span class="card-tag">Enterprise VPC</span><span class="card-tag">AI Foundry</span></div>
+          </div>
+
+          <div class="feature-card">
+            <h3 class="card-title">Gateways, Local Servers &amp; CLI Bridges</h3>
+            <p class="card-desc">
+              1-click presets for OpenRouter, DeepSeek, Groq, xAI, Mistral, oMLX, LM Studio, vLLM, plus zero-key Local CLI Bridges.
+            </p>
+            <div class="card-tags"><span class="card-tag">oMLX / LM Studio</span><span class="card-tag">CLI Bridges</span></div>
+          </div>
+        </div>
+
+        <div class="plugin-section-grid">
+          <div>
+            <span class="section-tag">Streamlined Settings UX</span>
+            <h3 class="section-title" style="font-size: 26px;">Zero Guesswork in Settings &rarr; AI.</h3>
+            <ul class="adapter-list" style="margin-bottom: 16px;">
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span><strong>1-Click Pipeline Cards:</strong> Choose <em>Script-First</em>, <em>Core Tools</em>, <em>Neural 3D</em>, or <em>Full Studio</em> as your default, and override anytime in the Agent panel.</span>
+              </li>
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span><strong>Contextual Controls Only:</strong> Extra fields (Prompt Caching, <code>num_ctx</code>, Reasoning Effort, API Version) appear only for the protocol that uses them.</span>
+              </li>
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span><strong>Unified Local AI &amp; MCP Bridge:</strong> Auto-starts in Desktop builds (<code>localhost:8787</code>) or via <code>npm run ai:bridge</code> for CLI logins &amp; MCP.</span>
+              </li>
+            </ul>
+          </div>
+
+          <div class="code-window">
+            <div class="code-header">
+              <div class="code-dots">
+                <span class="dot dot-red"></span>
+                <span class="dot dot-yellow"></span>
+                <span class="dot dot-green"></span>
+              </div>
+              <span class="code-title">Programmatic AI &amp; Pipeline Config</span>
+              <span style="font-size: 11px; color: var(--accent-hover);">AIAgentEndpointConfig</span>
+            </div>
+            <pre class="code-body"><code><span class="code-cm">// Switch provider &amp; default 3D pipeline via Web Component API</span>
+editor.service.aiAgent.<span class="code-fn">saveConfig</span>({
+  protocol: <span class="code-str">'anthropic'</span>, <span class="code-cm">// 'openai' | 'gemini' | 'ollama_native' | 'azure_openai'</span>
+  pipeline: <span class="code-str">'fast'</span>,      <span class="code-cm">// 'fast' | 'standard' | 'neural' | 'full'</span>
+  baseUrl: <span class="code-str">'https://api.anthropic.com/v1'</span>,
+  apiKey: <span class="code-str">'sk-ant-...'</span>,
+  model: <span class="code-str">'claude-sonnet-4-5'</span>,
+  promptCaching: <span class="code-kw">true</span>
+});</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- =========================================================================
+         LIVE MCP SERVER & MODEL CONTEXT PROTOCOL INTEGRATION
+         ========================================================================= -->
+    <section id="mcp-integration" class="section" style="background: rgba(12, 18, 28, 0.55); border-top: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color);">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-tag">Model Context Protocol (MCP) &bull; Live 3D Viewport Control &bull; Babylon NGE &amp; NME</span>
+          <h2 class="section-title">Drive Mesh Editor Live From Any AI Agent via MCP.</h2>
+          <p class="section-desc">
+            Prompt inside Mesh Editor or connect external MCP clients &mdash; <strong>Antigravity, Claude Desktop, Cursor, VS Code, Claude Code, and Codex</strong> &mdash; to sculpt, build parametric geometry, inspect live viewport screenshots, and iterate on 3D scenes directly from your IDE or chat.
+          </p>
+          <div style="margin-top: 20px; display: flex; flex-direction: column; align-items: center; gap: 10px;">
+            <a href="https://glama.ai/mcp/servers/peer2p/mesheditor" target="_blank" rel="noopener noreferrer" title="Mesh Editor MCP Server on Glama">
+              <img
+                src="https://glama.ai/mcp/servers/peer2p/mesheditor/badge"
+                alt="Mesh Editor MCP server"
+                width="380"
+                height="200"
+                loading="lazy"
+                style="max-width: 100%; height: auto; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.12); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35); display: block;"
+              />
+            </a>
+            <p style="margin: 0; font-size: 13px; color: var(--text-secondary);">
+              Listed on <a href="https://glama.ai/mcp/servers/peer2p/mesheditor" target="_blank" rel="noopener noreferrer" style="color: #58a6ff;">Glama MCP Servers</a> &mdash; browse tools, check the quality score, or test online with <a href="https://glama.ai/mcp/inspector" target="_blank" rel="noopener noreferrer" style="color: #58a6ff;">MCP Inspector</a>.
+            </p>
+          </div>
+        </div>
+
+        <div class="plugin-section-grid" style="gap: 24px; align-items: stretch; margin-bottom: 48px;">
+          <div class="feature-card">
+            <div class="card-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"></rect><circle cx="12" cy="5" r="2"></circle><path d="M12 7v4"></path><line x1="8" y1="16" x2="8" y2="16"></line><line x1="16" y1="16" x2="16" y2="16"></line></svg>
+            </div>
+            <h3 class="card-title">1. Built-In Agent (Mesh Editor &rarr; LLM)</h3>
+            <p class="card-desc">
+              Use the built-in <strong>AI Mesh Agent</strong> inside Mesh Editor. Connect directly to Cloud APIs (Claude, Gemini, OpenAI), local Ollama/LM Studio, or local CLI logins (Copilot, Antigravity, Claude Code, Codex, Gemini CLI) via the Local Bridge &mdash; plus on-demand access to official <code>@babylonjs/mcp-servers</code> (<code>nge</code> &amp; <code>nme</code>).
+            </p>
+            <div class="card-tags">
+              <span class="card-tag">In-App AI Chat</span>
+              <span class="card-tag">26 Provider Presets</span>
+              <span class="card-tag">Babylon NGE &amp; NME</span>
+            </div>
+          </div>
+
+          <div class="feature-card">
+            <div class="card-icon" style="color: #34d399; background: rgba(52, 211, 153, 0.12); border-color: rgba(52, 211, 153, 0.3);">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22v-5"></path><path d="M9 8V2"></path><path d="M15 8V2"></path><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"></path></svg>
+            </div>
+            <h3 class="card-title">2. External MCP Agent (IDE / Chat &rarr; Mesh Editor)</h3>
+            <p class="card-desc">
+              Register Mesh Editor as a <strong>Live MCP Server</strong> in <strong>Antigravity, Claude Desktop, Cursor, VS Code, Claude Code, or Codex</strong>. Prompt from your IDE or chat client and watch all 56+ modeling tools, parametric NGE meshes, and NME shaders execute live in the 3D viewport &mdash; with live PNG viewport screenshots for visual verification.
+            </p>
+            <div class="card-tags">
+              <span class="card-tag">Cursor / Claude / Antigravity</span>
+              <span class="card-tag">56+ Live 3D Tools</span>
+              <span class="card-tag">Live PNG Screenshots</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="plugin-section-grid">
+          <div>
+            <span class="section-tag">Zero Extra Daemons in Desktop Builds</span>
+            <h3 class="section-title" style="font-size: 28px;">Open the Desktop App &mdash; Your MCP Bridge Is Already Live.</h3>
+            <p class="section-desc" style="margin-bottom: 18px;">
+              The Electron Desktop app automatically launches the embedded Local AI &amp; MCP Bridge on <code>localhost:8787</code> on startup. Just register the bundled stdio MCP server in your AI client (or copy the pre-filled config in one click via <strong>Help &rarr; How to Setup AI</strong>).
+            </p>
+            <ul class="adapter-list" style="margin-bottom: 20px;">
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span><strong>56+ Live Modeling Tools:</strong> Discover and invoke every modeling, CSG boolean, bevel, sculpt, UV, PBR material, and rigging action via <code>mesheditor_list_tools</code> &amp; <code>mesheditor_call_tool</code>.</span>
+              </li>
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span><strong>Visual Verification Loop:</strong> Capture live viewport PNG renders with <code>mesheditor_capture_screenshot</code> and inspect scene hierarchy &amp; bounds via <code>mesheditor_get_scene_info</code>.</span>
+              </li>
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span><strong>Parametric NGE, NME &amp; Babylon.js Scripting:</strong> Build procedural node geometries (<code>mesheditor_create_node_geometry</code>), node shaders (<code>mesheditor_create_node_material</code>), or run custom scripts (<code>mesheditor_execute_babylon_code</code>).</span>
+              </li>
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span><strong>Official Babylon MCP Relay &amp; Safe Undo:</strong> Access <code>@babylonjs/mcp-servers</code> (<code>babylon_mcp_list_tools</code> / <code>babylon_mcp_call_tool</code>) and step cleanly with <code>mesheditor_undo</code> &amp; <code>mesheditor_redo</code>.</span>
+              </li>
+            </ul>
+          </div>
+
+          <div class="code-window">
+            <div class="code-header">
+              <div class="code-dots">
+                <span class="dot dot-red"></span>
+                <span class="dot dot-yellow"></span>
+                <span class="dot dot-green"></span>
+              </div>
+              <span class="code-title">mcp_config.json</span>
+              <span style="font-size: 11px; color: #34d399;">stdio JSON-RPC 2.0</span>
+            </div>
+            <pre class="code-body"><code>{
+  <span class="code-str">"mcpServers"</span>: {
+    <span class="code-str">"mesheditor"</span>: {
+      <span class="code-str">"command"</span>: <span class="code-str">"node"</span>,
+      <span class="code-str">"args"</span>: [
+        <span class="code-str">"/path/to/mesheditor/scripts/mesheditor-mcp-server.js"</span>
+      ]
+    }
+  }
+}
+
+<span class="code-cm">// Desktop App (macOS / Windows / Linux):</span>
+<span class="code-cm">//   1. Launch Mesh Editor Desktop (auto-starts Bridge on localhost:8787)</span>
+<span class="code-cm">//   2. Open Help -&gt; How to Setup AI -&gt; 1-Click Copy MCP Config</span>
+<span class="code-cm">//   3. Paste into Antigravity, Claude Desktop, Cursor, VS Code, or Codex</span>
+<span class="code-cm">//</span>
+<span class="code-cm">// Browser / Dev Mode:</span>
+<span class="code-cm">//   $ npm run dev   (or npm run ai:bridge)</span>
+<span class="code-cm">//   Auto-probes http://localhost:8787 and http://localhost:8080</span></code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- =========================================================================
+         EXTERNAL IMAGE & NEURAL 3D GENERATORS ARCHITECTURE
+         ========================================================================= -->
+    <section id="neural-3d" class="section" style="background: rgba(16, 21, 30, 0.32);">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-tag">External Generators &bull; Local &amp; Cloud</span>
+          <h2 class="section-title">How External Image &amp; Neural 3D Generators Plug In.</h2>
+          <p class="section-desc">
+            Combine deterministic Babylon.js modeling with your own local or cloud <strong>Image Generators</strong> (for 4-map PBR textures) and <strong>Neural 3D Generators</strong> (for organic meshes). Configure them once in Settings&mdash;the AI Agent and Studio UI route requests automatically.
+          </p>
+        </div>
+
+        <!-- External Image & Neural 3D Integration Diagram (same style as #aiPipelineDiagram) -->
+        <div class="ai-showcase-box" style="margin-bottom: 40px;">
+          <figure class="ai-pipeline-diagram" id="externalGeneratorsDiagram" data-focus="all" aria-labelledby="extGenDiagramTitle">
+            <div class="ai-diag-header">
+              <div class="ai-diag-header-left">
+                <div class="hero-window-dots" aria-hidden="true">
+                  <span class="dot dot-red"></span>
+                  <span class="dot dot-yellow"></span>
+                  <span class="dot dot-green"></span>
+                </div>
+                <span class="ai-diag-title" id="extGenDiagramTitle">External Image &amp; Neural 3D Generator Integration</span>
+              </div>
+
+              <div class="ai-diag-filters" role="group" aria-label="Highlight generator layer">
+                <button type="button" class="ai-diag-filter active" data-diagram-focus="all" aria-pressed="true">Full Flow</button>
+                <button type="button" class="ai-diag-filter" data-diagram-focus="image" aria-pressed="false">Image &amp; PBR</button>
+                <button type="button" class="ai-diag-filter" data-diagram-focus="neural" aria-pressed="false">Neural 3D</button>
+                <button type="button" class="ai-diag-filter" data-diagram-focus="routing" aria-pressed="false">Local / Cloud Routing</button>
+                <button type="button" class="ai-diag-filter" data-diagram-focus="scene" aria-pressed="false">Babylon.js Scene</button>
+              </div>
+            </div>
+
+            <div class="ai-diag-canvas">
+              <!-- SWIMLANE 1: TRIGGERS INSIDE MESH EDITOR -->
+              <div class="ai-diag-lane lane-human">
+                <div class="ai-diag-lane-head">
+                  <h3 class="ai-diag-lane-title">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#56d364" stroke-width="2" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                    <span>Mesh Editor Triggers (AI Agent &amp; Studio UI)</span>
+                  </h3>
+                  <span class="ai-diag-lane-badge badge-human">Script-First &bull; Core Tools &bull; Neural 3D &bull; Manual UI</span>
+                </div>
+
+                <div class="ai-diag-human-grid">
+                  <!-- Trigger 1: Image / PBR -->
+                  <article class="ai-diag-node node-human" data-layer="image">
+                    <div class="ai-diag-node-top">
+                      <span class="ai-diag-step-pill">Texture Trigger</span>
+                      <span class="ai-diag-node-code">generatePBRTexture()</span>
+                    </div>
+                    <h4 class="ai-diag-node-title">AI Agent or AI Texture Studio</h4>
+                    <ul class="ai-diag-list">
+                      <li>Triggered inline from <code>Script-First</code> scripts, <code>modeler_generate_texture</code>, or the <strong>AI Texture Studio</strong> dialog.</li>
+                      <li>Sends surface-only prompts + material preset hints to <code>ExternalImageGeneratorService</code>.</li>
+                    </ul>
+                    <div class="ai-diag-tags">
+                      <span class="ai-diag-tag">backend: 'auto'</span>
+                      <span class="ai-diag-tag">Offline Fallback</span>
+                    </div>
+                  </article>
+
+                  <!-- Trigger 2: Neural 3D -->
+                  <article class="ai-diag-node node-human" data-layer="neural">
+                    <div class="ai-diag-node-top">
+                      <span class="ai-diag-step-pill">3D Mesh Trigger</span>
+                      <span class="ai-diag-node-code">modeler_generate_neural_mesh</span>
+                    </div>
+                    <h4 class="ai-diag-node-title">Photo-to-3D &amp; Organic Subtask Delegation</h4>
+                    <ul class="ai-diag-list">
+                      <li><code>Neural 3D</code> pipeline routes reference photos or organic prompts straight to your enabled 3D server.</li>
+                      <li>Hybrid runs build architectural bases procedurally and delegate only statues/creatures to Neural 3D.</li>
+                    </ul>
+                    <div class="ai-diag-tags">
+                      <span class="ai-diag-tag">provider: 'auto'</span>
+                      <span class="ai-diag-tag">Image &amp; Text-to-3D</span>
+                    </div>
+                  </article>
+                </div>
+              </div>
+
+              <!-- ROUTING BRIDGES -->
+              <div class="ai-diag-bridges">
+                <div class="ai-diag-bridge bridge-down" data-layer="routing image neural">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="12" y1="4" x2="12" y2="19"></line><polyline points="6 13 12 19 18 13"></polyline></svg>
+                  <span>Local Private Route: Local AI Bridge (<code>:8787</code>) &rarr; Draw Things, SD WebUI, ComfyUI, oMLX (<code>:8000</code>), FastAPI / Gradio</span>
+                </div>
+                <div class="ai-diag-bridge bridge-up" data-layer="routing image neural">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="12" y1="20" x2="12" y2="5"></line><polyline points="6 11 12 5 18 11"></polyline></svg>
+                  <span>Cloud Direct / BYO-Key Route: Pollinations.ai (Free), Google Imagen 3, OpenAI DALL-E, Fal.ai, Replicate, Custom REST</span>
+                </div>
+              </div>
+
+              <!-- SWIMLANE 2: EXTERNAL BACKENDS & POST-PROCESSING -->
+              <div class="ai-diag-lane lane-agent">
+                <div class="ai-diag-lane-head">
+                  <h3 class="ai-diag-lane-title">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#79c0ff" stroke-width="2" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
+                    <span>External Backends &amp; Automatic Babylon.js Post-Processing</span>
+                  </h3>
+                  <span class="ai-diag-lane-badge badge-agent">Zero Vendor Lock-In &bull; Client-Side Synthesis</span>
+                </div>
+
+                <div class="ai-diag-pipeline-grid">
+                  <!-- Stage 01: Image Backends -->
+                  <article class="ai-diag-node node-context" data-layer="image routing">
+                    <div class="ai-diag-node-top">
+                      <span class="ai-diag-step-pill">01 &bull; Image Gen</span>
+                      <span class="ai-diag-node-code">8 Backends</span>
+                    </div>
+                    <h4 class="ai-diag-node-title">External Image Generators</h4>
+                    <div class="ai-diag-subgrid">
+                      <div class="ai-diag-subchip"><strong>Local GPU</strong>Draw Things, SD WebUI, ComfyUI</div>
+                      <div class="ai-diag-subchip"><strong>Cloud AI</strong>Imagen 3, DALL-E, Fal, Replicate</div>
+                      <div class="ai-diag-subchip"><strong>Zero-Config</strong>Pollinations.ai (Free)</div>
+                      <div class="ai-diag-subchip"><strong>Custom</strong>OpenAI / REST Endpoint</div>
+                    </div>
+                  </article>
+
+                  <div class="ai-diag-connector" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 6 15 12 9 18"></polyline></svg>
+                  </div>
+
+                  <!-- Stage 02: 4-Map PBR Synthesis -->
+                  <article class="ai-diag-node node-tools" data-layer="image scene">
+                    <div class="ai-diag-node-top">
+                      <span class="ai-diag-step-pill">02 &bull; 4-Map PBR</span>
+                      <span class="ai-diag-node-code">Client-Side</span>
+                    </div>
+                    <h4 class="ai-diag-node-title">De-Lit PBR Synthesis</h4>
+                    <ul class="ai-diag-list">
+                      <li>Auto de-lights Albedo to PBR-safe <code>[30..240]</code> sRGB (no double shadows).</li>
+                      <li>Synthesizes Sobel Tangent <strong>Normal</strong>, <strong>ORM Roughness</strong> &amp; <strong>Cavity AO</strong> maps locally.</li>
+                    </ul>
+                    <div class="ai-diag-tags">
+                      <span class="ai-diag-tag">30 Presets</span>
+                      <span class="ai-diag-tag">GPU Dedup</span>
+                    </div>
+                  </article>
+
+                  <div class="ai-diag-connector" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 6 15 12 9 18"></polyline></svg>
+                  </div>
+
+                  <!-- Stage 03: Neural 3D Backends -->
+                  <article class="ai-diag-node node-critique" data-layer="neural routing">
+                    <div class="ai-diag-node-top">
+                      <span class="ai-diag-step-pill">03 &bull; Neural 3D</span>
+                      <span class="ai-diag-node-code">GLB / OBJ / STL</span>
+                    </div>
+                    <h4 class="ai-diag-node-title">External Neural 3D Servers</h4>
+                    <div class="ai-diag-subgrid">
+                      <div class="ai-diag-subchip"><strong>TRELLIS 2</strong>SLAT Image &amp; Text-to-3D</div>
+                      <div class="ai-diag-subchip"><strong>Hunyuan3D</strong>Fast UV-Textured GLB</div>
+                      <div class="ai-diag-subchip"><strong>Hi3D V1&ndash;V3</strong>2K Watertight Print</div>
+                      <div class="ai-diag-subchip"><strong>Protocols</strong>oMLX, FastAPI, Gradio, Fal</div>
+                    </div>
+                  </article>
+
+                  <div class="ai-diag-connector" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 6 15 12 9 18"></polyline></svg>
+                  </div>
+
+                  <!-- Stage 04: Babylon Scene Integration -->
+                  <article class="ai-diag-node node-commit" data-layer="scene image neural">
+                    <div class="ai-diag-node-top">
+                      <span class="ai-diag-step-pill">04 &bull; Scene Fit</span>
+                      <span class="ai-diag-node-code">Babylon.js</span>
+                    </div>
+                    <h4 class="ai-diag-node-title">Auto-Fit, Retopo &amp; Live Scene</h4>
+                    <ul class="ai-diag-list">
+                      <li>Auto-scales to <code>targetHeight</code>, grounds at <code>Y = 0</code>, and applies QEM Retopo (or keeps 2K print detail).</li>
+                      <li>Binds PBR materials with world-space UVs &amp; commits one atomic <strong>Undo</strong> step.</li>
+                    </ul>
+                    <div class="ai-diag-tags">
+                      <span class="ai-diag-tag">Y = 0 Grounded</span>
+                      <span class="ai-diag-tag">Atomic Undo</span>
+                    </div>
+                  </article>
+                </div>
+              </div>
+
+              <!-- FOOTER SUMMARY BAR -->
+              <div class="ai-diag-loop-bar" data-layer="image neural scene">
+                <div class="ai-diag-loop-label">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5z"></path><path d="M2 17l10 5 10-5"></path></svg>
+                  <span>Seamless Fallback:</span>
+                </div>
+                <ol class="ai-diag-loop-steps">
+                  <li class="ai-diag-loop-step">Local Server First (oMLX / Draw Things / ComfyUI)</li>
+                  <li class="ai-diag-loop-sep" aria-hidden="true">&rarr;</li>
+                  <li class="ai-diag-loop-step">Configured Cloud Key (Imagen / Fal / OpenAI)</li>
+                  <li class="ai-diag-loop-sep" aria-hidden="true">&rarr;</li>
+                  <li class="ai-diag-loop-step">Built-In 27-Pattern Procedural PBR Offline</li>
+                </ol>
+              </div>
+            </div>
+
+            <figcaption class="ai-diag-caption">
+              <strong>Unified External Integration:</strong> External image and 3D backends never bypass Mesh Editor&rsquo;s quality guardrails&mdash;every generated texture is de-lit into a 4-map PBR set, and every neural mesh is auto-scaled, grounded, optionally retopologized, and immediately editable with Babylon.js tools.
+            </figcaption>
+          </figure>
+        </div>
+
+        <div class="ai-feature-card-grid" id="ai-textures">
+          <!-- Generator 1: TRELLIS 2 -->
+          <div class="feature-card">
+            <h3 class="card-title">TRELLIS 2 &amp; Hunyuan3D</h3>
+            <p class="card-desc">
+              Run <strong>TRELLIS 2</strong> (clean SLAT topology) or <strong>Hunyuan3D 2.0/2.5</strong> (fast UV-textured GLBs) locally via <strong>oMLX</strong> on Apple Silicon, FastAPI, Gradio, or cloud endpoints for photorealistic organic assets.
+            </p>
+            <div class="card-tags">
+              <span class="card-tag">SLAT &amp; UV GLB</span>
+              <span class="card-tag">oMLX / Gradio / Cloud</span>
+            </div>
+          </div>
+
+          <!-- Generator 2: Hi3D -->
+          <div class="feature-card">
+            <h3 class="card-title">Hi3D (V1.0 &ndash; V3.0) for 3D Printing</h3>
+            <p class="card-desc">
+              Generates high-resolution <strong>2K watertight manifold meshes</strong> (<code>resolutionMode: '2k_print'</code>) ready for direct STL/OBJ export to 3D printing slicers without decimation loss.
+            </p>
+            <div class="card-tags">
+              <span class="card-tag">2K Watertight</span>
+              <span class="card-tag">Print-Ready STL</span>
+            </div>
+          </div>
+
+          <!-- Generator 3: AI Texture & 4-Map PBR -->
+          <div class="feature-card">
+            <h3 class="card-title">AI Texture &amp; 4-Map PBR Engine</h3>
+            <p class="card-desc">
+              Synthesizes de-lit Albedo, Sobel Normal, ORM Roughness, and Cavity AO via <strong>Draw Things</strong>, <strong>ComfyUI</strong>, <strong>Imagen 3</strong>, or <strong>Pollinations.ai</strong>&mdash;backed by <strong>30 canonical presets</strong>, GPU deduplication, and per-facet <code>MultiMaterial</code> mapping.
+            </p>
+            <div class="card-tags">
+              <span class="card-tag">30 PBR Presets</span>
+              <span class="card-tag">Draw Things / Imagen 3</span>
+              <span class="card-tag">Per-Facet UVs</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+    <section class="subpage-next-cta">
+      <div class="container">
+        <div class="subpage-next-box">
+          <div>
+            <h2>Self-host for your team or embed via SDK?</h2>
+            <p>See solo vs. private VPC architecture, Docker self-hosting, and the embeddable <code>&lt;mesh-editor&gt;</code> Web Component.</p>
+          </div>
+          <div class="subpage-next-actions">
+            <a href="./app.html" class="btn btn-primary">Launch Mesh Editor</a>
+            <a href="developers.html" class="btn btn-secondary">Deploy &amp; SDK &rarr;</a>
+            <a href="features.html" class="btn btn-secondary">Studio &amp; Formats &rarr;</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =========================================================================
+       FOOTER
+       ========================================================================= -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <img src="app-icon.svg" alt="Mesh Editor Icon" style="width: 28px; height: 28px;">
+          <span style="font-size: 16px; font-weight: 700; color: var(--text-primary);">Mesh Editor</span>
+        </div>
+        <div class="footer-links">
+          <a href="index.html" class="nav-link">Overview</a>
+          <a href="features.html" class="nav-link">Studio &amp; Formats</a>
+          <a href="ai-mcp.html" class="nav-link">AI &amp; MCP</a>
+          <a href="developers.html" class="nav-link">Deploy &amp; SDK</a>
+          <a href="roadmap.html" class="nav-link">Roadmap</a>
+          <a href="https://www.youtube.com/@mesh-editor" target="_blank" rel="noopener noreferrer" class="nav-link">YouTube</a>
+          <a href="https://peer2p.itch.io/mesh-editor" target="_blank" rel="noopener noreferrer" class="nav-link">itch.io</a>
+          <a href="https://gamejolt.com/games/mesh-editor/1122865" target="_blank" rel="noopener noreferrer" class="nav-link">Game Jolt</a>
+          <a href="https://www.producthunt.com/products/mesh-editor?embed=true&amp;utm_source=embed&amp;utm_medium=post_embed" target="_blank" rel="noopener noreferrer" class="nav-link">Product Hunt</a>
+          <a href="https://devhunt.org/tool/mesh-editor" target="_blank" rel="noopener noreferrer" class="nav-link">DevHunt</a>
+          <a href="https://www.webcomponents.org/element/mesheditor" target="_blank" rel="noopener noreferrer" class="nav-link">webcomponents.org</a>
+          <a href="https://origintech.live/products/mesh-editor" target="_blank" rel="noopener noreferrer" class="nav-link">Origin Tech</a>
+          <a href="https://github.com/peer2p/mesheditor" target="_blank" rel="noopener noreferrer" class="nav-link">GitHub</a>
+        </div>
+      </div>
+      <div class="footer-copy">
+        <span>&copy; 2026 Daniel Peer. Released under Apache 2.0 License.</span>
+        <span>Made with ❤️ and <a href="https://www.babylonjs.com/" target="_blank" rel="noopener noreferrer">Babylon.js</a></span>
+      </div>
+    </div>
+  </footer>
+  <script>
+    // Interactive layer highlighting for all AI & Generator Architecture Diagrams
+    (function initAiPipelineDiagrams() {
+      const diagrams = document.querySelectorAll('.ai-pipeline-diagram');
+      diagrams.forEach((diagram) => {
+        const filterButtons = diagram.querySelectorAll('.ai-diag-filter');
+        filterButtons.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const focus = btn.getAttribute('data-diagram-focus') || 'all';
+            diagram.setAttribute('data-focus', focus);
+            filterButtons.forEach((other) => {
+              const isActive = other === btn;
+              other.classList.toggle('active', isActive);
+              other.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+            });
+          });
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

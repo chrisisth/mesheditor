@@ -8,6 +8,7 @@
 [![Docker (GHCR)](https://img.shields.io/badge/Docker-ghcr.io%2Fpeer2p%2Fmesheditor-2496ED?logo=docker&logoColor=white)](https://github.com/peer2p/mesheditor/pkgs/container/mesheditor)
 [![Touch & Mobile](https://img.shields.io/badge/Touch%20%26%20Mobile-iPad%20%7C%20iPhone%20%7C%20Android-2ea043)](README.md#touch--mobile-controls)
 [![Published on webcomponents.org](https://img.shields.io/badge/webcomponents.org-published-blue.svg)](https://www.webcomponents.org/element/mesheditor)
+[![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/peer2p/mesheditor)
 
 A modular 3D model studio and mesh manipulation workbench built with **TypeScript** and **Babylon.js 9.x**. Engineered from the ground up to function across **Desktop, Tablet & Mobile Touch Devices** and multiple deployment targets through a decoupled **Platform Adapter Architecture**:
 
@@ -163,51 +164,51 @@ mesheditor/
 
 Mesh Editor works out of the box on touch devices (iPad, iPhone, Android tablets and phones, and touch laptops) with zero keyboard required:
 
-| Gesture / Control | Action | Description |
-| :--- | :--- | :--- |
-| **1-Finger Tap** | Select / Manipulate | Select mesh, facet, vertex, or drag 3D transform gizmo handles |
-| **1-Finger Drag** | Orbit Camera | Smoothly orbit around the scene target (or draw a selection rectangle in *Box Select* mode) |
-| **2-Finger Pinch & Drag** | Zoom & Pan | Pinch in/out to zoom and drag with two fingers to pan the camera |
-| **Touch Viewport Bar** | Keyboard-Free Modifiers | Bottom-left floating bar on touch & compact (`≤ 1024px`) viewports for switching *Orbit / Box Select*, *+Select* (multi-select), *Snap*, and *Focus* |
-| **Keyboard-Free Tools** | Full Tool Parity | Tap-to-place toggles for 3D Text & Path Extrusion, Stamp/Erase mode in Decal Painter, pointer/pinch support in the 2D Path Extrusion Studio canvas, and `Duplicate` in the Actions menu |
-| **Compact Responsive UI** | Auto-Minimized Outliner | Automatically starts with *Scene Objects* minimized on viewports `≤ 1024px` wide and adapts panels & toolbars for tablets and phones |
+| Gesture / Control         | Action                  | Description                                                                                                                                                                             |
+| :------------------------ | :---------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **1-Finger Tap**          | Select / Manipulate     | Select mesh, facet, vertex, or drag 3D transform gizmo handles                                                                                                                          |
+| **1-Finger Drag**         | Orbit Camera            | Smoothly orbit around the scene target (or draw a selection rectangle in _Box Select_ mode)                                                                                             |
+| **2-Finger Pinch & Drag** | Zoom & Pan              | Pinch in/out to zoom and drag with two fingers to pan the camera                                                                                                                        |
+| **Touch Viewport Bar**    | Keyboard-Free Modifiers | Bottom-left floating bar on touch & compact (`≤ 1024px`) viewports for switching _Orbit / Box Select_, _+Select_ (multi-select), _Snap_, and _Focus_                                    |
+| **Keyboard-Free Tools**   | Full Tool Parity        | Tap-to-place toggles for 3D Text & Path Extrusion, Stamp/Erase mode in Decal Painter, pointer/pinch support in the 2D Path Extrusion Studio canvas, and `Duplicate` in the Actions menu |
+| **Compact Responsive UI** | Auto-Minimized Outliner | Automatically starts with _Scene Objects_ minimized on viewports `≤ 1024px` wide and adapts panels & toolbars for tablets and phones                                                    |
 
 ### Mouse Controls
 
-| Action | Control | Description |
-| :--- | :--- | :--- |
-| **Orbit Camera** | `Right Click + Drag` | Free look and orbital rotation around the scene or target |
-| **Pan Camera** | `Middle Click + Drag` | Pan camera view horizontally and vertically |
-| **Select / Manipulate** | `Left Click` | Select mesh, pick vertices/facets, or drag gizmo handles |
-| **Zoom View** | `Mouse Wheel` | Smooth forward and backward camera zoom |
+| Action                  | Control               | Description                                               |
+| :---------------------- | :-------------------- | :-------------------------------------------------------- |
+| **Orbit Camera**        | `Right Click + Drag`  | Free look and orbital rotation around the scene or target |
+| **Pan Camera**          | `Middle Click + Drag` | Pan camera view horizontally and vertically               |
+| **Select / Manipulate** | `Left Click`          | Select mesh, pick vertices/facets, or drag gizmo handles  |
+| **Zoom View**           | `Mouse Wheel`         | Smooth forward and backward camera zoom                   |
 
 ### Keyboard Navigation
 
-| Key | Action |
-| :--- | :--- |
-| **W / Up Arrow** | Move camera forward |
-| **S / Down Arrow** | Move camera backward |
-| **A / Left Arrow** | Move camera left (strafe) |
+| Key                 | Action                     |
+| :------------------ | :------------------------- |
+| **W / Up Arrow**    | Move camera forward        |
+| **S / Down Arrow**  | Move camera backward       |
+| **A / Left Arrow**  | Move camera left (strafe)  |
 | **D / Right Arrow** | Move camera right (strafe) |
 
 ### Transformation Gizmos & Editing Shortcuts
 
-| Key Shortcut | Tool / Action | Description |
-| :--- | :--- | :--- |
-| **M** | Move Gizmo | Activates 3D translation gizmo |
-| **E** | Rotate Gizmo | Activates 3D rotation gizmo |
-| **R** | Scale Gizmo | Activates 3D uniform & axis scale gizmo |
-| **B** | Bounds Gizmo | Activates bounding-box sizing handles |
-| **F** | Focus View | Centers and focuses camera on selected mesh |
-| **Del / Backspace** | Delete | Removes selected mesh, group, or hierarchy node |
-| **⌘Z / Ctrl+Z** | Undo | Reverts last transformation, creation, or CSG operation |
-| **⇧⌘Z / Ctrl+Y** | Redo | Re-applies undone operation |
-| **⌘G / Ctrl+G** | Group | Groups selected meshes under a new parent transform |
-| **⇧⌘G / Ctrl+Shift+G** | Ungroup | Dissolves group and restores world transforms |
-| **⌘C / Ctrl+C** | Copy | Copies selected mesh to clipboard |
-| **⌘V / Ctrl+V** | Paste | Pastes copied mesh at cursor or scene origin |
-| **⌘D / Ctrl+D** | Duplicate | Duplicates selected mesh in place |
-| **Esc** | Cancel / Close | Cancels active Pick & Place mode or closes open popups |
+| Key Shortcut           | Tool / Action  | Description                                             |
+| :--------------------- | :------------- | :------------------------------------------------------ |
+| **M**                  | Move Gizmo     | Activates 3D translation gizmo                          |
+| **E**                  | Rotate Gizmo   | Activates 3D rotation gizmo                             |
+| **R**                  | Scale Gizmo    | Activates 3D uniform & axis scale gizmo                 |
+| **B**                  | Bounds Gizmo   | Activates bounding-box sizing handles                   |
+| **F**                  | Focus View     | Centers and focuses camera on selected mesh             |
+| **Del / Backspace**    | Delete         | Removes selected mesh, group, or hierarchy node         |
+| **⌘Z / Ctrl+Z**        | Undo           | Reverts last transformation, creation, or CSG operation |
+| **⇧⌘Z / Ctrl+Y**       | Redo           | Re-applies undone operation                             |
+| **⌘G / Ctrl+G**        | Group          | Groups selected meshes under a new parent transform     |
+| **⇧⌘G / Ctrl+Shift+G** | Ungroup        | Dissolves group and restores world transforms           |
+| **⌘C / Ctrl+C**        | Copy           | Copies selected mesh to clipboard                       |
+| **⌘V / Ctrl+V**        | Paste          | Pastes copied mesh at cursor or scene origin            |
+| **⌘D / Ctrl+D**        | Duplicate      | Duplicates selected mesh in place                       |
+| **Esc**                | Cancel / Close | Cancels active Pick & Place mode or closes open popups  |
 
 ---
 
@@ -219,29 +220,29 @@ The Mesh Editor employs a **Decentralized Modular Tool Architecture**. Rather th
 
 The editor ships with **21 decentralized editor tools** located in [`src/tools/editor/`](src/tools/editor/):
 
-| Tool Class | View Template | Category | Description |
-| :--- | :--- | :--- | :--- |
-| **`OutlinerEditorTool`** | `OutlinerEditorTool.ejs` | `Generic` | Hierarchical scene tree with nesting, search filter, visibility toggle, and deletion |
-| **`CreatePrimitiveEditorTool`** | `CreatePrimitiveEditorTool.ejs` | `Creation` | Parametric primitives (Box, Sphere, Cylinder, Capsule, Torus, Plane, Ground, Polyhedron) |
-| **`CSGEditorTool`** | `CSGEditorTool.ejs` | `Creation` | Real-time boolean operations (Union, Subtract, Intersect) powered by Babylon CSG2 |
-| **`FacetEditorTool`** | `FacetEditorTool.ejs` | `Creation` | Sub-mesh editing: triangular facet selection, extrude, inset, arc, cut-through, normal flipping |
-| **`SculptEditorTool`** | `SculptEditorTool.ejs` | `Creation` | Dynamic topology sculpting brushes (Grab, Clay, Smooth, Inflate, Flatten, Crease) |
-| **`VoxelPainterEditorTool`** | `VoxelPainterEditorTool.ejs` | `Creation` | 3D voxel placement/erasing, color palettes, custom meshing, and texture atlas generation |
-| **`PathExtrusionEditorTool`** | `PathExtrusionEditorTool.ejs` | `Creation` | Extrudes 2D profiles (circle, star, rectangle, n-gon) along 3D Catmull-Rom & linear splines |
-| **`AIAgentEditorTool`** | `AIAgentEditorTool.ejs` | `Creation` | Multi-turn AI assistant with SSE streaming, tool-calling execution, and prompt examples |
-| **`MeshPropertiesEditorTool`** | `MeshPropertiesEditorTool.ejs` | `Generic` | Precise transform inputs, origin recentering, snap-to-ground ($Y \ge 0$), and transform baking |
-| **`MaterialEditorTool`** | `MaterialEditorTool.ejs` | `Materials` | PBR material authoring (albedo, roughness, metallic, emissive, UV scale/offset, planar mapping) |
-| **`UVUnwrapEditorTool`** | `UVUnwrapEditorTool.ejs` | `Materials` | Conformal UV unwrapping (LSCM / ABF), seam marking, and UV island layout |
-| **`BakingEditorTool`** | `BakingEditorTool.ejs` | `Materials` | Texture baker for high-to-low poly normal maps, ambient occlusion, and diffuse baking |
-| **`TextureOptimizerEditorTool`** | `TextureOptimizerEditorTool.ejs` | `Optimization` | Interactive WebP texture conversion, downsampling, and VRAM footprint inspector |
-| **`CompressModelEditorTool`** | `CompressModelEditorTool.ejs` | `Optimization` | Geometry decimation (QEM), WebP compression, and optimized GLB export |
-| **`SceneEnvironmentEditorTool`** | `SceneEnvironmentEditorTool.ejs` | `Generic` | Skybox, HDR environment lighting, ground grid customization, directional lights, and FOV |
-| **`AnimationPlayerEditorTool`** | `AnimationPlayerEditorTool.ejs` | `Generic` | Timeline scrubber, playback controls, animation group selector, and bone inspection |
-| **`RiggingEditorTool`** | `RiggingEditorTool.ejs` | `Characters` | Skeletal bone generation, joint hierarchy, and interactive vertex weight painting |
-| **`AITextureEditorTool`** | `AITextureEditorTool.ejs` | `Materials` | AI-assisted procedural and neural texture generation with seamless tiling synthesis |
-| **`TextMeshEditorTool`** | `TextMeshEditorTool.ejs` | `Creation` | 3D extruded vector text generation using typeface JSON fonts |
-| **`DecalEditorTool`** | `DecalEditorTool.ejs` | `Creation` | Decal stamp projection onto arbitrary 3D mesh surfaces with orientation and size controls |
-| **`HeightmapEditorTool`** | `HeightmapEditorTool.ejs` | `Creation` | Grayscale heightmap & RGB mixmap 2-tab paint editor, 3-texture `TerrainMaterial` splatting, and `GroundMesh` generation |
+| Tool Class                       | View Template                    | Category       | Description                                                                                                             |
+| :------------------------------- | :------------------------------- | :------------- | :---------------------------------------------------------------------------------------------------------------------- |
+| **`OutlinerEditorTool`**         | `OutlinerEditorTool.ejs`         | `Generic`      | Hierarchical scene tree with nesting, search filter, visibility toggle, and deletion                                    |
+| **`CreatePrimitiveEditorTool`**  | `CreatePrimitiveEditorTool.ejs`  | `Creation`     | Parametric primitives (Box, Sphere, Cylinder, Capsule, Torus, Plane, Ground, Polyhedron)                                |
+| **`CSGEditorTool`**              | `CSGEditorTool.ejs`              | `Creation`     | Real-time boolean operations (Union, Subtract, Intersect) powered by Babylon CSG2                                       |
+| **`FacetEditorTool`**            | `FacetEditorTool.ejs`            | `Creation`     | Sub-mesh editing: triangular facet selection, extrude, inset, arc, cut-through, normal flipping                         |
+| **`SculptEditorTool`**           | `SculptEditorTool.ejs`           | `Creation`     | Dynamic topology sculpting brushes (Grab, Clay, Smooth, Inflate, Flatten, Crease)                                       |
+| **`VoxelPainterEditorTool`**     | `VoxelPainterEditorTool.ejs`     | `Creation`     | 3D voxel placement/erasing, color palettes, custom meshing, and texture atlas generation                                |
+| **`PathExtrusionEditorTool`**    | `PathExtrusionEditorTool.ejs`    | `Creation`     | Extrudes 2D profiles (circle, star, rectangle, n-gon) along 3D Catmull-Rom & linear splines                             |
+| **`AIAgentEditorTool`**          | `AIAgentEditorTool.ejs`          | `Creation`     | Multi-turn AI assistant with SSE streaming, tool-calling execution, and prompt examples                                 |
+| **`MeshPropertiesEditorTool`**   | `MeshPropertiesEditorTool.ejs`   | `Generic`      | Precise transform inputs, origin recentering, snap-to-ground ($Y \ge 0$), and transform baking                          |
+| **`MaterialEditorTool`**         | `MaterialEditorTool.ejs`         | `Materials`    | PBR material authoring (albedo, roughness, metallic, emissive, UV scale/offset, planar mapping)                         |
+| **`UVUnwrapEditorTool`**         | `UVUnwrapEditorTool.ejs`         | `Materials`    | Conformal UV unwrapping (LSCM / ABF), seam marking, and UV island layout                                                |
+| **`BakingEditorTool`**           | `BakingEditorTool.ejs`           | `Materials`    | Texture baker for high-to-low poly normal maps, ambient occlusion, and diffuse baking                                   |
+| **`TextureOptimizerEditorTool`** | `TextureOptimizerEditorTool.ejs` | `Optimization` | Interactive WebP texture conversion, downsampling, and VRAM footprint inspector                                         |
+| **`CompressModelEditorTool`**    | `CompressModelEditorTool.ejs`    | `Optimization` | Geometry decimation (QEM), WebP compression, and optimized GLB export                                                   |
+| **`SceneEnvironmentEditorTool`** | `SceneEnvironmentEditorTool.ejs` | `Generic`      | Skybox, HDR environment lighting, ground grid customization, directional lights, and FOV                                |
+| **`AnimationPlayerEditorTool`**  | `AnimationPlayerEditorTool.ejs`  | `Generic`      | Timeline scrubber, playback controls, animation group selector, and bone inspection                                     |
+| **`RiggingEditorTool`**          | `RiggingEditorTool.ejs`          | `Characters`   | Skeletal bone generation, joint hierarchy, and interactive vertex weight painting                                       |
+| **`AITextureEditorTool`**        | `AITextureEditorTool.ejs`        | `Materials`    | AI-assisted procedural and neural texture generation with seamless tiling synthesis                                     |
+| **`TextMeshEditorTool`**         | `TextMeshEditorTool.ejs`         | `Creation`     | 3D extruded vector text generation using typeface JSON fonts                                                            |
+| **`DecalEditorTool`**            | `DecalEditorTool.ejs`            | `Creation`     | Decal stamp projection onto arbitrary 3D mesh surfaces with orientation and size controls                               |
+| **`HeightmapEditorTool`**        | `HeightmapEditorTool.ejs`        | `Creation`     | Grayscale heightmap & RGB mixmap 2-tab paint editor, 3-texture `TerrainMaterial` splatting, and `GroundMesh` generation |
 
 ### Architectural Guidelines for Editor Tools
 
@@ -261,23 +262,51 @@ Follow this step-by-step checklist to build and register a new tool:
 Create `src/tools/editor/MyCustomEditorTool.ejs`:
 
 ```html
-<div id="dialog-my-custom-tool" class="floating-dialog" style="top: 100px; left: 348px; width: 340px; display: none">
+<div
+  id="dialog-my-custom-tool"
+  class="floating-dialog"
+  style="top: 100px; left: 348px; width: 340px; display: none"
+>
   <div class="dialog-header">
-    <span class="dialog-title"><i class="app-icon" data-lucide="wand-2"></i> Custom Generator</span>
+    <span class="dialog-title"
+      ><i class="app-icon" data-lucide="wand-2"></i> Custom Generator</span
+    >
     <div class="dialog-actions">
-      <button class="dialog-btn btn-help" title="Help & Tool Guide" aria-label="Help"><i class="app-icon" data-lucide="help-circle"></i></button>
-      <button class="dialog-btn btn-min" title="Minimize"><i class="app-icon" data-lucide="minus"></i></button>
-      <button class="dialog-btn btn-close" title="Close"><i class="app-icon" data-lucide="x"></i></button>
+      <button
+        class="dialog-btn btn-help"
+        title="Help & Tool Guide"
+        aria-label="Help"
+      >
+        <i class="app-icon" data-lucide="help-circle"></i>
+      </button>
+      <button class="dialog-btn btn-min" title="Minimize">
+        <i class="app-icon" data-lucide="minus"></i>
+      </button>
+      <button class="dialog-btn btn-close" title="Close">
+        <i class="app-icon" data-lucide="x"></i>
+      </button>
     </div>
   </div>
   <div class="dialog-body my-custom-tool-body">
     <div class="tool-control-group">
       <div class="tool-row">
         <label class="tool-label" for="customSize">Mesh Radius:</label>
-        <input type="number" id="customSize" class="tool-input tool-number" value="1.0" min="0.1" max="20.0" step="0.5" />
+        <input
+          type="number"
+          id="customSize"
+          class="tool-input tool-number"
+          value="1.0"
+          min="0.1"
+          max="20.0"
+          step="0.5"
+        />
       </div>
     </div>
-    <button class="tool-action-btn tool-btn-primary" id="btnExecuteCustomTool" style="width: 100%">
+    <button
+      class="tool-action-btn tool-btn-primary"
+      id="btnExecuteCustomTool"
+      style="width: 100%"
+    >
       <i class="app-icon" data-lucide="play"></i> Generate Mesh
     </button>
   </div>
@@ -289,20 +318,21 @@ Create `src/tools/editor/MyCustomEditorTool.ejs`:
 Create `src/tools/editor/MyCustomEditorTool.ts` extending `AbstractEditorTool`:
 
 ```typescript
-import { AbstractEditorTool } from './AbstractEditorTool';
-import { ToolExecutionContext } from '../ToolExecutionContext';
+import { AbstractEditorTool } from "./AbstractEditorTool";
+import { ToolExecutionContext } from "../ToolExecutionContext";
 
 export class MyCustomEditorTool extends AbstractEditorTool {
-  public readonly name = 'my_custom_tool';
-  public readonly dialogId = 'dialog-my-custom-tool';
-  public readonly triggerButtonId = 'btnToggleMyCustomTool';
-  public readonly menuId = 'menuTools';
-  public readonly menuLabel = 'Custom Generator';
-  public readonly category = 'Creation';
-  public readonly icon = 'wand-2';
+  public readonly name = "my_custom_tool";
+  public readonly dialogId = "dialog-my-custom-tool";
+  public readonly triggerButtonId = "btnToggleMyCustomTool";
+  public readonly menuId = "menuTools";
+  public readonly menuLabel = "Custom Generator";
+  public readonly category = "Creation";
+  public readonly icon = "wand-2";
   public readonly order = 21;
   public readonly isExclusive3DTool = false;
-  public readonly description = 'Generates custom parametric geometry in the active scene.';
+  public readonly description =
+    "Generates custom parametric geometry in the active scene.";
 
   public readonly helpText = `
     <h4><i class="app-icon" data-lucide="info"></i> Overview</h4>
@@ -315,12 +345,17 @@ export class MyCustomEditorTool extends AbstractEditorTool {
   `.trim();
 
   public onOpen(app: any): void {
-    const btn = document.getElementById('btnExecuteCustomTool');
+    const btn = document.getElementById("btnExecuteCustomTool");
     if (btn) {
       btn.onclick = () => {
-        const radius = parseFloat((document.getElementById('customSize') as HTMLInputElement)?.value || '1.0');
-        app.getService().createSphere(`custom_sphere_${Date.now()}`, { diameter: radius * 2 });
-        app.showToast('Custom mesh generated successfully.', 'success');
+        const radius = parseFloat(
+          (document.getElementById("customSize") as HTMLInputElement)?.value ||
+            "1.0",
+        );
+        app.getService().createSphere(`custom_sphere_${Date.now()}`, {
+          diameter: radius * 2,
+        });
+        app.showToast("Custom mesh generated successfully.", "success");
       };
     }
   }
@@ -341,12 +376,11 @@ Add the partial include inside `#stackpanelRightSidebar` in `src/mesheditor.ejs`
 
 ```html
 <div id="stackpanelRightSidebar" class="stackpanel-sidebar">
-  ...
-  <%- include('./tools/editor/MyCustomEditorTool.ejs') %>
+  ... <%- include('./tools/editor/MyCustomEditorTool.ejs') %>
 </div>
 ```
 
-*(Note: Even if omitted from `mesheditor.ejs`, `tool.renderView()` automatically mounts the dialog into the sidebar at runtime).*
+_(Note: Even if omitted from `mesheditor.ejs`, `tool.renderView()` automatically mounts the dialog into the sidebar at runtime)._
 
 #### Step 4: Register in `src/tools/editor/index.ts`
 
@@ -393,52 +427,52 @@ The Mesh Editor includes **45 built-in procedural modeling tools** located in [`
 
 ### Built-In AI Modeling Tools
 
-| Tool Identifier | Implementation File | Primary Function |
-| :--- | :--- | :--- |
-| `modeler_get_scene_info` | `GetSceneInfoTool.ts` | Inspects all scene meshes, hierarchies, dimensions, vertices, and materials |
-| `modeler_create_primitive` | `CreatePrimitiveTool.ts` | Spawns parametric primitives (box, sphere, cylinder, cone, capsule, torus, etc.) |
-| `csg_boolean` | `BooleanOperationTool.ts` | Performs CSG2 Boolean Union, Subtract, or Intersect between meshes |
-| `modeler_extrude_polygon` | `ExtrudePolygonTool.ts` | Extrudes 2D polygon vertex loops into 3D solid geometry with depth |
-| `modeler_extrude_shape` | `ExtrudeShapeTool.ts` | Extrudes 2D cross-section shapes along 3D Catmull-Rom spline paths |
-| `modeler_create_lathe` | `CreateLatheTool.ts` | Revolves 2D profile paths around the Y-axis (vases, chalices, domes) |
-| `modeler_create_tube` | `CreateTubeTool.ts` | Generates 3D tubes and pipes along 3D path vectors with variable radius |
-| `modeler_transform_mesh` | `TransformMeshTool.ts` | Applies translation, rotation (degrees), uniform scale, or origin recentering |
-| `modeler_create_material` | `CreateMaterialTool.ts` | Creates PBR materials with albedo color, roughness, metallic, and emissive |
-| `modeler_apply_material` | `ApplyMaterialTool.ts` | Assigns existing or newly created PBR materials to scene meshes |
-| `modeler_auto_uv` | `AutoUVMappingTool.ts` | Generates Triplanar, Planar, or Cylindrical UV coordinates |
-| `modeler_clone_array` | `CloneArrayTool.ts` | Spawns linear, grid, or circular radial arrays of meshes |
-| `modeler_merge_meshes` | `MergeMeshesTool.ts` | Bakes multiple child meshes into a single unified mesh geometry |
-| `modeler_separate_mesh` | `SeparateMeshTool.ts` | Splits disconnected mesh components into independent meshes |
-| `modeler_delete_mesh` | `DeleteMeshTool.ts` | Deletes specified meshes or hierarchy nodes from the scene |
-| `modeler_build_voxel_mesh`| `BuildVoxelMeshTool.ts` | Constructs optimized voxel meshes from coordinate lists and palette indices |
-| `modeler_execute_code` | `ExecuteBabylonCodeTool.ts`| Executes sandboxed Babylon.js code directly on the active `Scene` |
-| `modeler_solidify_mesh` | `SolidifyMeshTool.ts` | Thickens two-sided open surfaces by extruding boundary normals |
-| `modeler_subdivide_mesh` | `SubdivideMeshTool.ts` | Subdivides mesh geometry to increase polygon density for deformation |
-| `modeler_subd_smooth` | `SubDSmoothTool.ts` | Applies Catmull-Clark style smoothing to hard polygonal surfaces |
-| `facet_extrude` | `FacetExtrudeTool.ts` | Extrudes selected triangular facets along face normals |
-| `facet_inset` | `FacetInsetTool.ts` | Insets boundaries of selected facets to create inner facet borders |
-| `facet_arc` | `FacetArcTool.ts` | Extrudes facets along smooth curved arcs for arches and handles |
-| `facet_cut_through` | `FacetCutThroughTool.ts` | Slices through mesh geometry between opposing facet selections |
-| `modeler_spawn_base_mesh` | `SpawnBaseMeshTool.ts` | Spawns anatomical base meshes (humanoid, quadruped, bust) for sculpting |
-| `modeler_retopologize` | `RetopologizeMeshTool.ts` | Runs Quadric Error Metrics (QEM) decimation to target triangle budgets |
-| `modeler_sculpt_mesh` | `SculptMeshTool.ts` | Applies localized brush sculpting deformations at specific 3D coordinates |
-| `modeler_create_sdf_mesh` | `CreateSdfMeshTool.ts` | Evaluates Signed Distance Fields and polygonizes via Surface Nets |
-| `modeler_create_rounded_box`| `CreateRoundedBoxTool.ts`| Generates parametric boxes with rounded bevel edges |
-| `modeler_create_wall` | `CreateWallTool.ts` | Creates architectural walls with integrated window and door openings |
-| `modeler_create_arch` | `CreateArchTool.ts` | Builds Roman, Gothic, or Horseshoe architectural arches |
-| `modeler_create_column` | `CreateColumnTool.ts` | Constructs classical Doric, Ionic, or Corinthian columns with fluting |
-| `modeler_create_molding` | `CreateMoldingTool.ts` | Extrudes crown molding, baseboards, and cornices along room paths |
-| `modeler_create_stairs` | `CreateStairsTool.ts` | Generates straight, L-shaped, U-shaped, or spiral staircases |
-| `modeler_create_roof` | `CreateRoofTool.ts` | Builds gable, hip, mansard, or shed roofs over building perimeters |
-| `modeler_plan_model` | `PlanModelTool.ts` | Generates structured multi-step construction plans prior to execution |
-| `modeler_generate_neural_mesh`| `GenerateNeuralMeshTool.ts`| Delegates generation to external Neural 3D backends (TRELLIS 2, Hunyuan3D, Hi3D) |
-| `modeler_uv_unwrap` | `UVUnwrapTool.ts` | Performs conformal UV unwrapping and packs UV islands into $[0, 1]$ |
-| `modeler_bake_textures` | `BakeTexturesTool.ts` | Bakes normal, ambient occlusion, and diffuse maps from high to low poly |
-| `modeler_rig_weight` | `RigWeightTool.ts` | Generates bone skeletons and computes vertex skinning weights |
-| `modeler_generate_texture`| `GenerateTextureTool.ts`| Generates procedural or neural textures and assigns them to materials |
-| `modeler_create_text_mesh`| `CreateTextMeshTool.ts` | Extrudes 3D text meshes using typeface vector definitions |
-| `modeler_decal` | `DecalTool.ts` | Projects 2D decal textures onto mesh surfaces at specified positions |
-| `modeler_create_heightmap`| `CreateHeightmapTool.ts` | Generates or updates 3D heightmap `GroundMesh` terrains with 3-texture RGB `TerrainMaterial` splatting |
+| Tool Identifier                | Implementation File         | Primary Function                                                                                       |
+| :----------------------------- | :-------------------------- | :----------------------------------------------------------------------------------------------------- |
+| `modeler_get_scene_info`       | `GetSceneInfoTool.ts`       | Inspects all scene meshes, hierarchies, dimensions, vertices, and materials                            |
+| `modeler_create_primitive`     | `CreatePrimitiveTool.ts`    | Spawns parametric primitives (box, sphere, cylinder, cone, capsule, torus, etc.)                       |
+| `csg_boolean`                  | `BooleanOperationTool.ts`   | Performs CSG2 Boolean Union, Subtract, or Intersect between meshes                                     |
+| `modeler_extrude_polygon`      | `ExtrudePolygonTool.ts`     | Extrudes 2D polygon vertex loops into 3D solid geometry with depth                                     |
+| `modeler_extrude_shape`        | `ExtrudeShapeTool.ts`       | Extrudes 2D cross-section shapes along 3D Catmull-Rom spline paths                                     |
+| `modeler_create_lathe`         | `CreateLatheTool.ts`        | Revolves 2D profile paths around the Y-axis (vases, chalices, domes)                                   |
+| `modeler_create_tube`          | `CreateTubeTool.ts`         | Generates 3D tubes and pipes along 3D path vectors with variable radius                                |
+| `modeler_transform_mesh`       | `TransformMeshTool.ts`      | Applies translation, rotation (degrees), uniform scale, or origin recentering                          |
+| `modeler_create_material`      | `CreateMaterialTool.ts`     | Creates PBR materials with albedo color, roughness, metallic, and emissive                             |
+| `modeler_apply_material`       | `ApplyMaterialTool.ts`      | Assigns existing or newly created PBR materials to scene meshes                                        |
+| `modeler_auto_uv`              | `AutoUVMappingTool.ts`      | Generates Triplanar, Planar, or Cylindrical UV coordinates                                             |
+| `modeler_clone_array`          | `CloneArrayTool.ts`         | Spawns linear, grid, or circular radial arrays of meshes                                               |
+| `modeler_merge_meshes`         | `MergeMeshesTool.ts`        | Bakes multiple child meshes into a single unified mesh geometry                                        |
+| `modeler_separate_mesh`        | `SeparateMeshTool.ts`       | Splits disconnected mesh components into independent meshes                                            |
+| `modeler_delete_mesh`          | `DeleteMeshTool.ts`         | Deletes specified meshes or hierarchy nodes from the scene                                             |
+| `modeler_build_voxel_mesh`     | `BuildVoxelMeshTool.ts`     | Constructs optimized voxel meshes from coordinate lists and palette indices                            |
+| `modeler_execute_code`         | `ExecuteBabylonCodeTool.ts` | Executes sandboxed Babylon.js code directly on the active `Scene`                                      |
+| `modeler_solidify_mesh`        | `SolidifyMeshTool.ts`       | Thickens two-sided open surfaces by extruding boundary normals                                         |
+| `modeler_subdivide_mesh`       | `SubdivideMeshTool.ts`      | Subdivides mesh geometry to increase polygon density for deformation                                   |
+| `modeler_subd_smooth`          | `SubDSmoothTool.ts`         | Applies Catmull-Clark style smoothing to hard polygonal surfaces                                       |
+| `facet_extrude`                | `FacetExtrudeTool.ts`       | Extrudes selected triangular facets along face normals                                                 |
+| `facet_inset`                  | `FacetInsetTool.ts`         | Insets boundaries of selected facets to create inner facet borders                                     |
+| `facet_arc`                    | `FacetArcTool.ts`           | Extrudes facets along smooth curved arcs for arches and handles                                        |
+| `facet_cut_through`            | `FacetCutThroughTool.ts`    | Slices through mesh geometry between opposing facet selections                                         |
+| `modeler_spawn_base_mesh`      | `SpawnBaseMeshTool.ts`      | Spawns anatomical base meshes (humanoid, quadruped, bust) for sculpting                                |
+| `modeler_retopologize`         | `RetopologizeMeshTool.ts`   | Runs Quadric Error Metrics (QEM) decimation to target triangle budgets                                 |
+| `modeler_sculpt_mesh`          | `SculptMeshTool.ts`         | Applies localized brush sculpting deformations at specific 3D coordinates                              |
+| `modeler_create_sdf_mesh`      | `CreateSdfMeshTool.ts`      | Evaluates Signed Distance Fields and polygonizes via Surface Nets                                      |
+| `modeler_create_rounded_box`   | `CreateRoundedBoxTool.ts`   | Generates parametric boxes with rounded bevel edges                                                    |
+| `modeler_create_wall`          | `CreateWallTool.ts`         | Creates architectural walls with integrated window and door openings                                   |
+| `modeler_create_arch`          | `CreateArchTool.ts`         | Builds Roman, Gothic, or Horseshoe architectural arches                                                |
+| `modeler_create_column`        | `CreateColumnTool.ts`       | Constructs classical Doric, Ionic, or Corinthian columns with fluting                                  |
+| `modeler_create_molding`       | `CreateMoldingTool.ts`      | Extrudes crown molding, baseboards, and cornices along room paths                                      |
+| `modeler_create_stairs`        | `CreateStairsTool.ts`       | Generates straight, L-shaped, U-shaped, or spiral staircases                                           |
+| `modeler_create_roof`          | `CreateRoofTool.ts`         | Builds gable, hip, mansard, or shed roofs over building perimeters                                     |
+| `modeler_plan_model`           | `PlanModelTool.ts`          | Generates structured multi-step construction plans prior to execution                                  |
+| `modeler_generate_neural_mesh` | `GenerateNeuralMeshTool.ts` | Delegates generation to external Neural 3D backends (TRELLIS 2, Hunyuan3D, Hi3D)                       |
+| `modeler_uv_unwrap`            | `UVUnwrapTool.ts`           | Performs conformal UV unwrapping and packs UV islands into $[0, 1]$                                    |
+| `modeler_bake_textures`        | `BakeTexturesTool.ts`       | Bakes normal, ambient occlusion, and diffuse maps from high to low poly                                |
+| `modeler_rig_weight`           | `RigWeightTool.ts`          | Generates bone skeletons and computes vertex skinning weights                                          |
+| `modeler_generate_texture`     | `GenerateTextureTool.ts`    | Generates procedural or neural textures and assigns them to materials                                  |
+| `modeler_create_text_mesh`     | `CreateTextMeshTool.ts`     | Extrudes 3D text meshes using typeface vector definitions                                              |
+| `modeler_decal`                | `DecalTool.ts`              | Projects 2D decal textures onto mesh surfaces at specified positions                                   |
+| `modeler_create_heightmap`     | `CreateHeightmapTool.ts`    | Generates or updates 3D heightmap `GroundMesh` terrains with 3-texture RGB `TerrainMaterial` splatting |
 
 ### Heightmap Terrain & 3-Texture Splatting
 
@@ -454,18 +488,22 @@ Built on Babylon.js **`GroundMesh`** (`MeshBuilder.CreateGroundFromHeightMap`) a
 ```typescript
 // AI Agent tool call example: alpine mountains with snow, cobblestone pass, and rocky cliffs
 modeler_create_heightmap({
-  name: 'Alpine_Mountains',
-  preset: 'mountains',
+  name: "Alpine_Mountains",
+  preset: "mountains",
   width: 100,
   height: 100,
   subdivisions: 100,
   minHeight: 0,
   maxHeight: 22,
-  texture1: 'snow',        // Red channel (high peaks)
-  texture2: 'cobblestone', // Green channel (mountain pass)
-  texture3: 'rock',        // Blue channel (cliffs)
+  texture1: "snow", // Red channel (high peaks)
+  texture2: "cobblestone", // Green channel (mountain pass)
+  texture3: "rock", // Blue channel (cliffs)
   textureScale: [12, 16, 10],
-  pathPoints: [[-45, 3, -35], [0, 4, 0], [45, 3, 35]],
+  pathPoints: [
+    [-45, 3, -35],
+    [0, 4, 0],
+    [45, 3, 35],
+  ],
   pathWidth: 8,
   pathProjection: true,
 });
@@ -476,16 +514,16 @@ modeler_create_heightmap({
 The [`ToolRegistry`](src/tools/ToolRegistry.ts) aggregates all tools and generates OpenAI-compatible tool definitions via `getOpenAITools()`:
 
 ```typescript
-import { ToolRegistry } from 'mesheditor';
+import { ToolRegistry } from "mesheditor";
 
 const registry = new ToolRegistry();
 const openAITools = registry.getOpenAITools();
 
 // Execute a tool safely by name with argument validation
 const resultJson = await registry.execute(
-  'modeler_create_primitive',
-  { type: 'cylinder', diameter: 2.0, height: 4.0, name: 'pillar' },
-  executionContext
+  "modeler_create_primitive",
+  { type: "cylinder", diameter: 2.0, height: 4.0, name: "pillar" },
+  executionContext,
 );
 ```
 
@@ -497,24 +535,24 @@ The Mesh Editor features a **Bring Your Own AI (BYO-AI)** architecture with zero
 
 ### Two Ways to Interact with AI
 
-| Workflow | Direction | Best For |
-| :--- | :--- | :--- |
-| **1. In-App AI Mesh Agent** | **Mesh Editor → (Local Bridge) → LLM** | Prompting directly inside Mesh Editor using Cloud APIs (Claude, Gemini, OpenAI), local Ollama/LM Studio, or local CLI accounts (`copilot`, `agy`, `claude`, `codex`, `gemini`) via the Local AI Bridge. Works in Browser, Web Component, and Desktop App. |
-| **2. Live MCP Server** | **External Agent → LLM → Mesh Editor** | Driving an open Mesh Editor session live from **Antigravity, Claude Desktop, Cursor, VS Code, Claude Code, or Codex** over the Model Context Protocol (MCP). Watch every 3D mesh, Node Geometry (NGE), and Node Material (NME) appear in real time in the viewport, complete with live viewport screenshots. |
+| Workflow                    | Direction                              | Best For                                                                                                                                                                                                                                                                                                     |
+| :-------------------------- | :------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **1. In-App AI Mesh Agent** | **Mesh Editor → (Local Bridge) → LLM** | Prompting directly inside Mesh Editor using Cloud APIs (Claude, Gemini, OpenAI), local Ollama/LM Studio, or local CLI accounts (`copilot`, `agy`, `claude`, `codex`, `gemini`) via the Local AI Bridge. Works in Browser, Web Component, and Desktop App.                                                    |
+| **2. Live MCP Server**      | **External Agent → LLM → Mesh Editor** | Driving an open Mesh Editor session live from **Antigravity, Claude Desktop, Cursor, VS Code, Claude Code, or Codex** over the Model Context Protocol (MCP). Watch every 3D mesh, Node Geometry (NGE), and Node Material (NME) appear in real time in the viewport, complete with live viewport screenshots. |
 
 ### Supported LLM / VLM Endpoints
 
 Open **Tools → AI Mesh Agent (`✨`)** and click **Settings (`⚙`)** to configure any OpenAI-compatible API endpoint:
 
-| Endpoint Preset | Base URL | Recommended Models | Description |
-| :--- | :--- | :--- | :--- |
-| **Local AI Bridge** | `/api/copilot/v1`, `/api/antigravity/v1`, `/api/cli/v1` | `auto`, `claude-sonnet-5.5`, `gemini-3.8-flash-high` | Unified zero-CORS local bridge for GitHub Copilot CLI (`copilot`), Antigravity (`agy`), Claude Code (`claude`), Codex (`codex`), and Gemini CLI (`gemini`) |
-| **oMLX (Local)** | `http://localhost:8000/v1` | `mlx-community/Qwen2.5-Coder-32B-Instruct` | Local Apple Silicon MLX inference server |
-| **Ollama (Local)** | `http://localhost:11434/v1` | `qwen2.5-coder:32b`, `llama3.3:70b` | Local Ollama server |
-| **LM Studio** | `http://localhost:1234/v1` | Any loaded GGUF model | Local LM Studio OpenAI-compatible server |
-| **Google Gemini** | `https://generativelanguage.googleapis.com/v1beta/openai` | `gemini-2.5-pro`, `gemini-2.5-flash` | Cloud Gemini via OpenAI compatibility layer |
-| **OpenAI** | `https://api.openai.com/v1` | `gpt-4o`, `o3-mini` | Cloud OpenAI API |
-| **OpenRouter** | `https://openrouter.ai/api/v1` | `anthropic/claude-3.7-sonnet`, `deepseek/deepseek-r1` | Universal gateway for open and proprietary models |
+| Endpoint Preset     | Base URL                                                  | Recommended Models                                    | Description                                                                                                                                                |
+| :------------------ | :-------------------------------------------------------- | :---------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Local AI Bridge** | `/api/copilot/v1`, `/api/antigravity/v1`, `/api/cli/v1`   | `auto`, `claude-sonnet-5.5`, `gemini-3.8-flash-high`  | Unified zero-CORS local bridge for GitHub Copilot CLI (`copilot`), Antigravity (`agy`), Claude Code (`claude`), Codex (`codex`), and Gemini CLI (`gemini`) |
+| **oMLX (Local)**    | `http://localhost:8000/v1`                                | `mlx-community/Qwen2.5-Coder-32B-Instruct`            | Local Apple Silicon MLX inference server                                                                                                                   |
+| **Ollama (Local)**  | `http://localhost:11434/v1`                               | `qwen2.5-coder:32b`, `llama3.3:70b`                   | Local Ollama server                                                                                                                                        |
+| **LM Studio**       | `http://localhost:1234/v1`                                | Any loaded GGUF model                                 | Local LM Studio OpenAI-compatible server                                                                                                                   |
+| **Google Gemini**   | `https://generativelanguage.googleapis.com/v1beta/openai` | `gemini-2.5-pro`, `gemini-2.5-flash`                  | Cloud Gemini via OpenAI compatibility layer                                                                                                                |
+| **OpenAI**          | `https://api.openai.com/v1`                               | `gpt-4o`, `o3-mini`                                   | Cloud OpenAI API                                                                                                                                           |
+| **OpenRouter**      | `https://openrouter.ai/api/v1`                            | `anthropic/claude-3.7-sonnet`, `deepseek/deepseek-r1` | Universal gateway for open and proprietary models                                                                                                          |
 
 ### Local AI Bridge (`agy`, `copilot`, `claude`, `codex`, `gemini`)
 
@@ -525,7 +563,7 @@ The repository includes a unified local proxy script ([`scripts/local-ai-bridge.
 npm run ai:bridge
 ```
 
-*(Note: During `npm run dev`, the Webpack Dev Server automatically mounts all Local AI Bridge & MCP routes at `/api/copilot/v1/`, `/api/antigravity/v1/`, `/api/cli/v1/`, and `/api/mcp/`. In **Electron Desktop builds**, this entire bridge starts automatically in the background on `http://localhost:8787`.)*
+_(Note: During `npm run dev`, the Webpack Dev Server automatically mounts all Local AI Bridge & MCP routes at `/api/copilot/v1/`, `/api/antigravity/v1/`, `/api/cli/v1/`, and `/api/mcp/`. In **Electron Desktop builds**, this entire bridge starts automatically in the background on `http://localhost:8787`.)_
 
 ### Live Mesh Editor MCP Server & Babylon.js NGE / NME Integration
 
@@ -570,34 +608,18 @@ In addition to deterministic procedural 3D modeling, the AI Mesh Agent can deleg
 
 Under **Settings (`⚙`) → Neural 3D Generators**, developers can configure one or more backends:
 
-| Backend | Protocol Options | Best Use Cases |
-| :--- | :--- | :--- |
-| **TRELLIS 2 / TRELLIS** | `omlx`, `local_rest`, `gradio`, `fal` | **Clean SLAT Mesh Structures & High Visual Fidelity**: Statues, creatures, foliage, and intricate organic props |
-| **Hunyuan3D** | `omlx`, `local_rest`, `gradio`, `fal` | **Fast Textured Objects (`DiT` + `Paint`)**: Rapid generation of pre-textured game assets with baked UV albedo |
-| **Hi3D (V1.0–V3.0)** | `omlx`, `local_rest`, `gradio`, `replicate` | **Watertight 2K Meshes (`2k_print`)**: High-resolution, dense manifold geometry ready for direct 3D printing |
+| Backend                 | Protocol Options                            | Best Use Cases                                                                                                  |
+| :---------------------- | :------------------------------------------ | :-------------------------------------------------------------------------------------------------------------- |
+| **TRELLIS 2 / TRELLIS** | `omlx`, `local_rest`, `gradio`, `fal`       | **Clean SLAT Mesh Structures & High Visual Fidelity**: Statues, creatures, foliage, and intricate organic props |
+| **Hunyuan3D**           | `omlx`, `local_rest`, `gradio`, `fal`       | **Fast Textured Objects (`DiT` + `Paint`)**: Rapid generation of pre-textured game assets with baked UV albedo  |
+| **Hi3D (V1.0–V3.0)**    | `omlx`, `local_rest`, `gradio`, `replicate` | **Watertight 2K Meshes (`2k_print`)**: High-resolution, dense manifold geometry ready for direct 3D printing    |
 
 Supported communication protocols:
+
 - **`omlx`**: Connects to a local Apple Silicon MLX server (`http://localhost:8000/v1/3d/generations`).
 - **`local_rest`**: Connects to custom FastAPI microservices returning `.glb`, `.obj`, `.stl`, or Base64 JSON.
 - **`gradio`**: Connects to Gradio WebUIs (`/api/predict` or `/run/predict`) and resolves generated mesh file paths.
 - **`fal` & `replicate`**: Connects to cloud serverless endpoints using personal API keys stored in `localStorage`.
-
-### Procedural + Neural Composition Workflow
-
-Rather than treating neural generation as an isolated black box, the agent combines procedural precision with neural organic modeling:
-
-```mermaid
-flowchart TD
-    A["User Prompt: 'Build a marble pedestal with a bronze lion statue on top'"] --> B["AI Mesh Agent (AIAgentService)"]
-    B --> C["Step 1: Procedural Precision<br/>Builds stepped plinth & pedestal (height = 1.5m) via CSG & Primitives"]
-    B --> D["Step 2: Neural Delegation<br/>Calls modeler_generate_neural_mesh(prompt: 'bronze lion statue', targetHeight: 1.8)"]
-    D --> E["GenerateNeuralMeshTool<br/>Imports binary .glb into Babylon Scene"]
-    E --> F["Bounding Box Normalization<br/>Scales asset uniformly to exactly 1.8m height"]
-    F --> G["Ground Alignment & Positioning<br/>Aligns base to Y = 0, then translates to [0, 1.5, 0]"]
-    G --> H["QEM Polygon Decimation<br/>Decimates to target polygon budget while preserving UVs"]
-    C --> I["Completed Hybrid 3D Scene"]
-    H --> I
-```
 
 ---
 
@@ -624,6 +646,7 @@ npm install mesheditor
 ```
 
 > [!TIP]
+>
 > - **webcomponents.org Catalog**: Explore the published custom element listing at [![Published on webcomponents.org](https://img.shields.io/badge/webcomponents.org-published-blue.svg)](https://www.webcomponents.org/element/mesheditor)
 > - **Interactive StackBlitz Showcase**: Open and run the standalone Vite + Web Component showcase with one click in your browser: [![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/github/peer2p/mesheditor/tree/main/examples/web-component-showcase?view=preview) (Source code in [`examples/web-component-showcase/`](examples/web-component-showcase/))
 > - **Live Integration Example**: Check out the interactive [Host Application & Plugin Integration Demo](https://peer2p.github.io/mesheditor/webcomponent-example.html) (or locally in `docs/webcomponent-example.html`) showcasing live plugins, telemetry, and two-way host communication.
@@ -632,8 +655,8 @@ Import and embed `<mesh-editor>` anywhere in your HTML application:
 
 ```html
 <script type="module">
-  import 'mesheditor';
-  import 'mesheditor/style.css';
+  import "mesheditor";
+  import "mesheditor/style.css";
 </script>
 
 <div style="width: 100vw; height: 100vh;">
@@ -648,21 +671,21 @@ Import and embed `<mesh-editor>` anywhere in your HTML application:
 </div>
 
 <script type="module">
-  const editor = document.getElementById('editor');
+  const editor = document.getElementById("editor");
 
   // Intercept save button clicks
-  editor.addEventListener('model-saved', async (event) => {
+  editor.addEventListener("model-saved", async (event) => {
     const { blob, filename } = event.detail;
     console.log(`Received model save for ${filename} (${blob.size} bytes)`);
 
     // Upload to server
     const formData = new FormData();
-    formData.append('file', blob, filename);
-    await fetch('/api/models/save', { method: 'POST', body: formData });
+    formData.append("file", blob, filename);
+    await fetch("/api/models/save", { method: "POST", body: formData });
   });
 
   // Track model exports (.glb, .gltf, .obj, .stl)
-  editor.addEventListener('model-exported', (event) => {
+  editor.addEventListener("model-exported", (event) => {
     const { blob, filename, format } = event.detail;
     console.log(`Exported ${format}: ${filename}`);
   });
@@ -671,13 +694,13 @@ Import and embed `<mesh-editor>` anywhere in your HTML application:
 
 #### Custom Element Attributes & Properties
 
-| Attribute | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| `src` | `string` | `""` | URL of a `.glb`, `.gltf`, `.obj`, or `.stl` model to load automatically on startup |
-| `layout` | `"floating" \| "stackpanel"` | `"floating"` | UI layout mode: floating draggable windows or dockable right sidebar stackpanel |
-| `grid` | `"true" \| "false"` | `"true"` | Controls visibility of the 3D ground reference grid |
-| `save-button-label` | `string` | `""` | When set, renders a primary Save button in the top toolbar with this label |
-| `suppress-download` | `boolean` | `false` | When true, suppresses automatic browser file downloads and dispatches `model-saved` event |
+| Attribute           | Type                         | Default      | Description                                                                               |
+| :------------------ | :--------------------------- | :----------- | :---------------------------------------------------------------------------------------- |
+| `src`               | `string`                     | `""`         | URL of a `.glb`, `.gltf`, `.obj`, or `.stl` model to load automatically on startup        |
+| `layout`            | `"floating" \| "stackpanel"` | `"floating"` | UI layout mode: floating draggable windows or dockable right sidebar stackpanel           |
+| `grid`              | `"true" \| "false"`          | `"true"`     | Controls visibility of the 3D ground reference grid                                       |
+| `save-button-label` | `string`                     | `""`         | When set, renders a primary Save button in the top toolbar with this label                |
+| `suppress-download` | `boolean`                    | `false`      | When true, suppresses automatic browser file downloads and dispatches `model-saved` event |
 
 #### Programmatic Methods on `<mesh-editor>`
 
@@ -695,15 +718,15 @@ Import and embed `<mesh-editor>` anywhere in your HTML application:
 Integrate `MeshEditorApp` directly into custom DOM containers with the `HostAppAdapter`:
 
 ```typescript
-import { MeshEditorApp, HostAppAdapter } from 'mesheditor';
+import { MeshEditorApp, HostAppAdapter } from "mesheditor";
 
-const container = document.getElementById('editor-mount')!;
+const container = document.getElementById("editor-mount")!;
 
 const app = new MeshEditorApp({
   container: container,
-  layoutMode: 'stackpanel',
+  layoutMode: "stackpanel",
   adapter: new HostAppAdapter({
-    saveButtonLabel: 'Save Asset',
+    saveButtonLabel: "Save Asset",
     suppressBrowserDownload: true,
     onSaveToHost: async (blob: Blob, filename: string) => {
       console.log(`Saved ${filename} to host application`);
@@ -728,12 +751,12 @@ const scene = app.getService().getScene();
 The Mesh Editor provides a clean plugin architecture (`MeshEditorPlugin`) enabling host applications to inject custom menus, toolbar actions, modals, and asset browsers without modifying core code.
 
 ```typescript
-import { MeshEditorPlugin, MeshEditorPluginContext } from 'mesheditor';
+import { MeshEditorPlugin, MeshEditorPluginContext } from "mesheditor";
 
 export class AssetCatalogPlugin implements MeshEditorPlugin {
-  public readonly id = 'company-asset-catalog';
-  public readonly name = 'Asset Catalog';
-  public readonly version = '1.0.0';
+  public readonly id = "company-asset-catalog";
+  public readonly name = "Asset Catalog";
+  public readonly version = "1.0.0";
 
   private context!: MeshEditorPluginContext;
 
@@ -742,18 +765,18 @@ export class AssetCatalogPlugin implements MeshEditorPlugin {
 
     // Register an action in the File dropdown menu
     context.registerFileMenuItem({
-      id: 'menuOpenFileCatalog',
-      label: 'Browse Asset Catalog...',
-      icon: 'folder',
+      id: "menuOpenFileCatalog",
+      label: "Browse Asset Catalog...",
+      icon: "folder",
       onClick: () => this.openCatalogModal(),
     });
 
     // Register a shortcut in the Actions dropdown menu
     context.registerActionMenuItem({
-      id: 'menuActionQuickAnalyze',
-      label: 'Calculate Scene Complexity',
-      icon: 'activity',
-      shortcut: '⌥C',
+      id: "menuActionQuickAnalyze",
+      label: "Calculate Scene Complexity",
+      icon: "activity",
+      shortcut: "⌥C",
       onClick: () => this.calculateComplexity(),
     });
   }
@@ -768,7 +791,7 @@ export class AssetCatalogPlugin implements MeshEditorPlugin {
     }
     this.context.showToast(
       `Scene Complexity: ${scene.meshes.length} meshes, ${totalTriangles.toLocaleString()} triangles.`,
-      'info'
+      "info",
     );
   }
 
@@ -821,14 +844,15 @@ npm run desktop:build:all
 > [!NOTE]
 > **macOS Gatekeeper & Apple Silicon Signing Note**:
 > Because the application is distributed as an open-source binary without an Apple Developer ID certificate (\$99/yr), macOS attaches the `com.apple.quarantine` extended attribute to files downloaded via web browsers. On macOS Sonoma/Sequoia, Gatekeeper will report:
-> *"Mesh Editor.app is damaged and can't be opened. You should move it to the Trash."*
+> _"Mesh Editor.app is damaged and can't be opened. You should move it to the Trash."_
 >
 > To resolve this and open the app:
+>
 > 1. **Terminal Command (Instant Fix)**:
 >    ```bash
 >    xattr -cr "/Applications/Mesh Editor.app"
 >    ```
->    *(Or `xattr -cr ~/Downloads/"Mesh Editor.app"` if running directly from Downloads).*
+>    _(Or `xattr -cr ~/Downloads/"Mesh Editor.app"` if running directly from Downloads)._
 > 2. **System Settings**: Go to **System Settings > Privacy & Security**, scroll to the **Security** section, and click **"Open Anyway"**.
 > 3. **Ad-Hoc Signing**: In `electron-builder.yml`, `identity: "-"` is explicitly configured to sign the entire bundle structure ad-hoc, ensuring Mach-O binary validation and sealed resources pass verification on Apple Silicon.
 
@@ -867,21 +891,21 @@ docker compose up --build -d
 
 ### Exposed Ports & Endpoints
 
-| Port | Service | Details |
-| :--- | :--- | :--- |
-| **`8080`** | **Mesh Editor Web UI** | Production static bundle (`dist/`) with Gzip compression, immutable asset caching, `/health` healthcheck endpoint, and automatic same-origin proxying of `/api/*` & `/sdapi/*` to the bridge (works seamlessly behind reverse proxies like Traefik, Caddy, or Nginx). |
-| **`8787`** | **Local AI & MCP Bridge** | Hosts the Live Mesh Editor MCP Relay Hub (`/api/mcp/relay/*`), Babylon.js Node Geometry / Node Material MCP Bridge (`/api/mcp/babylon/*`), and Stable Diffusion WebUI proxy (`/sdapi`). |
+| Port       | Service                   | Details                                                                                                                                                                                                                                                               |
+| :--------- | :------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`8080`** | **Mesh Editor Web UI**    | Production static bundle (`dist/`) with Gzip compression, immutable asset caching, `/health` healthcheck endpoint, and automatic same-origin proxying of `/api/*` & `/sdapi/*` to the bridge (works seamlessly behind reverse proxies like Traefik, Caddy, or Nginx). |
+| **`8787`** | **Local AI & MCP Bridge** | Hosts the Live Mesh Editor MCP Relay Hub (`/api/mcp/relay/*`), Babylon.js Node Geometry / Node Material MCP Bridge (`/api/mcp/babylon/*`), and Stable Diffusion WebUI proxy (`/sdapi`).                                                                               |
 
 ### Environment Variables
 
-| Variable | Default | Description |
-| :--- | :--- | :--- |
-| `PORT` | `8080` | Internal port for the Mesh Editor Web UI |
-| `HOST` | `0.0.0.0` | Bind address for the Web UI server |
-| `ENABLE_BRIDGE` | `true` | Set to `false` to run the static Web UI only without starting the bridge on port `8787` |
-| `LOCAL_AI_BRIDGE_PORT` | `8787` | Internal port for the Local AI & MCP Bridge |
-| `LOCAL_AI_BRIDGE_HOST` | `0.0.0.0` | Bind address for the bridge server |
-| `SD_WEBUI_URL` | `http://127.0.0.1:7860` | Optional Stable Diffusion WebUI URL (e.g. `http://host.docker.internal:7860` to reach a host GPU server) |
+| Variable               | Default                 | Description                                                                                              |
+| :--------------------- | :---------------------- | :------------------------------------------------------------------------------------------------------- |
+| `PORT`                 | `8080`                  | Internal port for the Mesh Editor Web UI                                                                 |
+| `HOST`                 | `0.0.0.0`               | Bind address for the Web UI server                                                                       |
+| `ENABLE_BRIDGE`        | `true`                  | Set to `false` to run the static Web UI only without starting the bridge on port `8787`                  |
+| `LOCAL_AI_BRIDGE_PORT` | `8787`                  | Internal port for the Local AI & MCP Bridge                                                              |
+| `LOCAL_AI_BRIDGE_HOST` | `0.0.0.0`               | Bind address for the bridge server                                                                       |
+| `SD_WEBUI_URL`         | `http://127.0.0.1:7860` | Optional Stable Diffusion WebUI URL (e.g. `http://host.docker.internal:7860` to reach a host GPU server) |
 
 ### Connecting External MCP Clients (No Local Node.js Required)
 
@@ -892,7 +916,13 @@ Because `scripts/mesheditor-mcp-server.js` is bundled inside the image, external
   "mcpServers": {
     "mesheditor": {
       "command": "docker",
-      "args": ["exec", "-i", "mesheditor", "node", "/app/scripts/mesheditor-mcp-server.js"]
+      "args": [
+        "exec",
+        "-i",
+        "mesheditor",
+        "node",
+        "/app/scripts/mesheditor-mcp-server.js"
+      ]
     }
   }
 }
@@ -973,27 +1003,27 @@ npm run test:all
 
 ## Developer Scripts & Build Workflow
 
-| NPM Script | Command | Purpose |
-| :--- | :--- | :--- |
-| `npm run dev` | `webpack serve --mode development` | Starts Webpack Dev Server with hot reload on `http://localhost:8080` |
-| `npm run build` | `webpack --mode production` | Compiles production standalone web app into `dist/` |
-| `npm run build:lib` | *Multiple build steps* | Builds ESM (`dist-lib/esm/`), UMD (`dist-lib/index.umd.js`), `.d.ts`, and standalone Web Component bundle (`dist-lib/standalone/`) |
-| `npm run type-check` | `tsc --noEmit` | Validates TypeScript types across the entire project |
-| `npm test` | `vitest run` | Runs all 16 headless 3D integration test suites (232 tests) |
-| `npm run test:watch` | `vitest` | Runs Vitest in interactive watch mode |
-| `npm run test:e2e` | `playwright test` | Executes Playwright Chromium browser E2E tests |
-| `npm run test:all` | `vitest run && playwright test` | Executes full test suite (Integration + E2E) |
-| `npm run sync:templates` | `node scripts/sync-templates.js` | Synchronizes decentralized `.ejs` views into `toolViews.ts` and `src/template.ts` |
-| `npm run sync:skills` | `node scripts/sync-skills.js` | Compiles markdown skills (`skills/*.md`) into `src/builtInSkills.ts` |
-| `npm run ai:bridge` | `node scripts/local-ai-bridge.js` | Starts standalone Local AI Bridge (`copilot`, `agy`, `claude`, `codex`, `gemini`) on port 8787 |
-| `npm run desktop:dev` | `electron electron/main.js --dev` | Launches Electron connected to the live dev server |
-| `npm run desktop:start` | `npm run build && electron ...` | Builds web app and launches desktop app locally |
-| `npm run desktop:build:mac` | `electron-builder --mac ...` | Packages macOS application (`.dmg` & `.zip` for Apple Silicon & Intel) |
-| `npm run desktop:build:win` | `electron-builder --win ...` | Packages Windows application (NSIS installer & portable `.exe`) |
-| `npm run desktop:build:linux`| `electron-builder --linux ...` | Packages Linux application (`.AppImage` & `.deb`) |
-| `npm run desktop:build:all` | `electron-builder -mwl ...` | Packages macOS, Windows, and Linux apps in a single run into `release/` |
-| `npm run icons:generate` | `node scripts/generate-icons.js` | Generates desktop app icons (`.icns`, `.ico`, `.png`) from `icon.png` |
-| `npm run clean` | `rm -rf dist dist-lib release` | Cleans all build and release output directories |
+| NPM Script                    | Command                            | Purpose                                                                                                                            |
+| :---------------------------- | :--------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`                 | `webpack serve --mode development` | Starts Webpack Dev Server with hot reload on `http://localhost:8080`                                                               |
+| `npm run build`               | `webpack --mode production`        | Compiles production standalone web app into `dist/`                                                                                |
+| `npm run build:lib`           | _Multiple build steps_             | Builds ESM (`dist-lib/esm/`), UMD (`dist-lib/index.umd.js`), `.d.ts`, and standalone Web Component bundle (`dist-lib/standalone/`) |
+| `npm run type-check`          | `tsc --noEmit`                     | Validates TypeScript types across the entire project                                                                               |
+| `npm test`                    | `vitest run`                       | Runs all 16 headless 3D integration test suites (232 tests)                                                                        |
+| `npm run test:watch`          | `vitest`                           | Runs Vitest in interactive watch mode                                                                                              |
+| `npm run test:e2e`            | `playwright test`                  | Executes Playwright Chromium browser E2E tests                                                                                     |
+| `npm run test:all`            | `vitest run && playwright test`    | Executes full test suite (Integration + E2E)                                                                                       |
+| `npm run sync:templates`      | `node scripts/sync-templates.js`   | Synchronizes decentralized `.ejs` views into `toolViews.ts` and `src/template.ts`                                                  |
+| `npm run sync:skills`         | `node scripts/sync-skills.js`      | Compiles markdown skills (`skills/*.md`) into `src/builtInSkills.ts`                                                               |
+| `npm run ai:bridge`           | `node scripts/local-ai-bridge.js`  | Starts standalone Local AI Bridge (`copilot`, `agy`, `claude`, `codex`, `gemini`) on port 8787                                     |
+| `npm run desktop:dev`         | `electron electron/main.js --dev`  | Launches Electron connected to the live dev server                                                                                 |
+| `npm run desktop:start`       | `npm run build && electron ...`    | Builds web app and launches desktop app locally                                                                                    |
+| `npm run desktop:build:mac`   | `electron-builder --mac ...`       | Packages macOS application (`.dmg` & `.zip` for Apple Silicon & Intel)                                                             |
+| `npm run desktop:build:win`   | `electron-builder --win ...`       | Packages Windows application (NSIS installer & portable `.exe`)                                                                    |
+| `npm run desktop:build:linux` | `electron-builder --linux ...`     | Packages Linux application (`.AppImage` & `.deb`)                                                                                  |
+| `npm run desktop:build:all`   | `electron-builder -mwl ...`        | Packages macOS, Windows, and Linux apps in a single run into `release/`                                                            |
+| `npm run icons:generate`      | `node scripts/generate-icons.js`   | Generates desktop app icons (`.icns`, `.ico`, `.png`) from `icon.png`                                                              |
+| `npm run clean`               | `rm -rf dist dist-lib release`     | Cleans all build and release output directories                                                                                    |
 
 ---
 

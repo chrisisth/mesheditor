@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Studio Capabilities &amp; 3D Formats — Mesh Editor</title>
+  <meta name="description" content="Explore Mesh Editor's complete 3D modeling studio: parametric CAD, sculpting, retopology, UV unwrapping, 3D texture painting, baking, rigging, terrain, 3D Gaussian Splats, shaders, and multi-format export.">
+  <link rel="canonical" href="https://peer2p.github.io/mesheditor/features.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Mesh Editor">
+  <meta property="og:url" content="https://peer2p.github.io/mesheditor/features.html">
+  <meta property="og:title" content="Studio Capabilities &amp; 3D Formats — Mesh Editor">
+  <meta property="og:description" content="Explore Mesh Editor's complete 3D modeling studio: parametric CAD, sculpting, retopology, UV unwrapping, 3D texture painting, baking, rigging, terrain, 3D Gaussian Splats, shaders, and multi-format export.">
+  <meta property="og:image" content="https://peer2p.github.io/mesheditor/cover.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Studio Capabilities &amp; 3D Formats — Mesh Editor">
+  <meta name="twitter:description" content="Explore Mesh Editor's complete 3D modeling studio: parametric CAD, sculpting, retopology, UV unwrapping, 3D texture painting, baking, rigging, terrain, 3D Gaussian Splats, shaders, and multi-format export.">
+  <meta name="twitter:image" content="https://peer2p.github.io/mesheditor/cover.jpg">
+  <link rel="icon" type="image/svg+xml" href="app-icon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- =========================================================================
+       NAVIGATION BAR
+       ========================================================================= -->
+  <header class="site-header">
+    <div class="container nav-container">
+      <a href="index.html" class="brand">
+        <img src="app-icon.svg" alt="Mesh Editor Logo" class="brand-icon">
+        <span>Mesh Editor</span>
+      </a>
+
+      <nav aria-label="Primary navigation">
+        <ul class="nav-links">
+          <li><a href="index.html" class="nav-link">Overview</a></li>
+          <li><a href="features.html" class="nav-link active" aria-current="page">Studio &amp; Formats</a></li>
+          <li><a href="ai-mcp.html" class="nav-link">AI &amp; MCP</a></li>
+          <li><a href="developers.html" class="nav-link">Deploy &amp; SDK</a></li>
+          <li><a href="roadmap.html" class="nav-link">Roadmap</a></li>
+        </ul>
+      </nav>
+
+      <div class="nav-actions">
+        <a href="https://github.com/peer2p/mesheditor" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-nav btn-nav-hide-sm">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"></path><path d="M9 18c-4.51 2-5-2-7-2"></path></svg>
+          <span>GitHub</span>
+        </a>
+        <a href="./app.html" class="btn btn-primary btn-nav">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+          <span>Launch Editor</span>
+        </a>
+      </div>
+    </div>
+  </header>
+  <main>
+    <section class="page-hero">
+      <div class="container">
+        <div class="page-breadcrumb">
+          <a href="index.html">Home</a>
+          <span>/</span>
+          <span>Studio &amp; Formats</span>
+        </div>
+        <h1 class="page-hero-title">Studio Capabilities &amp; <span class="text-gradient">3D Formats</span></h1>
+        <p class="page-hero-desc">
+          Everything you need to model, sculpt, unwrap, paint, bake, rig, compress, and ship game-ready, 3D-printable, and web-ready 3D assets — 100% client-side in your browser or desktop app.
+        </p>
+        <div class="subnav-pills">
+          <a href="#features" class="subnav-pill">Studio Tools &amp; Pipelines</a>
+          <a href="#formats" class="subnav-pill">Supported 3D Formats &amp; Compression</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================================
+         COMPREHENSIVE FEATURE MATRIX (DENRIM FORGE INSPIRATION)
+         ========================================================================= -->
+    <section id="features" class="section" style="background: rgba(16, 21, 30, 0.4);">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-tag">Complete Feature Breakdown</span>
+          <h2 class="section-title">Everything You Need to Craft Game-Ready 3D Meshes.</h2>
+          <p class="section-desc">
+            From procedural geometric primitives to complex CSG boolean stacks, UV texturing, and in-browser compression: 
+            Mesh Editor gives artists and developers precision control over every face, vertex, and normal.
+          </p>
+        </div>
+
+        <div class="features-breakdown-grid">
+          <!-- Feature 1 -->
+          <div class="feature-box">
+            <div class="feature-box-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect></svg>
+            </div>
+            <h4 class="feature-box-title">Primitives &amp; Shapes</h4>
+            <p class="feature-box-desc">
+              Build with boxes, cylinders, spheres, capsules, tori, tubes, polyhedra, and convert 2D SVG paths into solid 3D geometry.
+            </p>
+          </div>
+
+          <!-- Feature 2 -->
+          <div class="feature-box">
+            <div class="feature-box-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="9" r="7"></circle><circle cx="15" cy="15" r="7"></circle></svg>
+            </div>
+            <h4 class="feature-box-title">Non-Destructive CSG2 &amp; Bevels</h4>
+            <p class="feature-box-desc">
+              Combine meshes with Union, Subtract, and Intersect operations, lossless base-mesh snapshots, and a live Chamfer/Fillet Bevel Modifier.
+            </p>
+          </div>
+
+          <!-- Feature 3 -->
+          <div class="feature-box">
+            <div class="feature-box-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"></path><path d="M2 17l10 5 10-5"></path></svg>
+            </div>
+            <h4 class="feature-box-title">Facet &amp; Vertex Editor</h4>
+            <p class="feature-box-desc">
+              Edit vertices and quads/single triangles with Extrude, Inset, Bevel, Knife, Loop Cut, per-facet UV mapping (Fit <code>[0..1]</code>, Planar, Rotate/Flip, UV region, Corner UVs, Atlas tiles) with shared-vertex isolation, and per-facet <code>MultiMaterial</code> / texture slots.
+            </p>
+          </div>
+
+          <!-- Feature 4 -->
+          <div class="feature-box">
+            <div class="feature-box-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+            </div>
+            <h4 class="feature-box-title">Voxel Painter</h4>
+            <p class="feature-box-desc">
+              Sculpt and paint block by block in 3D space with raycast surface snapping, custom RGB palettes, and variable brush radius sizes.
+            </p>
+          </div>
+
+          <!-- Feature 5 -->
+          <div class="feature-box">
+            <div class="feature-box-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4c0 8.8 7.2 16 16 16"></path><path d="M4 14c0 3.3 2.7 6 6 6"></path></svg>
+            </div>
+            <h4 class="feature-box-title">Path &amp; Spline Extrusion</h4>
+            <p class="feature-box-desc">
+              Draw interactive 2D Bézier curve splines and extrude customized 2D cross-sections into 3D curved pipes, tunnels, and architectural trims.
+            </p>
+          </div>
+
+          <!-- Feature 6 -->
+          <div class="feature-box">
+            <div class="feature-box-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="m4.93 4.93 4.24 4.24"></path><path d="m14.83 9.17 4.24-4.24"></path><path d="m14.83 14.83 4.24 4.24"></path><path d="m9.17 14.83-4.24 4.24"></path></svg>
+            </div>
+            <h4 class="feature-box-title">AI Texture Generator &amp; PBR Materials</h4>
+            <p class="feature-box-desc">
+              Generate 4-map de-lit PBR textures (Albedo, Tangent Normal, ORM Roughness, Cavity AO) locally (Draw Things, SD WebUI) or via cloud (Google Imagen 3, Pollinations.ai), backed by 29 canonical presets (Clearcoat, Sheen, Anisotropy, Subsurface) and per-facet <code>MultiMaterial</code> submeshes.
+            </p>
+          </div>
+
+          <!-- Feature 6b: AI Shader Studio -->
+          <div class="feature-box">
+            <div class="feature-box-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"></path></svg>
+            </div>
+            <h4 class="feature-box-title">AI Shader Studio (GLSL &amp; WGSL)</h4>
+            <p class="feature-box-desc">
+              Author 3D Material Shaders and 3D-depth Post-Process FX via a dedicated AI chat with WebGL auto-fix, Shadertoy remixing, GLB-ready PBR texture baking, and 7-platform ZIP export (Babylon.js GLSL/WebGPU, Three.js, Godot 4, Unity URP, Raw WGSL, Shadertoy).
+            </p>
+          </div>
+
+          <!-- Feature 7 -->
+          <div class="feature-box">
+            <div class="feature-box-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>
+            </div>
+            <h4 class="feature-box-title">Streamlined Actions &amp; Export Compression</h4>
+            <p class="feature-box-desc">
+              One-shot operations moved from floating tool windows into clean <strong>Actions</strong> (<strong>Optimize Mesh &amp; Textures...</strong>, Merge, Separate, Center Pivot, Capture Screenshot) and <strong>File &rarr; Export</strong> presets (Draco, Meshopt, WebP resize)&mdash;reducing asset sizes by up to 90% while keeping the <strong>Tools</strong> menu focused on interactive 3D studios.
+            </p>
+          </div>
+
+          <!-- Feature 8 -->
+          <div class="feature-box">
+            <div class="feature-box-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+            </div>
+            <h4 class="feature-box-title">Animation Player</h4>
+            <p class="feature-box-desc">
+              Scrub timelines, preview multi-clip animations, toggle synchronized looping, and adjust playback speed controls on imported GLB/GLTF assets.
+            </p>
+          </div>
+
+          <!-- Feature 9 -->
+          <div class="feature-box">
+            <div class="feature-box-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18"></path><path d="M3 12h18"></path></svg>
+            </div>
+            <h4 class="feature-box-title">Precision Gizmos &amp; Snapping</h4>
+            <p class="feature-box-desc">
+              Move, Rotate, Scale, and Bounding Box gizmos with numeric coordinate inputs, vertex snapping, and customizable grid increments.
+            </p>
+          </div>
+
+          <!-- Feature 10 -->
+          <div class="feature-box">
+            <div class="feature-box-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+            </div>
+            <h4 class="feature-box-title">Studio HDR Lighting</h4>
+            <p class="feature-box-desc">
+              Present models with real-time HDR environment reflections, directional shadows, hemispheric lighting, bloom post-processing, and ground shadows.
+            </p>
+          </div>
+
+          <!-- Feature 11 -->
+          <div class="feature-box">
+            <div class="feature-box-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
+            </div>
+            <h4 class="feature-box-title">Hierarchical Outliner</h4>
+            <p class="feature-box-desc">
+              Organize models into groups and parent-child scene trees. Filter by name, toggle visibility, isolate objects, and lock transforms.
+            </p>
+          </div>
+
+          <!-- Feature 12 -->
+          <div class="feature-box">
+            <div class="feature-box-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+            </div>
+            <h4 class="feature-box-title">Universal 3D Export</h4>
+            <p class="feature-box-desc">
+              Import and export GLB, GLTF, OBJ, STL, DAE, PLY, and Babylon scenes with automatic companion buffer resolution and embedded texture packaging.
+            </p>
+          </div>
+
+          <!-- Feature 13 -->
+          <div class="feature-box">
+            <div class="feature-box-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+            </div>
+            <h4 class="feature-box-title">Shrinkwrap &amp; Quad-Draw Retopo</h4>
+            <p class="feature-box-desc">
+              Wrap low-poly cages onto high-poly sculpts like stretch film and draw 4-sided Quad-Draw polygon strips with auto-welding for clean edge flow.
+            </p>
+          </div>
+
+          <!-- Feature 14 -->
+          <div class="feature-box">
+            <div class="feature-box-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon><line x1="8" y1="2" x2="8" y2="18"></line><line x1="16" y1="6" x2="16" y2="22"></line></svg>
+            </div>
+            <h4 class="feature-box-title">Smart UV Unwrapping &amp; Facet UVs</h4>
+            <p class="feature-box-desc">
+              Mark cutting seams automatically or interactively, enforce uniform Texel Density (<code>px/m</code>), pack 2D UV islands with padding, or fine-tune individual facets with Fit <code>[0..1]</code>, World Planar, <code>90°</code>/Flip, and Corner UV overrides.
+            </p>
+          </div>
+
+          <!-- Feature 15 -->
+          <div class="feature-box">
+            <div class="feature-box-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg>
+            </div>
+            <h4 class="feature-box-title">Normal Map &amp; Cage Baker</h4>
+            <p class="feature-box-desc">
+              Generate smooth-normal 3D Projection Cages and raycast High-to-Low-Poly Tangent-Space Normal Maps &amp; Ambient Occlusion with seam dilation.
+            </p>
+          </div>
+
+          <!-- Feature 16 -->
+          <div class="feature-box">
+            <div class="feature-box-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 10c.7-.7 1.69 0 2.5 0a2.5 2.5 0 1 0 0-5 .5.5 0 0 1-.5-.5 2.5 2.5 0 1 0-5 0c0 .81.7 1.8 0 2.5l-7 7c-.7.7-1.69 0-2.5 0a2.5 2.5 0 0 0 0 5c.28 0 .5.22.5.5a2.5 2.5 0 1 0 5 0c0-.81-.7-1.8 0-2.5Z"></path></svg>
+            </div>
+            <h4 class="feature-box-title">Skeleton Rigging &amp; Weight Paint</h4>
+            <p class="feature-box-desc">
+              Spawn Humanoid, Quadruped, or Spine skeletons, auto-bind 4-bone capsule weights, paint vertex heatmaps with X-symmetry, and test joint poses.
+            </p>
+          </div>
+
+          <!-- Feature 17 -->
+          <div class="feature-box">
+            <div class="feature-box-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"></path><circle cx="12" cy="13" r="3"></circle></svg>
+            </div>
+            <h4 class="feature-box-title">Capture Screenshots &amp; Multi-Angle ZIP</h4>
+            <p class="feature-box-desc">
+              Press <kbd>⌘P</kbd> / <kbd>Ctrl+P</kbd> or open <strong>Actions &rarr; Capture Screenshot...</strong> to render grid-free images with a pre-filled or custom filename: <strong>Current Perspective</strong> (1 JPEG), <strong>4 Directions</strong> (+3 &times; 90° ZIP), or <strong>8 Directions</strong> (+7 &times; 45° ZIP) at your exact camera distance and angle.
+            </p>
+          </div>
+
+          <!-- Feature 18 -->
+          <div class="feature-box">
+            <div class="feature-box-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>
+            </div>
+            <h4 class="feature-box-title">Touch &amp; Mobile Ready (No Keyboard Needed)</h4>
+            <p class="feature-box-desc">
+              Create and edit on <strong>iPad, iPhone &amp; Android</strong> with 1-finger tap selection, 1-finger camera orbit, 2-finger pinch/pan, responsive auto-minimized panels (&le; 1024px), tap-to-place 3D Text &amp; Splines, Stamp/Erase Decals, touch 2D Profile Canvas, and the floating <strong>Touch Bar</strong> for Box Select, +Select &amp; Snap.
+            </p>
+          </div>
+
+          <!-- Feature 19 -->
+          <div class="feature-box">
+            <div class="feature-box-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m14.622 17.897-10.68-2.913"></path><path d="M18.376 2.622a1 1 0 1 1 3.002 3.002L17.36 9.643a.5.5 0 0 0 0 .707l.944.944a2.41 2.41 0 0 1 0 3.408l-.944.944a.5.5 0 0 1-.707 0L8.354 7.348a.5.5 0 0 1 0-.707l.944-.944a2.41 2.41 0 0 1 3.408 0l.944.944a.5.5 0 0 0 .707 0z"></path><path d="M9 8c-1.804 2.71-3.97 3.46-6.583 3.948a.507.507 0 0 0-.302.819l7.32 8.883a1 1 0 0 0 1.185.204C12.735 20.405 16 16.792 16 15"></path></svg>
+            </div>
+            <h4 class="feature-box-title">3D UV Texture Painter &amp; Stencils</h4>
+            <p class="feature-box-desc">
+              Hand-paint directly on 3D meshes seamlessly across UV seams with auto-dilation bleed, X-symmetry, Stylized AO &amp; Gradient base shading, multi-layer PBR channels (Albedo, Roughness, Metallic, Emissive), 2D UV canvas painting, and camera stencil projection.
+            </p>
+          </div>
+
+          <!-- Feature 20 -->
+          <div class="feature-box">
+            <div class="feature-box-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 22h14"></path><path d="M19.27 13.73A2.5 2.5 0 0 0 17.5 13h-11A2.5 2.5 0 0 0 4 15.5V17a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-1.5c0-.66-.26-1.3-.73-1.77Z"></path><path d="M14 13V8.5C14 7 15 7 15 5a3 3 0 0 0-3-3c-1.66 0-3 1-3 3s1 2 1 3.5V13"></path></svg>
+            </div>
+            <h4 class="feature-box-title">Surface Decal Painter &amp; Fusion</h4>
+            <p class="feature-box-desc">
+              Stamp built-in surface details (foliage, cracks, rust, runes, emblems), custom PNGs, or AI-generated alpha decals onto curved meshes with rotation, tint, and automatic mesh fusion on GLB/OBJ export.
+            </p>
+          </div>
+
+          <!-- Feature 21 -->
+          <div class="feature-box">
+            <div class="feature-box-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"></path></svg>
+            </div>
+            <h4 class="feature-box-title">3D Gaussian Splatting Studio</h4>
+            <p class="feature-box-desc">
+              Import <code>.splat</code>, <code>.ply</code>, <code>.spz</code>, and <code>.sog</code> clouds, clean floaters &amp; crop bounds, generate volumetric presets, convert polygon meshes into crisp leaf/moss splats, merge clouds, and export to <code>.splat</code> or <code>.ply</code>.
+            </p>
+          </div>
+
+          <!-- Feature 22 -->
+          <div class="feature-box">
+            <div class="feature-box-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"></path><path d="m14.5 12.5 2-2"></path><path d="m11.5 9.5 2-2"></path><path d="m8.5 6.5 2-2"></path><path d="m17.5 15.5 2-2"></path></svg>
+            </div>
+            <h4 class="feature-box-title">MiniCAD Studio (Beginner-Friendly CAD)</h4>
+            <p class="feature-box-desc">
+              Direct millimeter modeling for <strong>3D Print</strong>, <strong>Woodwork</strong>, and <strong>Mechanics</strong>: Click-on-Face placement, live Push/Pull face resizing, Figma-style smart alignment guides, non-destructive shell/hole/bevel stacks, printability checks, cut lists, and true-mm STL export.
+            </p>
+          </div>
+
+          <!-- Feature 23 -->
+          <div class="feature-box">
+            <div class="feature-box-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"></path><circle cx="12" cy="13" r="3"></circle></svg>
+            </div>
+            <h4 class="feature-box-title">Multi-View Photogrammetry (Experimental)</h4>
+            <p class="feature-box-desc">
+              Reconstruct 3D meshes from 4+ tagged views (Front, Back, Left, Right), 360&deg; walkaround videos, or sliced game spritesheets (Uniform Grid &amp; TexturePacker JSON), with Color-Key background masking, Baked UV Textures or Vertex Colors, and optional delegation to Neural 3D Generators (TRELLIS 2 / Hunyuan3D). <strong>Work in Progress:</strong> Still on the road here&mdash;results are not yet breathtaking and are currently best used for quick blockouts, sprite experiments, and early prototyping.
+            </p>
+          </div>
+        </div>
+
+        <!-- MiniCAD Studio Showcase (Features Side) -->
+        <div id="minicad-studio" style="margin-top: 56px; padding-top: 48px; border-top: 1px solid var(--border-color);">
+          <div class="section-header" style="margin-bottom: 36px;">
+            <span class="section-tag">MiniCAD Studio &amp; Precision Direct Modeling</span>
+            <h3 class="section-title" style="font-size: 32px;">Beginner-Friendly CAD Without Sketch-Constraint Complexity.</h3>
+            <p class="section-desc">
+              Open <strong>Tools &rarr; Creation &rarr; MiniCAD Studio</strong> to switch the 3D viewport into an intuitive millimeter CAD workspace for 3D printing, woodworking, and mechanical brackets.
+            </p>
+          </div>
+
+          <div class="ai-feature-card-grid">
+            <div class="feature-card">
+              <div class="card-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"></path><path d="m14.5 12.5 2-2"></path><path d="m11.5 9.5 2-2"></path></svg>
+              </div>
+              <h4 class="card-title">Click-on-Face, Push/Pull &amp; Smart Guides</h4>
+              <p class="card-desc">
+                Hover any face to highlight it, drag faces directly with <strong>Push/Pull</strong> while keeping the opposite face anchored, place boxes or cylinders flush onto any surface, and drag parts with magnetic center/edge snapping and live <strong>Figma-style distance pills</strong> in the viewport HUD.
+              </p>
+              <div class="card-tags">
+                <span class="card-tag">3 Workflow Profiles</span>
+                <span class="card-tag">Live Push/Pull</span>
+                <span class="card-tag">Inline W/H/D mm</span>
+              </div>
+            </div>
+
+            <div class="feature-card">
+              <div class="card-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="3"></circle></svg>
+              </div>
+              <h4 class="card-title">Non-Destructive Recipe Stack &amp; Hole Presets</h4>
+              <p class="card-desc">
+                Keep dimensions, hollow <strong>Shell</strong> walls, rectangular cutouts, raised bosses, edge bevels, and hardware holes (<code>M2&ndash;M6</code>, countersunk <code>M3/M4</code>, <code>8 mm</code> wood dowels, slots, and <strong>2&times;2 Symmetric Corners</strong>) editable at any time—resize your box later without losing holes.
+              </p>
+              <div class="card-tags">
+                <span class="card-tag">Parametric Stack</span>
+                <span class="card-tag">Hardware Presets</span>
+                <span class="card-tag">Starter Assemblies</span>
+              </div>
+            </div>
+
+            <div class="feature-card">
+              <div class="card-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+              </div>
+              <h4 class="card-title">Print Check, Woodwork Cut List &amp; True-mm STL</h4>
+              <p class="card-desc">
+                Verify watertight manifold edges, minimum wall thickness, volume (cm&sup3;), and floor contact before slicing, generate grouped <strong>Woodwork Cut Lists</strong> (<code>L &times; W &times; T mm</code>), and export binary <code>.stl</code> files scaled 1:1 to true millimeters.
+              </p>
+              <div class="card-tags">
+                <span class="card-tag">Manifold Check</span>
+                <span class="card-tag">Woodwork Cut List</span>
+                <span class="card-tag">1:1 STL Export</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Game Asset Pipeline Studio Showcase (Features Side) -->
+        <div id="game-pipeline-features" style="margin-top: 56px; padding-top: 48px; border-top: 1px solid var(--border-color);">
+          <div class="section-header" style="margin-bottom: 36px;">
+            <span class="section-tag">Game Asset Production Tools</span>
+            <h3 class="section-title" style="font-size: 32px;">From High-Poly Sculpt to Rigged Game Character.</h3>
+            <p class="section-desc">
+              Interactive floating studio workshops for every stage of real-time game production—non-destructive boolean beveling, Shrinkwrap &amp; Quad-Draw retopology, uniform Texel Density UV unwrapping, High-to-Low-Poly Normal &amp; AO baking, and skeletal Weight Painting.
+            </p>
+          </div>
+
+          <div class="ai-feature-card-grid">
+            <div class="feature-card">
+              <div class="card-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="9" r="7"></circle><circle cx="15" cy="15" r="7"></circle></svg>
+              </div>
+              <h4 class="card-title">Non-Destructive CSG2 &amp; Bevel Modifier</h4>
+              <p class="card-desc">
+                Execute Union, Subtract, and Intersect booleans while preserving lossless base-mesh snapshots (<strong>Revert to Base</strong>) and rounding sharp creases with a live <strong>Chamfer / Fillet Bevel Modifier</strong>.
+              </p>
+              <div class="card-tags">
+                <span class="card-tag">Base Snapshot</span>
+                <span class="card-tag">Chamfer &amp; Fillet</span>
+              </div>
+            </div>
+
+            <div class="feature-card">
+              <div class="card-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+              </div>
+              <h4 class="card-title">Shrinkwrap &amp; Quad-Draw Retopology</h4>
+              <p class="card-desc">
+                Project low-poly cages tightly onto million-polygon sculpts using <strong>Shrinkwrap</strong> with surface offset and tangential relaxation, or draw clean 4-sided <strong>Quad-Draw Strips</strong> directly on high-poly surfaces.
+              </p>
+              <div class="card-tags">
+                <span class="card-tag">Shrinkwrap Projection</span>
+                <span class="card-tag">Quad-Draw Strips</span>
+              </div>
+            </div>
+
+            <div class="feature-card">
+              <div class="card-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon><line x1="8" y1="2" x2="8" y2="18"></line><line x1="16" y1="6" x2="16" y2="22"></line></svg>
+              </div>
+              <h4 class="card-title">Smart UV Unwrapping &amp; Texel Density</h4>
+              <p class="card-desc">
+                Mark cutting seams automatically or via 3D edge picking, unfold charts with harmonic relaxation, enforce uniform <strong>Texel Density (<code>px/m</code>)</strong>, and pack 2D islands via Skyline/Shelf bin-packing.
+              </p>
+              <div class="card-tags">
+                <span class="card-tag">Smart Seams</span>
+                <span class="card-tag">Uniform px/m</span>
+              </div>
+            </div>
+
+            <div class="feature-card">
+              <div class="card-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg>
+              </div>
+              <h4 class="card-title">Normal Map, AO &amp; Cage Baking</h4>
+              <p class="card-desc">
+                Transfer micro sculpt details onto low-poly game meshes using an averaged <strong>3D Projection Cage</strong> that raycasts <strong>Tangent-Space Normal Maps</strong> &amp; <strong>Ambient Occlusion (AO)</strong> with seam dilation.
+              </p>
+              <div class="card-tags">
+                <span class="card-tag">Projection Cage</span>
+                <span class="card-tag">Tangent Normal + AO</span>
+              </div>
+            </div>
+
+            <div class="feature-card">
+              <div class="card-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 10c.7-.7 1.69 0 2.5 0a2.5 2.5 0 1 0 0-5 .5.5 0 0 1-.5-.5 2.5 2.5 0 1 0-5 0c0 .81.7 1.8 0 2.5l-7 7c-.7.7-1.69 0-2.5 0a2.5 2.5 0 0 0 0 5c.28 0 .5.22.5.5a2.5 2.5 0 1 0 5 0c0-.81-.7-1.8 0-2.5Z"></path></svg>
+              </div>
+              <h4 class="card-title">Skeleton Rigging &amp; 3D Weight Painting</h4>
+              <p class="card-desc">
+                Spawn Humanoid (20-bone), Quadruped (11-bone), or Spine (5-bone) skeletons, auto-bind capsule skin envelopes, paint normalized 4-bone weights with a live heatmap brush, and test joint poses.
+              </p>
+              <div class="card-tags">
+                <span class="card-tag">Auto-Skeleton</span>
+                <span class="card-tag">Weight Heatmap</span>
+                <span class="card-tag">Unreal / Unity / Godot</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3D UV Texture Painter & Hand-Painted PBR Showcase -->
+        <div id="texture-painter" style="margin-top: 56px; padding-top: 48px; border-top: 1px solid var(--border-color);">
+          <div class="section-header" style="margin-bottom: 36px;">
+            <span class="section-tag">3D UV Texture Painter &amp; Hand-Painted PBR</span>
+            <h3 class="section-title" style="font-size: 32px;">Hand-Paint Stylized &amp; PBR Textures Directly on 3D Meshes.</h3>
+            <p class="section-desc">
+              Bring simple low-poly meshes to life with Nintendo-style hand-painted textures, multi-layer PBR blending, and camera stencil projection. Paint directly in the 3D viewport seamlessly across UV seams, detail on the live 2D UV canvas, or let the AI Agent paint via <code>modeler_paint_texture</code>.
+            </p>
+          </div>
+
+          <div class="ai-feature-card-grid" style="margin-bottom: 36px;">
+            <div class="feature-card">
+              <div class="card-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m14.622 17.897-10.68-2.913"></path><path d="M18.376 2.622a1 1 0 1 1 3.002 3.002L17.36 9.643a.5.5 0 0 0 0 .707l.944.944a2.41 2.41 0 0 1 0 3.408l-.944.944a.5.5 0 0 1-.707 0L8.354 7.348a.5.5 0 0 1 0-.707l.944-.944a2.41 2.41 0 0 1 3.408 0l.944.944a.5.5 0 0 0 .707 0z"></path><path d="M9 8c-1.804 2.71-3.97 3.46-6.583 3.948a.507.507 0 0 0-.302.819l7.32 8.883a1 1 0 0 0 1.185.204C12.735 20.405 16 16.792 16 15"></path></svg>
+              </div>
+              <h4 class="card-title">Seamless 3D UV Painting &amp; Stylized Base</h4>
+              <p class="card-desc">
+                True <strong>3D sphere-to-UV rasterization</strong> lets strokes flow seamlessly across UV seams with automatic UV unwrapping and edge <strong>Seam Dilation (Bleed)</strong>. Includes Brush, Eraser, Smudge, UV Island Fill, Eyedropper (<kbd>Alt</kbd>+Click), <strong>X-Symmetry</strong>, and 1-click <strong>Stylized AO &amp; Gradient Base</strong> shading (vertical gradient + soft hemisphere AO + convex edge highlights).
+              </p>
+              <div class="card-tags">
+                <span class="card-tag">Seamless UV Seams</span>
+                <span class="card-tag">Auto-Dilation Bleed</span>
+                <span class="card-tag">Stylized AO Base</span>
+                <span class="card-tag">X-Symmetry</span>
+              </div>
+            </div>
+
+            <div class="feature-card">
+              <div class="card-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
+              </div>
+              <h4 class="card-title">Layer Stack, PBR Channels &amp; 2D UV Canvas</h4>
+              <p class="card-desc">
+                Stack non-destructive layers with opacity and blend modes (<code>Normal</code>, <code>Multiply</code>, <code>Overlay</code>, <code>Screen</code>, <code>Soft Light</code>, <code>Add</code>). Paint across <strong>Albedo</strong>, <strong>Roughness</strong>, <strong>Metallic</strong> (glTF ORM), and <strong>Emissive</strong> channels using 6 procedural brush tips (<em>Round</em>, <em>Soft</em>, <em>Chalk</em>, <em>Watercolor</em>, <em>Noise</em>, <em>Square</em>), or paint directly on the live 2D UV wireframe canvas.
+              </p>
+              <div class="card-tags">
+                <span class="card-tag">Multi-Layer Stack</span>
+                <span class="card-tag">Albedo / ORM / Emissive</span>
+                <span class="card-tag">6 Brush Alphas</span>
+                <span class="card-tag">2D UV Canvas</span>
+              </div>
+            </div>
+
+            <div class="feature-card">
+              <div class="card-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2"></path><path d="M17 3h2a2 2 0 0 1 2 2v2"></path><path d="M21 17v2a2 2 0 0 1-2 2h-2"></path><path d="M7 21H5a2 2 0 0 1-2-2v-2"></path><rect x="7" y="7" width="10" height="10" rx="1"></rect></svg>
+              </div>
+              <h4 class="card-title">Camera Stencil Projection &amp; AI Painting</h4>
+              <p class="card-desc">
+                Load any PNG/JPG/WebP image or scene texture as a translucent viewport <strong>Stencil Overlay</strong> (with live opacity, scale, rotation, and X/Y offset) and selectively brush through it onto curved meshes&mdash;or click <strong>Project Whole Stencil</strong> in one pass. The AI Agent drives the exact same engine via <code>modeler_paint_texture</code>.
+              </p>
+              <div class="card-tags">
+                <span class="card-tag">Camera Stencil</span>
+                <span class="card-tag">modeler_paint_texture</span>
+                <span class="card-tag">Symmetrical Stamps</span>
+                <span class="card-tag">GLB Export Ready</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="plugin-section-grid">
+            <div>
+              <span class="section-tag">Human + AI Hand-Painted Workflow</span>
+              <h4 class="section-title" style="font-size: 26px;">Paint Stylized Assets by Hand, or Co-Paint with AI.</h4>
+              <p class="section-desc" style="margin-bottom: 18px;">
+                Open <strong>Tools &rarr; Materials &rarr; 3D Texture Painter</strong> for full artistic control across Paint, Layers, and Stencil tabs&mdash;or prompt the AI Agent to shade and detail any mesh directly in UV space:
+              </p>
+              <ul class="adapter-list" style="margin-bottom: 20px;">
+                <li>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  <span><strong>Instant Stylized Shading Base:</strong> Auto-unwrap overlapping UVs and bake a warm-to-cool vertical gradient, soft hemisphere AO, and convex edge highlights in one click (up to <code>2048px</code>).</span>
+                </li>
+                <li>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  <span><strong>Semantic AI Painting &amp; Symmetrical Details:</strong> The AI Agent combines <code>stylized_base</code>, spatial/normal <code>gradient</code> passes, mirrored <code>stamp</code> shapes (<code>eye</code>, <code>star</code>, <code>heart</code>, <code>stripe</code>), 3D <code>stroke</code> paths, and <code>project_stencil</code> graphics.</span>
+                </li>
+                <li>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  <span><strong>Clean PNG &amp; GLB Export:</strong> Download any painted channel as a PNG at any time, or export directly to <code>.glb</code>/<code>.gltf</code> with baked Albedo, ORM (Roughness/Metallic), and Emissive maps embedded automatically.</span>
+                </li>
+              </ul>
+            </div>
+
+            <div class="code-window">
+              <div class="code-header">
+                <div class="code-dots">
+                  <span class="dot dot-red"></span>
+                  <span class="dot dot-yellow"></span>
+                  <span class="dot dot-green"></span>
+                </div>
+                <span class="code-title">3D UV Texture Painter &bull; AI Tool Pipeline</span>
+                <span style="font-size: 11px; color: var(--accent-hover);">Hand-Painted PBR</span>
+              </div>
+              <pre class="code-body"><code><span class="code-cm">// 1. Auto-unwrap &amp; bake a Nintendo-style stylized AO + gradient base</span>
+<span class="code-fn">modeler_paint_texture</span>({
+  action: <span class="code-str">'stylized_base'</span>, targetMesh: <span class="code-str">'Hero_Slime'</span>,
+  color: <span class="code-str">'#3498db'</span>, bottomColor: <span class="code-str">'#1b4f72'</span>, topColor: <span class="code-str">'#85c1e9'</span>,
+  aoStrength: <span class="code-num">0.35</span>, edgeHighlightStrength: <span class="code-num">0.25</span>
+});
+
+<span class="code-cm">// 2. Stamp symmetrical stylized eyes directly into the UV texture</span>
+<span class="code-fn">modeler_paint_texture</span>({
+  action: <span class="code-str">'stamp'</span>, targetMesh: <span class="code-str">'Hero_Slime'</span>,
+  shape: <span class="code-str">'eye'</span>, position: [<span class="code-num">0.32</span>, <span class="code-num">0.18</span>, <span class="code-num">-0.92</span>],
+  color: <span class="code-str">'#111111'</span>, secondaryColor: <span class="code-str">'#ffffff'</span>,
+  radius: <span class="code-num">0.24</span>, mirrorX: <span class="code-kw">true</span>, layerName: <span class="code-str">'Face Details'</span>
+});
+
+<span class="code-cm">// 3. Add a glossy roughness accent or glowing emissive rune layer</span>
+<span class="code-fn">modeler_paint_texture</span>({
+  action: <span class="code-str">'stroke'</span>, targetMesh: <span class="code-str">'Hero_Slime'</span>,
+  channel: <span class="code-str">'emissive'</span>, color: <span class="code-str">'#58a6ff'</span>, brushAlpha: <span class="code-str">'watercolor'</span>,
+  points: [[<span class="code-num">-0.3</span>, <span class="code-num">-0.1</span>, <span class="code-num">-0.95</span>], [<span class="code-num">0</span>, <span class="code-num">-0.18</span>, <span class="code-num">-0.98</span>], [<span class="code-num">0.3</span>, <span class="code-num">-0.1</span>, <span class="code-num">-0.95</span>]]
+});</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <!-- Heightmap Terrain & 3-Texture RGB Splatting Showcase -->
+        <div id="heightmap-terrain" style="margin-top: 56px; padding-top: 48px; border-top: 1px solid var(--border-color);">
+          <div class="section-header" style="margin-bottom: 36px;">
+            <span class="section-tag">Heightmap Terrain &amp; 3-Texture RGB Splatting</span>
+            <h3 class="section-title" style="font-size: 32px;">Sculpt Islands, Mountains &amp; Pathways on GroundMesh.</h3>
+            <p class="section-desc">
+              Powered by Babylon.js <code>GroundMesh</code> and <code>TerrainMaterial</code>, the <strong>Heightmap Terrain</strong> tool lets both artists and the AI Agent build landscapes with grayscale elevation maps, RGB mix texture path splatting, and 3 individually assignable surface textures.
+            </p>
+          </div>
+
+          <div class="ai-feature-card-grid" style="margin-bottom: 36px;">
+            <div class="feature-card">
+              <div class="card-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m8 3 4 8 5-5 5 15H2L8 3z"></path></svg>
+              </div>
+              <h4 class="card-title">2-Tab Grayscale &amp; RGB Paint Editor</h4>
+              <p class="card-desc">
+                <strong>Tab 1 (Heightmap)</strong> starts on a pure black canvas for painting elevation in grayscale with adjustable brush <strong>Size</strong> and radial <strong>Smoothness</strong>, or uploading heightmap images and presets (<em>Island</em>, <em>Mountains</em>, <em>Volcano</em>, <em>Canyon</em>, <em>Dunes</em>). <strong>Tab 2 (Mix Texture)</strong> paints RGB splat channels to carve paths and trails. Pressing <strong>OK</strong> immediately redraws the 3D terrain mesh.
+              </p>
+              <div class="card-tags">
+                <span class="card-tag">Grayscale Brush</span>
+                <span class="card-tag">Size &amp; Smoothness</span>
+                <span class="card-tag">RGB Mix Editor</span>
+              </div>
+            </div>
+
+            <div class="feature-card">
+              <div class="card-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
+              </div>
+              <h4 class="card-title">3-Texture Individual Splatting</h4>
+              <p class="card-desc">
+                Assign <strong>Texture 1 (Red &mdash; Peaks)</strong>, <strong>Texture 2 (Green &mdash; Mid / Path)</strong>, and <strong>Texture 3 (Blue &mdash; Base / Shore)</strong> individually from 10 procedural terrain presets (<code>rock</code>, <code>grass</code>, <code>sand</code>, <code>snow</code>, <code>cobblestone</code>, <code>volcanic</code>, <code>water</code>), AI/scene textures, or custom uploads. Selecting any texture immediately re-renders the mesh.
+              </p>
+              <div class="card-tags">
+                <span class="card-tag">TerrainMaterial</span>
+                <span class="card-tag">Instant Re-Render</span>
+                <span class="card-tag">Custom UV Scale</span>
+              </div>
+            </div>
+
+            <div class="feature-card">
+              <div class="card-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"></path></svg>
+              </div>
+              <h4 class="card-title">AI Terrain &amp; Path Projection</h4>
+              <p class="card-desc">
+                The AI Mesh Agent calls <code>modeler_create_heightmap</code> directly (with ready-to-use Quick Prompts for <em>Alpine Mountains</em>, <em>Tropical Island</em>, <em>Volcano Crater</em>, and <em>River Canyon</em>) to sculpt elevations via <code>heightStrokes</code>, paint trails via <code>mixStrokes</code>, carve 3D <code>pathPoints</code> corridors, and export cleanly to GLB.
+              </p>
+              <div class="card-tags">
+                <span class="card-tag">modeler_create_heightmap</span>
+                <span class="card-tag">Path Carving</span>
+                <span class="card-tag">GLB Export Ready</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="plugin-section-grid">
+            <div>
+              <span class="section-tag">Human + AI Terrain Workflow</span>
+              <h4 class="section-title" style="font-size: 26px;">Paint Elevation &amp; Trails Manually, or Generate Worlds via AI.</h4>
+              <p class="section-desc" style="margin-bottom: 18px;">
+                Every terrain parameter&mdash;mesh dimensions, grid subdivisions, min/max elevation, grayscale strokes, RGB mixmaps, and 3 individual surface textures&mdash;stays synchronized between the <strong>Heightmap Terrain</strong> studio dialog and the AI tool pipeline:
+              </p>
+              <ul class="adapter-list" style="margin-bottom: 20px;">
+                <li>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  <span><strong>Live 2-Tab Brush Canvas:</strong> Start on black ground, paint smooth white mountains in Tab 1, switch to Tab 2 to paint a green path on the RGB mixmap, and click <strong>OK &amp; Redraw Mesh</strong>.</span>
+                </li>
+                <li>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  <span><strong>Instant Per-Channel Texture Swaps:</strong> Change Texture 1, 2, or 3 independently from dropdowns or file uploads and see the 3D <code>GroundMesh</code> re-render immediately.</span>
+                </li>
+                <li>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  <span><strong>Automated GLB Composite PBR Export:</strong> Exporting blends the 3 splat textures via the RGB mixmap into a standard glTF PBR material, then restores the live <code>TerrainMaterial</code>.</span>
+                </li>
+              </ul>
+            </div>
+
+            <div class="code-window">
+              <div class="code-header">
+                <div class="code-dots">
+                  <span class="dot dot-red"></span>
+                  <span class="dot dot-yellow"></span>
+                  <span class="dot dot-green"></span>
+                </div>
+                <span class="code-title">Heightmap Terrain &amp; 3-Texture Splatting &bull; AI Tool</span>
+                <span style="font-size: 11px; color: var(--accent-hover);">GroundMesh</span>
+              </div>
+              <pre class="code-body"><code><span class="code-cm">// Generate an island or mountain range with 3 splat textures &amp; path</span>
+<span class="code-fn">modeler_create_heightmap</span>({
+  name: <span class="code-str">'Alpine_Mountains'</span>,
+  preset: <span class="code-str">'mountains'</span>, <span class="code-cm">// island | peak | volcano | canyon | dunes</span>
+  width: <span class="code-num">100</span>, height: <span class="code-num">100</span>, subdivisions: <span class="code-num">100</span>,
+  minHeight: <span class="code-num">0</span>, maxHeight: <span class="code-num">22</span>,
+  texture1: <span class="code-str">'snow'</span>,        <span class="code-cm">// Red channel (high peaks)</span>
+  texture2: <span class="code-str">'cobblestone'</span>, <span class="code-cm">// Green channel (carved pass)</span>
+  texture3: <span class="code-str">'rock'</span>,        <span class="code-cm">// Blue channel (cliff base)</span>
+  textureScale: [<span class="code-num">12</span>, <span class="code-num">16</span>, <span class="code-num">10</span>],
+  heightStrokes: [{ points: [[<span class="code-num">0.5</span>, <span class="code-num">0.5</span>]], size: <span class="code-num">40</span>, smoothness: <span class="code-num">0.8</span>, value: <span class="code-num">255</span> }],
+  pathPoints: [[<span class="code-num">-45</span>, <span class="code-num">3</span>, <span class="code-num">-35</span>], [<span class="code-num">0</span>, <span class="code-num">4</span>, <span class="code-num">0</span>], [<span class="code-num">45</span>, <span class="code-num">3</span>, <span class="code-num">35</span>]],
+  pathWidth: <span class="code-num">8</span>, pathProjection: <span class="code-kw">true</span>
+});</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3D Gaussian Splatting Studio Showcase (Features Side) -->
+        <div id="gaussian-splatting" style="margin-top: 56px; padding-top: 48px; border-top: 1px solid var(--border-color);">
+          <div class="section-header" style="margin-bottom: 36px;">
+            <span class="section-tag">3D Gaussian Splatting &amp; Hybrid Scenes</span>
+            <h3 class="section-title" style="font-size: 32px;">Edit 3DGS Scans, Craft Crisp Foliage Splats &amp; Combine with Meshes.</h3>
+            <p class="section-desc">
+              Built directly on Babylon.js <code>GaussianSplattingMesh</code>, Mesh Editor brings 3D Gaussian Splatting into the same interactive studio and Scene Outliner as standard polygon geometry, with full transform gizmos, world bounds inspection, and non-destructive Undo/Redo.
+            </p>
+          </div>
+
+          <div class="ai-feature-card-grid">
+            <div class="feature-card">
+              <div class="card-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+              </div>
+              <h4 class="card-title">Import, Clean, Crop &amp; Export</h4>
+              <p class="card-desc">
+                Load <code>.splat</code>, <code>.ply</code> (standard &amp; compressed + SH), <code>.spz</code>, and <code>.sog</code> files with RAM retention (<code>keepInRam</code>). Strip floaters via opacity/scale filters, crop by radius or box, tune <code>shDegree</code> &amp; <code>minPixelSize</code>, merge clouds, bake non-uniform transforms, and export binary <code>.splat</code> or <code>.ply</code>.
+              </p>
+              <div class="card-tags">
+                <span class="card-tag">.splat / .ply / .spz / .sog</span>
+                <span class="card-tag">Floater Cleanup</span>
+                <span class="card-tag">SH Degree 0&ndash;3</span>
+              </div>
+            </div>
+
+            <div class="feature-card">
+              <div class="card-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"></path></svg>
+              </div>
+              <h4 class="card-title">Mesh &rarr; Splats &amp; Volumetric Presets</h4>
+              <p class="card-desc">
+                Generate procedural clouds, foliage canopies, bushes, fire, galaxies, and nebulae&mdash;or sample any polygon mesh into Gaussian Splats with specialized <strong>Leaf Blade (<code>foliage</code>)</strong>, <strong>Moss Tufts (<code>moss</code>)</strong>, and <strong>Soft Puff (<code>fuzzy</code>)</strong> styles.
+              </p>
+              <div class="card-tags">
+                <span class="card-tag">Surface &amp; Volume</span>
+                <span class="card-tag">Anisotropic Leaves</span>
+                <span class="card-tag">Full Undo / Redo</span>
+              </div>
+            </div>
+
+            <div class="feature-card">
+              <div class="card-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M9 3v18"></path><path d="m14 9 3 3-3 3"></path></svg>
+              </div>
+              <h4 class="card-title">Outliner &amp; Hybrid Composition</h4>
+              <p class="card-desc">
+                Inspect splat counts, adjust tint and opacity, transform splat clouds alongside triangle meshes in the Scene Outliner, and export hybrid scenes seamlessly.
+              </p>
+              <div class="card-tags">
+                <span class="card-tag">Outliner Integration</span>
+                <span class="card-tag">Transform Gizmos</span>
+                <span class="card-tag">Hybrid Scenes</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="ai-shader-studio" style="margin-top: 56px; padding-top: 48px; border-top: 1px solid var(--border-color);">
+          <div class="section-header" style="margin-bottom: 36px;">
+            <span class="section-tag">AI Shader Studio &amp; Cross-Engine Export</span>
+            <h3 class="section-title" style="font-size: 32px;">Author 3D Material Shaders &amp; Depth Post-Process FX With AI.</h3>
+            <p class="section-desc">
+              Stop fighting shader math and engine-specific uniform conventions. Describe a look or paste a Shadertoy snippet into the dedicated <strong>AI Shader Studio</strong> chat&mdash;compile live in the 3D viewport with automatic WebGL error self-healing, tweak generated sliders, bake static shaders to GLB-ready PBR textures, or export ready-to-import ZIP packages for 7 target platforms.
+            </p>
+          </div>
+
+          <div class="ai-feature-card-grid">
+            <div class="feature-card">
+              <div class="card-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+              </div>
+              <h4 class="card-title">3D Material Shaders &amp; Live Uniforms</h4>
+              <p class="card-desc">
+                Start from built-in presets (Sci-Fi Hologram, Stylized Toon, Procedural Marble, Molten Lava, Dissolve Burn) or generate custom GLSL via AI chat. Every exposed uniform automatically renders as a live slider or color picker, and shaders can be applied across multiple meshes at once.
+              </p>
+              <div class="card-tags">
+                <span class="card-tag">Multi-Mesh Apply</span>
+                <span class="card-tag">Live Sliders &amp; Colors</span>
+                <span class="card-tag">Auto Error-Fix</span>
+              </div>
+            </div>
+
+            <div class="feature-card">
+              <div class="card-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"></rect><line x1="7" y1="2" x2="7" y2="22"></line><line x1="17" y1="2" x2="17" y2="22"></line><line x1="2" y1="12" x2="22" y2="12"></line></svg>
+              </div>
+              <h4 class="card-title">3D Depth Post-Process FX &amp; Shadertoy Remix</h4>
+              <p class="card-desc">
+                Fullscreen camera passes receive real <code>depthSampler</code>, <code>uCameraPosition</code>, and <code>uInvViewProjection</code> matrices for world-space volumetric smoke, fog, 3D fireflies, Sobel comic outlines, and CRT/VHS effects. Paste any Shadertoy <code>mainImage()</code> snippet to run it immediately and refactor it with AI.
+              </p>
+              <div class="card-tags">
+                <span class="card-tag">depthSampler + Matrices</span>
+                <span class="card-tag">Volumetric 3D FX</span>
+                <span class="card-tag">Shadertoy Wrapper</span>
+              </div>
+            </div>
+
+            <div class="feature-card">
+              <div class="card-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+              </div>
+              <h4 class="card-title">GLB Texture Baking &amp; 7-Platform ZIP Export</h4>
+              <p class="card-desc">
+                Bake procedural Material Shaders in UV space (512&ndash;2048 px) into standard or Unlit PBR albedo textures that export cleanly inside <code>.glb</code> files, keep full editable shaders inside <code>.babylon</code> projects, or export ready-to-import <code>.zip</code> bundles for <strong>Babylon.js (GLSL &amp; WebGPU WGSL)</strong>, <strong>Three.js</strong>, <strong>Godot 4 (<code>.gdshader</code>)</strong>, <strong>Unity URP (<code>.shader</code>)</strong>, <strong>Raw WebGPU (<code>.wgsl</code>)</strong>, and <strong>Shadertoy</strong>.
+              </p>
+              <div class="card-tags">
+                <span class="card-tag">Bake to GLB PBR</span>
+                <span class="card-tag">Godot / Unity / Three / WGSL</span>
+                <span class="card-tag">.babylon Persistence</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- =========================================================================
+         SUPPORTED FILE FORMATS & MULTI-FILE IMPORT PIPELINE
+         ========================================================================= -->
+    <section id="formats" class="section formats-section">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-tag">Universal Asset Interoperability</span>
+          <h2 class="section-title">Supported 3D Formats &amp; Multi-File Pipelines.</h2>
+          <p class="section-desc">
+            Open, append, or drag &amp; drop folders and multi-file asset bundles directly into the browser or desktop studio.
+            Companion textures and Collada scenes are resolved client-side with zero server uploads.
+          </p>
+        </div>
+
+        <div class="formats-grid">
+          <!-- GLB -->
+          <article class="format-card format-accent-cyan">
+            <div class="format-card-top">
+              <span class="format-ext-badge">.glb</span>
+              <div class="format-io-pills">
+                <span class="format-pill pill-import">Import</span>
+                <span class="format-pill pill-export">Export</span>
+                <span class="format-pill pill-recommended">Primary</span>
+              </div>
+            </div>
+            <h3 class="format-card-title">Binary glTF 2.0</h3>
+            <p class="format-card-desc">
+              Self-contained 3D asset bundles with embedded PBR textures, Draco compression, skeletons, and multi-clip animations.
+            </p>
+            <div class="format-card-tags">
+              <span>Embedded PBR</span>
+              <span>Draco Ready</span>
+              <span>Animations</span>
+            </div>
+          </article>
+
+          <!-- GLTF -->
+          <article class="format-card format-accent-blue">
+            <div class="format-card-top">
+              <span class="format-ext-badge">.gltf</span>
+              <div class="format-io-pills">
+                <span class="format-pill pill-import">Import</span>
+                <span class="format-pill pill-export">Export</span>
+              </div>
+            </div>
+            <h3 class="format-card-title">glTF JSON + Buffers</h3>
+            <p class="format-card-desc">
+              Standard glTF 2.0 scene descriptions with automatic companion <code>.bin</code> and external texture resolution in multi-file drops.
+            </p>
+            <div class="format-card-tags">
+              <span>Multi-File Drop</span>
+              <span>Auto Companion</span>
+            </div>
+          </article>
+
+          <!-- DAE / COLLADA -->
+          <article class="format-card format-accent-violet">
+            <div class="format-card-top">
+              <span class="format-ext-badge">.dae</span>
+              <div class="format-io-pills">
+                <span class="format-pill pill-import">Import</span>
+              </div>
+            </div>
+            <h3 class="format-card-title">COLLADA Digital Asset</h3>
+            <p class="format-card-desc">
+              Supports multi-file texture bundling, Z-UP &amp; unit scaling, and skeletal rigging.
+            </p>
+            <div class="format-card-tags">
+              <span>.dae + Textures</span>
+              <span>Rigging &amp; Z-UP</span>
+            </div>
+          </article>
+
+          <!-- OBJ -->
+          <article class="format-card format-accent-sky">
+            <div class="format-card-top">
+              <span class="format-ext-badge">.obj</span>
+              <div class="format-io-pills">
+                <span class="format-pill pill-import">Import</span>
+                <span class="format-pill pill-export">Export</span>
+              </div>
+            </div>
+            <h3 class="format-card-title">Wavefront OBJ</h3>
+            <p class="format-card-desc">
+              Classic polygon geometry exchange for Blender, Maya, ZBrush, and DCC suites, with drop-in texture matching.
+            </p>
+            <div class="format-card-tags">
+              <span>DCC Exchange</span>
+              <span>UV Geometry</span>
+            </div>
+          </article>
+
+          <!-- STL -->
+          <article class="format-card format-accent-emerald">
+            <div class="format-card-top">
+              <span class="format-ext-badge">.stl</span>
+              <div class="format-io-pills">
+                <span class="format-pill pill-import">Import</span>
+                <span class="format-pill pill-export">Export</span>
+                <span class="format-pill pill-print">3D Print</span>
+              </div>
+            </div>
+            <h3 class="format-card-title">Stereolithography STL</h3>
+            <p class="format-card-desc">
+              Watertight triangulated surface meshes with metric unit scaling for Cura, PrusaSlicer, and Bambu Studio.
+            </p>
+            <div class="format-card-tags">
+              <span>Manifold Ready</span>
+              <span>Slicer Units</span>
+            </div>
+          </article>
+
+          <!-- PLY -->
+          <article class="format-card format-accent-amber">
+            <div class="format-card-top">
+              <span class="format-ext-badge">.ply</span>
+              <div class="format-io-pills">
+                <span class="format-pill pill-import">Import</span>
+                <span class="format-pill pill-export">Export</span>
+              </div>
+            </div>
+            <h3 class="format-card-title">Polygon &amp; 3DGS PLY</h3>
+            <p class="format-card-desc">
+              3D Gaussian Splatting captures (standard &amp; compressed PLY + SH) as well as vertex-colored polygon meshes and 3D scans.
+            </p>
+            <div class="format-card-tags">
+              <span>3DGS + SH</span>
+              <span>3D Scans</span>
+            </div>
+          </article>
+
+          <!-- GAUSSIAN SPLATTING -->
+          <article class="format-card format-accent-cyan">
+            <div class="format-card-top">
+              <span class="format-ext-badge">.splat / .spz / .sog</span>
+              <div class="format-io-pills">
+                <span class="format-pill pill-import">Import</span>
+                <span class="format-pill pill-export">Export .splat</span>
+              </div>
+            </div>
+            <h3 class="format-card-title">Gaussian Splatting</h3>
+            <p class="format-card-desc">
+              Real-time 3D Gaussian Splatting clouds with Spherical Harmonics, RAM editing, floater cleanup, Mesh-to-Splats conversion, and binary export.
+            </p>
+            <div class="format-card-tags">
+              <span>.splat / .spz / .sog</span>
+              <span>RAM Editable</span>
+            </div>
+          </article>
+
+          <!-- BABYLON -->
+          <article class="format-card format-accent-indigo">
+            <div class="format-card-top">
+              <span class="format-ext-badge">.babylon</span>
+              <div class="format-io-pills">
+                <span class="format-pill pill-import">Open</span>
+                <span class="format-pill pill-export">Save Scene</span>
+              </div>
+            </div>
+            <h3 class="format-card-title">Babylon.js Project Scene</h3>
+            <p class="format-card-desc">
+              Full scene state archives preserving AI Shader Studio shaders (Material &amp; Post-Process + uniforms), Gaussian Splatting clouds, Voxel Painter grids, Path Extrusion curves, and Heightmap Terrain splats.
+            </p>
+            <div class="format-card-tags">
+              <span>Full Editor State</span>
+              <span>Non-Destructive</span>
+            </div>
+          </article>
+
+          <!-- TEXTURES -->
+          <article class="format-card format-accent-pink">
+            <div class="format-card-top">
+              <span class="format-ext-badge">Textures</span>
+              <div class="format-io-pills">
+                <span class="format-pill pill-import">Multi-File</span>
+                <span class="format-pill pill-prestage">Auto-Bind</span>
+              </div>
+            </div>
+            <h3 class="format-card-title">PBR &amp; Legacy Maps</h3>
+            <p class="format-card-desc">
+              Drop <code>.png</code>, <code>.jpg</code>, <code>.webp</code>, <code>.tga</code>, <code>.bmp</code>, <code>.gif</code>, <code>.dds</code>, or <code>.ktx2</code> alongside <code>.dae</code>/<code>.gltf</code>/<code>.obj</code> or directly onto meshes.
+            </p>
+            <div class="format-card-tags">
+              <span>TGA &rarr; GLB</span>
+              <span>Albedo &amp; Normal</span>
+            </div>
+          </article>
+        </div>
+
+        <!-- Visual Multi-File Pipeline Flow -->
+        <div class="formats-pipeline-bar" aria-label="Multi-file import and export pipeline">
+          <div class="pipeline-step">
+            <span class="pipeline-step-num">01</span>
+            <div class="pipeline-step-body">
+              <strong>Multi-File &amp; Folder Drop</strong>
+              <span>Select <code>.dae</code> + textures or <code>.gltf</code> + <code>.bin</code> in one batch</span>
+            </div>
+          </div>
+          <div class="pipeline-arrow" aria-hidden="true">&rarr;</div>
+          <div class="pipeline-step">
+            <span class="pipeline-step-num">02</span>
+            <div class="pipeline-step-body">
+              <strong>Smart Pre-Stage</strong>
+              <span>Collada &rarr; GLB conversion &amp; in-memory texture binding</span>
+            </div>
+          </div>
+          <div class="pipeline-arrow" aria-hidden="true">&rarr;</div>
+          <div class="pipeline-step">
+            <span class="pipeline-step-num">03</span>
+            <div class="pipeline-step-body">
+              <strong>Edit your Model</strong>
+              <span>Edit geometry, UVs, PBR maps, rigs, or collaborate with AI</span>
+            </div>
+          </div>
+          <div class="pipeline-arrow" aria-hidden="true">&rarr;</div>
+          <div class="pipeline-step">
+            <span class="pipeline-step-num">04</span>
+            <div class="pipeline-step-body">
+              <strong>Clean Export</strong>
+              <span>Download <code>.glb</code>, <code>.gltf</code>, <code>.obj</code>, <code>.stl</code>, <code>.splat</code>, <code>.ply</code>, or <code>.babylon</code></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+    <section class="subpage-next-cta">
+      <div class="container">
+        <div class="subpage-next-box">
+          <div>
+            <h2>Ready to model or connect your AI?</h2>
+            <p>Launch the studio immediately in your browser, or see how BYO-AI, Live MCP, and Neural 3D plug into the viewport.</p>
+          </div>
+          <div class="subpage-next-actions">
+            <a href="./app.html" class="btn btn-primary">Launch Mesh Editor</a>
+            <a href="ai-mcp.html" class="btn btn-secondary">Explore AI &amp; MCP &rarr;</a>
+            <a href="developers.html" class="btn btn-secondary">Deploy &amp; SDK &rarr;</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =========================================================================
+       FOOTER
+       ========================================================================= -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <img src="app-icon.svg" alt="Mesh Editor Icon" style="width: 28px; height: 28px;">
+          <span style="font-size: 16px; font-weight: 700; color: var(--text-primary);">Mesh Editor</span>
+        </div>
+        <div class="footer-links">
+          <a href="index.html" class="nav-link">Overview</a>
+          <a href="features.html" class="nav-link">Studio &amp; Formats</a>
+          <a href="ai-mcp.html" class="nav-link">AI &amp; MCP</a>
+          <a href="developers.html" class="nav-link">Deploy &amp; SDK</a>
+          <a href="roadmap.html" class="nav-link">Roadmap</a>
+          <a href="https://www.youtube.com/@mesh-editor" target="_blank" rel="noopener noreferrer" class="nav-link">YouTube</a>
+          <a href="https://peer2p.itch.io/mesh-editor" target="_blank" rel="noopener noreferrer" class="nav-link">itch.io</a>
+          <a href="https://gamejolt.com/games/mesh-editor/1122865" target="_blank" rel="noopener noreferrer" class="nav-link">Game Jolt</a>
+          <a href="https://www.producthunt.com/products/mesh-editor?embed=true&amp;utm_source=embed&amp;utm_medium=post_embed" target="_blank" rel="noopener noreferrer" class="nav-link">Product Hunt</a>
+          <a href="https://devhunt.org/tool/mesh-editor" target="_blank" rel="noopener noreferrer" class="nav-link">DevHunt</a>
+          <a href="https://www.webcomponents.org/element/mesheditor" target="_blank" rel="noopener noreferrer" class="nav-link">webcomponents.org</a>
+          <a href="https://origintech.live/products/mesh-editor" target="_blank" rel="noopener noreferrer" class="nav-link">Origin Tech</a>
+          <a href="https://github.com/peer2p/mesheditor" target="_blank" rel="noopener noreferrer" class="nav-link">GitHub</a>
+        </div>
+      </div>
+      <div class="footer-copy">
+        <span>&copy; 2026 Daniel Peer. Released under Apache 2.0 License.</span>
+        <span>Made with ❤️ and <a href="https://www.babylonjs.com/" target="_blank" rel="noopener noreferrer">Babylon.js</a></span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
