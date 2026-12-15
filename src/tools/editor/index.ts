@@ -24,6 +24,7 @@ import { GaussianSplatEditorTool } from './GaussianSplatEditorTool';
 import { MiniCadEditorTool } from './MiniCadEditorTool';
 import { NodeGraphEditorTool } from './NodeGraphEditorTool';
 import { PhotogrammetryEditorTool } from './PhotogrammetryEditorTool';
+import { ShaderStudioEditorTool } from './ShaderStudioEditorTool';
 import { TOOL_VIEWS, getToolViewTemplate } from './toolViews';
 
 export {
@@ -52,6 +53,7 @@ export {
   MiniCadEditorTool,
   NodeGraphEditorTool,
   PhotogrammetryEditorTool,
+  ShaderStudioEditorTool,
   TOOL_VIEWS,
   getToolViewTemplate,
 };
@@ -85,6 +87,7 @@ export function createBuiltinEditorTools(): ToolInterface[] {
     new GaussianSplatEditorTool(),
     new NodeGraphEditorTool(),
     new PhotogrammetryEditorTool(),
+    new ShaderStudioEditorTool(),
   ];
 }
 

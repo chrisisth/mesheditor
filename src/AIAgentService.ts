@@ -3300,4 +3300,26 @@ Fix EVERY issue listed above NOW using the appropriate \`modeler_*\` tools:
     const rawJson = await res.json();
     return normalizeProtocolResponse(protocol, rawJson, activeModel);
   }
+
+  /**
+   * Sends a lightweight, tool-free chat completion request using the active configured
+   * AI endpoint and protocol adapter. Used by specialized tools such as Shader Studio.
+   */
+  public async sendPlainChat(
+    messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
+    signal?: AbortSignal
+  ): Promise<string> {
+    const response = await this.callChatCompletions(messages, false, signal);
+    const content = response?.choices?.[0]?.message?.content;
+    if (typeof content === 'string') {
+      return content;
+    }
+    if (Array.isArray(content)) {
+      return content
+        .map((part: any) => (typeof part === 'string' ? part : part?.text || ''))
+        .join('\n')
+        .trim();
+    }
+    return '';
+  }
 }

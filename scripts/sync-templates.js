@@ -33,6 +33,7 @@ const TOOLS = [
   { className: 'MiniCadEditorTool', file: 'MiniCadEditorTool.ejs', id: 'dialog-minicad' },
   { className: 'NodeGraphEditorTool', file: 'NodeGraphEditorTool.ejs', id: 'dialog-node-graph' },
   { className: 'PhotogrammetryEditorTool', file: 'PhotogrammetryEditorTool.ejs', id: 'dialog-photogrammetry' },
+  { className: 'ShaderStudioEditorTool', file: 'ShaderStudioEditorTool.ejs', id: 'dialog-shader-studio' },
 ];
 
 function getAppMetadata() {

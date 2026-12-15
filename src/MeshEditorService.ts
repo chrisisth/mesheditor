@@ -180,6 +180,10 @@ export class MeshEditorService {
   public highlightLayer: HighlightLayer;
   public gizmoManager: GizmoManager;
   public aiAgent: AIAgentService;
+  public shaderStudioStateProvider?: {
+    exportState: () => any;
+    restoreState: (state: any) => Promise<void> | void;
+  };
   public textureAtlasManager: TextureAtlasManager;
   public voxelPainter: VoxelPainterController;
   public pathExtrusion: PathExtrusionController;
@@ -9289,6 +9293,7 @@ export class MeshEditorService {
                 ? this.pathExtrusion.exportState()
                 : undefined,
             heightmap: this.heightmapController?.exportState(),
+            shaderStudio: this.shaderStudioStateProvider?.exportState(),
           },
         };
 
@@ -9928,6 +9933,11 @@ export class MeshEditorService {
     // Restore Heightmap Terrain state
     if (tools.heightmap && this.heightmapController) {
       this.heightmapController.restoreState(tools.heightmap);
+    }
+
+    // Restore AI Shader Studio state (Material & Post-Process shaders + mesh assignments)
+    if (tools.shaderStudio && this.shaderStudioStateProvider) {
+      void this.shaderStudioStateProvider.restoreState(tools.shaderStudio);
     }
 
     this.events.onSceneModified?.();

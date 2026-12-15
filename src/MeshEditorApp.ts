@@ -486,6 +486,9 @@ export class MeshEditorApp {
 
     this.runInitialLoadingSequence(options.autoLoadUrl);
 
+    // Attach AI Shader Studio project persistence hooks before any auto-load runs
+    (this.getToolByName('shader_studio') as any)?.attachToHost?.(this);
+
     if (options.autoLoadUrl) {
       this.service.loadFromUrl(options.autoLoadUrl);
     }

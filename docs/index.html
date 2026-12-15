@@ -846,7 +846,7 @@
             </div>
             <h3 class="format-card-title">Babylon.js Project Scene</h3>
             <p class="format-card-desc">
-              Full scene state archives preserving Gaussian Splatting clouds, Voxel Painter grids, Path Extrusion curves, and Heightmap Terrain splats.
+              Full scene state archives preserving AI Shader Studio shaders (Material &amp; Post-Process + uniforms), Gaussian Splatting clouds, Voxel Painter grids, Path Extrusion curves, and Heightmap Terrain splats.
             </p>
             <div class="format-card-tags">
               <span>Full Editor State</span>
@@ -2170,6 +2170,17 @@ docker compose up -d
             </p>
           </div>
 
+          <!-- Feature 6b: AI Shader Studio -->
+          <div class="feature-box">
+            <div class="feature-box-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"></path></svg>
+            </div>
+            <h4 class="feature-box-title">AI Shader Studio (GLSL &amp; WGSL)</h4>
+            <p class="feature-box-desc">
+              Author 3D Material Shaders and 3D-depth Post-Process FX via a dedicated AI chat with WebGL auto-fix, Shadertoy remixing, GLB-ready PBR texture baking, and 7-platform ZIP export (Babylon.js GLSL/WebGPU, Three.js, Godot 4, Unity URP, Raw WGSL, Shadertoy).
+            </p>
+          </div>
+
           <!-- Feature 7 -->
           <div class="feature-box">
             <div class="feature-box-icon">
@@ -2779,6 +2790,63 @@ docker compose up -d
                 <span class="card-tag">Outliner Integration</span>
                 <span class="card-tag">Transform Gizmos</span>
                 <span class="card-tag">Hybrid Scenes</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="ai-shader-studio" style="margin-top: 56px; padding-top: 48px; border-top: 1px solid var(--border-color);">
+          <div class="section-header" style="margin-bottom: 36px;">
+            <span class="section-tag">AI Shader Studio &amp; Cross-Engine Export</span>
+            <h3 class="section-title" style="font-size: 32px;">Author 3D Material Shaders &amp; Depth Post-Process FX With AI.</h3>
+            <p class="section-desc">
+              Stop fighting shader math and engine-specific uniform conventions. Describe a look or paste a Shadertoy snippet into the dedicated <strong>AI Shader Studio</strong> chat&mdash;compile live in the 3D viewport with automatic WebGL error self-healing, tweak generated sliders, bake static shaders to GLB-ready PBR textures, or export ready-to-import ZIP packages for 7 target platforms.
+            </p>
+          </div>
+
+          <div class="ai-feature-card-grid">
+            <div class="feature-card">
+              <div class="card-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+              </div>
+              <h4 class="card-title">3D Material Shaders &amp; Live Uniforms</h4>
+              <p class="card-desc">
+                Start from built-in presets (Sci-Fi Hologram, Stylized Toon, Procedural Marble, Molten Lava, Dissolve Burn) or generate custom GLSL via AI chat. Every exposed uniform automatically renders as a live slider or color picker, and shaders can be applied across multiple meshes at once.
+              </p>
+              <div class="card-tags">
+                <span class="card-tag">Multi-Mesh Apply</span>
+                <span class="card-tag">Live Sliders &amp; Colors</span>
+                <span class="card-tag">Auto Error-Fix</span>
+              </div>
+            </div>
+
+            <div class="feature-card">
+              <div class="card-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"></rect><line x1="7" y1="2" x2="7" y2="22"></line><line x1="17" y1="2" x2="17" y2="22"></line><line x1="2" y1="12" x2="22" y2="12"></line></svg>
+              </div>
+              <h4 class="card-title">3D Depth Post-Process FX &amp; Shadertoy Remix</h4>
+              <p class="card-desc">
+                Fullscreen camera passes receive real <code>depthSampler</code>, <code>uCameraPosition</code>, and <code>uInvViewProjection</code> matrices for world-space volumetric smoke, fog, 3D fireflies, Sobel comic outlines, and CRT/VHS effects. Paste any Shadertoy <code>mainImage()</code> snippet to run it immediately and refactor it with AI.
+              </p>
+              <div class="card-tags">
+                <span class="card-tag">depthSampler + Matrices</span>
+                <span class="card-tag">Volumetric 3D FX</span>
+                <span class="card-tag">Shadertoy Wrapper</span>
+              </div>
+            </div>
+
+            <div class="feature-card">
+              <div class="card-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+              </div>
+              <h4 class="card-title">GLB Texture Baking &amp; 7-Platform ZIP Export</h4>
+              <p class="card-desc">
+                Bake procedural Material Shaders in UV space (512&ndash;2048 px) into standard or Unlit PBR albedo textures that export cleanly inside <code>.glb</code> files, keep full editable shaders inside <code>.babylon</code> projects, or export ready-to-import <code>.zip</code> bundles for <strong>Babylon.js (GLSL &amp; WebGPU WGSL)</strong>, <strong>Three.js</strong>, <strong>Godot 4 (<code>.gdshader</code>)</strong>, <strong>Unity URP (<code>.shader</code>)</strong>, <strong>Raw WebGPU (<code>.wgsl</code>)</strong>, and <strong>Shadertoy</strong>.
+              </p>
+              <div class="card-tags">
+                <span class="card-tag">Bake to GLB PBR</span>
+                <span class="card-tag">Godot / Unity / Three / WGSL</span>
+                <span class="card-tag">.babylon Persistence</span>
               </div>
             </div>
           </div>
