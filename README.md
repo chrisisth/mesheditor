@@ -1,5 +1,6 @@
 # 3D Mesh Editor
 
+[![Homepage](https://img.shields.io/badge/Homepage-peer2p.github.io%2Fmesheditor-0969da?logo=githubpages&logoColor=white)](https://peer2p.github.io/mesheditor/)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0-blue?logo=typescript)](https://www.typescriptlang.org/)
 [![Babylon.js](https://img.shields.io/badge/Babylon.js-9.29-orange?logo=babylon.js)](https://www.babylonjs.com/)
@@ -9,6 +10,8 @@
 [![Touch & Mobile](https://img.shields.io/badge/Touch%20%26%20Mobile-iPad%20%7C%20iPhone%20%7C%20Android-2ea043)](README.md#touch--mobile-controls)
 [![Published on webcomponents.org](https://img.shields.io/badge/webcomponents.org-published-blue.svg)](https://www.webcomponents.org/element/mesheditor)
 [![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/peer2p/mesheditor)
+
+**Homepage & Live Web App:** [https://peer2p.github.io/mesheditor/](https://peer2p.github.io/mesheditor/)
 
 A modular 3D model studio and mesh manipulation workbench built with **TypeScript** and **Babylon.js 9.x**. Engineered from the ground up to function across **Desktop, Tablet & Mobile Touch Devices** and multiple deployment targets through a decoupled **Platform Adapter Architecture**:
 
