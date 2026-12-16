@@ -111,6 +111,12 @@ function formatBabylonUniformSetter(u: ShaderUniformDef): string {
   if (u.type === 'vec3' && Array.isArray(u.value)) {
     return `  material.setVector3('${u.name}', new Vector3(${Number(u.value[0]) || 0}, ${Number(u.value[1]) || 0}, ${Number(u.value[2]) || 0}));`;
   }
+  if (u.type === 'vec4' && Array.isArray(u.value)) {
+    return `  material.setVector4('${u.name}', new Vector4(${Number(u.value[0]) || 0}, ${Number(u.value[1]) || 0}, ${Number(u.value[2]) || 0}, ${Number(u.value[3]) || 0}));`;
+  }
+  if (u.type === 'int') {
+    return `  material.setInt('${u.name}', ${Math.round(Number(u.value) || 0)});`;
+  }
   if (u.type === 'bool') {
     return `  material.setFloat('${u.name}', ${u.value ? '1.0' : '0.0'});`;
   }
@@ -144,6 +150,12 @@ function buildBabylonExport(
         if (u.type === 'vec3' && Array.isArray(u.value)) {
           return `    effect.setVector3('${u.name}', new Vector3(${Number(u.value[0]) || 0}, ${Number(u.value[1]) || 0}, ${Number(u.value[2]) || 0}));`;
         }
+        if (u.type === 'vec4' && Array.isArray(u.value)) {
+          return `    effect.setVector4('${u.name}', new Vector4(${Number(u.value[0]) || 0}, ${Number(u.value[1]) || 0}, ${Number(u.value[2]) || 0}, ${Number(u.value[3]) || 0}));`;
+        }
+        if (u.type === 'int') {
+          return `    effect.setInt('${u.name}', ${Math.round(Number(u.value) || 0)});`;
+        }
         return `    effect.setFloat('${u.name}', ${u.type === 'bool' ? (u.value ? '1.0' : '0.0') : Number(u.value) || 0});`;
       })
       .join('\n');
@@ -151,7 +163,7 @@ function buildBabylonExport(
     files.push({
       filename: `create${pascal}PostProcess.ts`,
       language: 'typescript',
-      content: `import { Camera, Color3, Effect, PostProcess, Scene, Vector2, Vector3 } from '@babylonjs/core';
+      content: `import { Camera, Color3, Effect, PostProcess, Scene, Vector2, Vector3, Vector4 } from '@babylonjs/core';
 import fragmentShader from './${slug}.fragment.fx?raw';
 
 export function create${pascal}PostProcess(scene: Scene, camera: Camera): PostProcess {
@@ -202,7 +214,7 @@ ${setters}
     files.push({
       filename: `create${pascal}Material.ts`,
       language: 'typescript',
-      content: `import { Color3, Effect, Scene, ShaderMaterial, Vector2, Vector3 } from '@babylonjs/core';
+      content: `import { Color3, Effect, Scene, ShaderMaterial, Vector2, Vector3, Vector4 } from '@babylonjs/core';
 import vertexShader from './${slug}.vertex.fx?raw';
 import fragmentShader from './${slug}.fragment.fx?raw';
 
@@ -281,6 +293,12 @@ function buildThreeExport(
       }
       if (u.type === 'vec3' && Array.isArray(u.value)) {
         return `    ${u.name}: { value: new THREE.Vector3(${Number(u.value[0]) || 0}, ${Number(u.value[1]) || 0}, ${Number(u.value[2]) || 0}) },`;
+      }
+      if (u.type === 'vec4' && Array.isArray(u.value)) {
+        return `    ${u.name}: { value: new THREE.Vector4(${Number(u.value[0]) || 0}, ${Number(u.value[1]) || 0}, ${Number(u.value[2]) || 0}, ${Number(u.value[3]) || 0}) },`;
+      }
+      if (u.type === 'int') {
+        return `    ${u.name}: { value: ${Math.round(Number(u.value) || 0)} },`;
       }
       return `    ${u.name}: { value: ${u.type === 'bool' ? (u.value ? '1.0' : '0.0') : Number(u.value) || 0} },`;
     })
@@ -414,6 +432,12 @@ function buildShadertoyExport(def: ShaderDefinition, slug: string): ShaderExport
       }
       if (u.type === 'vec3' && Array.isArray(u.value)) {
         return `const vec3 ${u.name} = vec3(${Number(u.value[0]) || 0}, ${Number(u.value[1]) || 0}, ${Number(u.value[2]) || 0});`;
+      }
+      if (u.type === 'vec4' && Array.isArray(u.value)) {
+        return `const vec4 ${u.name} = vec4(${Number(u.value[0]) || 0}, ${Number(u.value[1]) || 0}, ${Number(u.value[2]) || 0}, ${Number(u.value[3]) || 0});`;
+      }
+      if (u.type === 'int') {
+        return `const int ${u.name} = ${Math.round(Number(u.value) || 0)};`;
       }
       return `const float ${u.name} = ${(u.type === 'bool' ? (u.value ? 1.0 : 0.0) : Number(u.value) || 0).toFixed(4)};`;
     })
@@ -612,8 +636,10 @@ function buildBabylonWebGpuFallbackExport(
   const uniforms = Array.isArray(def.uniforms) ? def.uniforms : [];
   const wgslUniformDecls = uniforms
     .map((u) => {
+      if (u.type === 'vec4') return `uniform ${u.name}: vec4<f32>;`;
       if (u.type === 'color' || u.type === 'vec3') return `uniform ${u.name}: vec3<f32>;`;
       if (u.type === 'vec2') return `uniform ${u.name}: vec2<f32>;`;
+      if (u.type === 'int') return `uniform ${u.name}: i32;`;
       return `uniform ${u.name}: f32;`;
     })
     .join('\n');
@@ -727,7 +753,7 @@ fn main(input: FragmentInputs) -> FragmentOutputs {
     files.push({
       filename: `create${pascal}WebGpuMaterial.ts`,
       language: 'typescript',
-      content: `import { Color3, Scene, ShaderLanguage, ShaderMaterial, ShaderStore, Vector2, Vector3 } from '@babylonjs/core';
+      content: `import { Color3, Scene, ShaderLanguage, ShaderMaterial, ShaderStore, Vector2, Vector3, Vector4 } from '@babylonjs/core';
 import vertexShader from './${slug}.vertex.wgsl?raw';
 import fragmentShader from './${slug}.fragment.wgsl?raw';
 
@@ -795,6 +821,12 @@ function buildGodotFallbackExport(def: ShaderDefinition, slug: string): ShaderEx
       if (u.type === 'vec3' && Array.isArray(u.value)) {
         return `uniform vec3 ${u.name} = vec3(${Number(u.value[0]) || 0}, ${Number(u.value[1]) || 0}, ${Number(u.value[2]) || 0});`;
       }
+      if (u.type === 'vec4' && Array.isArray(u.value)) {
+        return `uniform vec4 ${u.name} = vec4(${Number(u.value[0]) || 0}, ${Number(u.value[1]) || 0}, ${Number(u.value[2]) || 0}, ${Number(u.value[3]) || 0});`;
+      }
+      if (u.type === 'int') {
+        return `uniform int ${u.name} = ${Math.round(Number(u.value) || 0)};`;
+      }
       const min = u.min ?? 0;
       const max = u.max ?? 10;
       const val = u.type === 'bool' ? (u.value ? 1.0 : 0.0) : Number(u.value) || 0;
@@ -849,9 +881,9 @@ function buildUnityUrpFallbackExport(
         const [r, g, b] = hexToRgbNormalized(String(u.value || '#ffffff'));
         return `        _${u.name} ("${u.label}", Color) = (${r.toFixed(3)}, ${g.toFixed(3)}, ${b.toFixed(3)}, 1)`;
       }
-      if (u.type === 'vec2' || u.type === 'vec3') {
-        const arr = Array.isArray(u.value) ? u.value : [0, 0, 0];
-        return `        _${u.name} ("${u.label}", Vector) = (${Number(arr[0]) || 0}, ${Number(arr[1]) || 0}, ${Number(arr[2]) || 0}, 0)`;
+      if (u.type === 'vec2' || u.type === 'vec3' || u.type === 'vec4') {
+        const arr = Array.isArray(u.value) ? u.value : [0, 0, 0, 0];
+        return `        _${u.name} ("${u.label}", Vector) = (${Number(arr[0]) || 0}, ${Number(arr[1]) || 0}, ${Number(arr[2]) || 0}, ${Number(arr[3]) || 0})`;
       }
       const min = u.min ?? 0;
       const max = u.max ?? 10;
@@ -862,7 +894,7 @@ function buildUnityUrpFallbackExport(
 
   const cbuffer = uniforms
     .map((u) => {
-      if (u.type === 'color' || u.type === 'vec2' || u.type === 'vec3') {
+      if (u.type === 'color' || u.type === 'vec2' || u.type === 'vec3' || u.type === 'vec4') {
         return `                float4 _${u.name};`;
       }
       return `                float _${u.name};`;

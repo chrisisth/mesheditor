@@ -395,6 +395,10 @@ export class MeshEditorApp {
         if (btnRedo) btnRedo.disabled = !canRedo;
         options.events?.onHistoryChanged?.(canUndo, canRedo);
       },
+      onDocumentStateChanged: (sceneName, isDirty) => {
+        this.updateDocumentTitleUI(sceneName, isDirty);
+        options.events?.onDocumentStateChanged?.(sceneName, isDirty);
+      },
       onStatusChanged: (text, isBusy) => {
         this.setStatus(text, isBusy);
         options.events?.onStatusChanged?.(text, isBusy);
@@ -435,6 +439,10 @@ export class MeshEditorApp {
         this.animParams.frame = frame;
         this.animControllers['frame']?.updateDisplay();
         options.events?.onAnimProgress?.(frame);
+      },
+      onViewportRotationChanged: (active) => {
+        this.updatePanelButtonStates();
+        options.events?.onViewportRotationChanged?.(active);
       },
       onExportModel: async (blob, filename, format) => {
         let handled = false;
@@ -724,6 +732,10 @@ export class MeshEditorApp {
       this.openExportDialog();
     });
 
+    // Inline Editable Document / Scene Name in Top Toolbar
+    this.initDocumentTitleControl();
+    this.updateDocumentTitleUI();
+
     // Actions Menu
     document.getElementById('btnFocus')?.addEventListener('click', () => {
       this.closeAllDropdowns();
@@ -802,6 +814,13 @@ export class MeshEditorApp {
       this.syncSettingsUI();
       this.updatePanelButtonStates();
       this.showToast(`Ground grid ${newGridState ? 'enabled' : 'disabled'}`, 'info');
+    });
+    this.getElement('btnViewportRotation')?.addEventListener('click', () => {
+      this.closeAllDropdowns();
+      const nextActive = !this.service.isViewportRotationActive();
+      (this.service.camera as any).useAutoRotationBehavior = nextActive;
+      this.updatePanelButtonStates();
+      this.showToast(`Auto-rotate camera ${nextActive ? 'enabled' : 'disabled'}`, 'info');
     });
     this.getElement('btnCaptureScreenshot')?.addEventListener('click', () => {
       this.closeAllDropdowns();
@@ -1418,6 +1437,110 @@ export class MeshEditorApp {
    */
   public async saveBabylonScene(): Promise<void> {
     await this.exportAndScreenshot.saveBabylonScene();
+  }
+
+  public initDocumentTitleControl(): void {
+    const displayBtn = this.getElement<HTMLButtonElement>('btnSceneNameDisplay');
+    const inputEl = this.getElement<HTMLInputElement>('sceneNameInput');
+    if (!displayBtn || !inputEl) return;
+
+    let isEditing = false;
+    let cancelled = false;
+
+    const enterEditMode = () => {
+      if (isEditing) return;
+      isEditing = true;
+      cancelled = false;
+      inputEl.value = this.service.getSceneName();
+      displayBtn.style.display = 'none';
+      inputEl.style.display = '';
+      inputEl.focus();
+      inputEl.select();
+    };
+
+    const exitEditMode = (commit: boolean) => {
+      if (!isEditing) return;
+      isEditing = false;
+      if (commit) {
+        const prev = this.service.getSceneName();
+        const next = this.service.setSceneName(inputEl.value);
+        if (next !== prev) {
+          this.showToast(`Scene renamed to "${next}"`, 'info');
+        }
+      }
+      inputEl.style.display = 'none';
+      displayBtn.style.display = '';
+      this.updateDocumentTitleUI();
+      try {
+        this.canvas?.focus();
+      } catch {
+        // Ignore
+      }
+    };
+
+    displayBtn.addEventListener('click', () => {
+      this.closeAllDropdowns();
+      enterEditMode();
+    });
+
+    inputEl.addEventListener('keydown', (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && key === 's') {
+        e.preventDefault();
+        e.stopPropagation();
+        exitEditMode(true);
+        void this.saveBabylonScene();
+        return;
+      }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        e.stopPropagation();
+        exitEditMode(true);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        cancelled = true;
+        exitEditMode(false);
+      }
+    });
+
+    inputEl.addEventListener('blur', () => {
+      if (cancelled) {
+        cancelled = false;
+        return;
+      }
+      exitEditMode(true);
+    });
+  }
+
+  public updateDocumentTitleUI(sceneName?: string, isDirty?: boolean): void {
+    const resolvedName = sceneName ?? this.service.getSceneName();
+    const resolvedDirty = isDirty ?? this.service.isSceneDirty();
+
+    const container = this.getElement<HTMLElement>('toolbarDocTitle');
+    const nameText = this.getElement<HTMLElement>('sceneNameText');
+    const displayBtn = this.getElement<HTMLButtonElement>('btnSceneNameDisplay');
+
+    if (nameText) {
+      nameText.textContent = resolvedName;
+    }
+    if (container) {
+      container.classList.toggle('is-dirty', resolvedDirty);
+    }
+    if (displayBtn) {
+      displayBtn.title = resolvedDirty
+        ? `${resolvedName} (Unsaved changes) — Click to rename scene`
+        : `${resolvedName} — Click to rename scene`;
+    }
+
+    if (
+      typeof document !== 'undefined' &&
+      this.rootContainer &&
+      this.rootContainer.getRootNode() === document &&
+      (this.rootContainer === document.body || this.rootContainer.parentElement === document.body)
+    ) {
+      document.title = `${resolvedDirty ? '• ' : ''}${resolvedName} — Mesh Editor`;
+    }
   }
 
   /* =========================================================================

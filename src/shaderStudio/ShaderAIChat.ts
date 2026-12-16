@@ -1,8 +1,11 @@
 import {
   DEFAULT_MATERIAL_VERTEX_SHADER,
+  normalizeUniformValue,
   ShaderDefinition,
   ShaderMode,
+  ShaderSceneContext,
   ShaderUniformDef,
+  ShaderUniformType,
 } from './ShaderStudioTypes';
 
 export interface ParsedAIShaderResponse {
@@ -65,13 +68,65 @@ export const SHADER_STUDIO_QUICK_PROMPTS: Array<{
   },
 ];
 
+function formatVec3(v: [number, number, number]): string {
+  return `[${v.map((n) => Number(n.toFixed(3))).join(', ')}]`;
+}
+
+function buildSceneContextBlock(sceneContext?: ShaderSceneContext | null): string {
+  if (!sceneContext) return '';
+  const lines: string[] = ['\n3D SCENE & SELECTION CONTEXT (live world-space coordinates, Y-up):'];
+
+  if (sceneContext.selectedMeshes.length > 0) {
+    lines.push('Currently Selected Mesh(es):');
+    for (const m of sceneContext.selectedMeshes) {
+      lines.push(
+        `- "${m.name}" | topCenter: ${formatVec3(m.topCenter)} | center: ${formatVec3(m.worldCenter)} | min: ${formatVec3(m.worldMin)} | max: ${formatVec3(m.worldMax)} | size: ${formatVec3(m.size)}`
+      );
+    }
+  } else {
+    lines.push('Currently Selected Mesh(es): none');
+  }
+
+  if (sceneContext.meshes.length > 0) {
+    lines.push(
+      `Scene Meshes (${sceneContext.meshes.length} of ${sceneContext.totalMeshCount} visible):`
+    );
+    for (const m of sceneContext.meshes) {
+      const selTag = m.selected ? ' [SELECTED]' : '';
+      lines.push(
+        `- "${m.name}"${selTag} | topCenter: ${formatVec3(m.topCenter)} | center: ${formatVec3(m.worldCenter)} | size: ${formatVec3(m.size)}`
+      );
+    }
+  }
+
+  if (sceneContext.sceneBounds) {
+    const b = sceneContext.sceneBounds;
+    lines.push(
+      `Overall Scene Bounds: min=${formatVec3(b.min)}, max=${formatVec3(b.max)}, center=${formatVec3(b.center)}, size=${formatVec3(b.size)}`
+    );
+  }
+
+  if (sceneContext.camera) {
+    const targetStr = sceneContext.camera.target
+      ? `, target=${formatVec3(sceneContext.camera.target)}`
+      : '';
+    lines.push(`Active Camera: pos=${formatVec3(sceneContext.camera.position)}${targetStr}`);
+  }
+
+  lines.push(
+    'SPATIAL ANCHORING GUIDANCE: When the user refers to the selected object or a named mesh in the scene (e.g. "get the chimney smoking", "add glow to the lamp", "ground fog"), use its exact world-space coordinates above (such as `topCenter` for rising smoke/fire or `worldCenter` for halos) as default values for exposed `vec3` uniforms, and scale effect radius/height proportionally to the mesh `size`.'
+  );
+  return lines.join('\n') + '\n';
+}
+
 /**
  * Builds the specialized Shader Studio system prompt instructing the LLM to author
  * valid WebGL/GLSL ES 1.00 shaders for Babylon.js and return a structured JSON block.
  */
 export function buildShaderStudioSystemPrompt(
   mode: ShaderMode,
-  currentShader: ShaderDefinition | null
+  currentShader: ShaderDefinition | null,
+  sceneContext?: ShaderSceneContext | null
 ): string {
   const modeSpec =
     mode === 'material'
@@ -123,13 +178,15 @@ Your job is to design mathematically clean, visually stunning real-time GLSL sha
 ${modeSpec}
 
 UNIFORM PARAMETER SCHEMA:
-Expose 3 to 6 artist-friendly custom uniforms so the user gets live sliders and color pickers.
-Supported uniform types:
+Expose 3 to 7 artist-friendly custom uniforms so the user gets live sliders, vector inputs, toggles, and color pickers.
+Supported uniform types (all have dedicated live UI controls in the Params tab):
 - "float": declared as \`uniform float uName;\` with numeric \`value\`, \`min\`, \`max\`, \`step\`.
+- "int": declared as \`uniform int uName;\` with integer \`value\`, \`min\`, \`max\`, \`step\` (default 1).
 - "color": declared as \`uniform vec3 uName;\` with hex string \`value\` like "#00e5ff".
 - "bool": declared as \`uniform float uName;\` (0.0 or 1.0) with \`value\` 0 or 1.
-- "vec2": declared as \`uniform vec2 uName;\` with \`value\` [x, y].
-- "vec3": declared as \`uniform vec3 uName;\` with \`value\` [x, y, z].
+- "vec2": declared as \`uniform vec2 uName;\` with \`value\` [x, y] and optional \`step\`.
+- "vec3": declared as \`uniform vec3 uName;\` with \`value\` [x, y, z] and optional \`step\` (ideal for 3D world-space anchor positions, wind velocity, or light direction).
+- "vec4": declared as \`uniform vec4 uName;\` with \`value\` [x, y, z, w] and optional \`step\`.
 Every custom uniform you declare in GLSL MUST appear in the \`uniforms\` array, and vice versa. Never redeclare built-ins (\`uTime\`, \`uResolution\`, \`uCameraPosition\`, \`uInvViewProjection\`, \`uCameraMinZ\`, \`uCameraMaxZ\`, \`world\`, \`worldViewProjection\`, \`textureSampler\`, \`depthSampler\`) inside the \`uniforms\` array.
 
 OUTPUT FORMAT:
@@ -155,7 +212,7 @@ RULES:
 - NEVER use GLSL ES reserved keywords as variable or function names: \`active\`, \`sample\`, \`filter\`, \`output\`, \`input\`, \`common\`, \`partition\`, \`fixed\`, \`half\`, \`double\`, \`long\`, \`short\`, \`class\`, \`union\`, \`enum\`, \`this\`, \`static\`, \`public\`, \`interface\`, \`namespace\`, \`using\`, \`superp\`, \`cast\`, \`goto\`, \`default\`, \`switch\`.
 - Avoid non-constant loop bounds (use constant integer loops like \`for (int i = 0; i < 5; i++)\`).
 - Make sure the shader compiles cleanly on WebGL1 & WebGL2 without any warnings or errors.
-${currentContext}`;
+${buildSceneContextBlock(sceneContext)}${currentContext}`;
 }
 
 /**
@@ -237,31 +294,44 @@ export function parseAIShaderResponse(
     'depthSampler',
   ]);
 
+  const validTypes = new Set<ShaderUniformType>([
+    'float',
+    'int',
+    'color',
+    'vec2',
+    'vec3',
+    'vec4',
+    'bool',
+  ]);
+
   const rawUniforms: any[] = Array.isArray(parsedObj.uniforms) ? parsedObj.uniforms : [];
   const uniforms: ShaderUniformDef[] = rawUniforms
     .filter((u) => u && typeof u.name === 'string' && !builtInNames.has(u.name))
     .map((u) => {
-      const type =
-        u.type === 'color' || u.type === 'vec2' || u.type === 'vec3' || u.type === 'bool'
-          ? u.type
-          : 'float';
+      const rawType = typeof u.type === 'string' ? u.type.trim().toLowerCase() : 'float';
+      const type: ShaderUniformType = validTypes.has(rawType as ShaderUniformType)
+        ? (rawType as ShaderUniformType)
+        : 'float';
+      const value = normalizeUniformValue(type, u.value);
+      const isVec = type === 'vec2' || type === 'vec3' || type === 'vec4';
+      const isScalar = type === 'float' || type === 'int';
+      const defaultMin = isScalar ? Math.min(0, Number(value) || 0) : undefined;
+      const defaultMax = isScalar ? Math.max(10, (Number(value) || 0) * 2) : undefined;
       return {
         name: u.name.trim(),
         label: String(u.label || u.name).trim(),
         type,
-        value:
-          u.value !== undefined
-            ? u.value
-            : type === 'color'
-            ? '#ffffff'
-            : type === 'vec2'
-            ? [0, 0]
-            : type === 'vec3'
-            ? [0, 0, 0]
-            : 1.0,
-        min: typeof u.min === 'number' ? u.min : 0,
-        max: typeof u.max === 'number' ? u.max : 10,
-        step: typeof u.step === 'number' ? u.step : 0.05,
+        value,
+        min: typeof u.min === 'number' ? u.min : defaultMin,
+        max: typeof u.max === 'number' ? u.max : defaultMax,
+        step:
+          typeof u.step === 'number'
+            ? u.step
+            : type === 'int'
+            ? 1
+            : isVec
+            ? 0.1
+            : 0.05,
       };
     });
 

@@ -11,6 +11,7 @@ import {
   generatePlatformExportBundle,
   SHADER_EXPORT_PLATFORMS,
 } from '../../src/shaderStudio/ShaderExporter';
+import { normalizeUniformValue, ShaderSceneContext } from '../../src/shaderStudio/ShaderStudioTypes';
 import { createBuiltinEditorTools, ShaderStudioEditorTool } from '../../src/tools/editor';
 
 describe('Shader Studio', () => {
@@ -161,5 +162,91 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     expect(exported?.selectedShaderId).toBe(crt.id);
     expect(exported?.shaders.length).toBe(2);
     expect(exported?.shaders.map((s) => s.id)).toEqual([hologram.id, crt.id]);
+  });
+
+  it('normalizes and parses all uniform types (float, int, bool, color, vec2, vec3, vec4) and injects 3D scene context', async () => {
+    expect(normalizeUniformValue('vec3', { x: 1.5, y: 8.2, z: -2.0 })).toEqual([1.5, 8.2, -2.0]);
+    expect(normalizeUniformValue('vec2', '0.5, -0.25')).toEqual([0.5, -0.25]);
+    expect(normalizeUniformValue('vec4', [1, 2, 3, 4])).toEqual([1, 2, 3, 4]);
+    expect(normalizeUniformValue('color', [1, 0.5, 0])).toBe('#ff8000');
+    expect(normalizeUniformValue('int', 4.7)).toBe(5);
+    expect(normalizeUniformValue('bool', true)).toBe(1);
+
+    const aiReply = `Chimney volumetric smoke anchored to the chimney top.
+\`\`\`json
+{
+  "name": "Chimney Smoke",
+  "mode": "postprocess",
+  "uniforms": [
+    { "name": "uOrigin", "label": "Smoke Origin", "type": "vec3", "value": { "x": 4.2, "y": 11.5, "z": -1.3 } },
+    { "name": "uWind", "label": "Wind Drift", "type": "vec2", "value": [0.8, 0.2] },
+    { "name": "uBounds", "label": "Clip Bounds", "type": "vec4", "value": [0, 1, 2, 3] },
+    { "name": "uSteps", "label": "Ray Steps", "type": "int", "value": 24, "min": 8, "max": 64 },
+    { "name": "uEnabled", "label": "Enable Turbulence", "type": "bool", "value": 1 },
+    { "name": "uSmokeColor", "label": "Smoke Color", "type": "color", "value": [0.8, 0.8, 0.8] }
+  ],
+  "fragmentShader": "precision highp float; varying vec2 vUV; uniform sampler2D textureSampler; uniform vec3 uOrigin; uniform vec2 uWind; uniform vec4 uBounds; uniform int uSteps; uniform float uEnabled; uniform vec3 uSmokeColor; void main(void) { gl_FragColor = texture2D(textureSampler, vUV); }"
+}
+\`\`\``;
+
+    const parsed = parseAIShaderResponse(aiReply, 'postprocess');
+    expect(parsed.shader).toBeDefined();
+    const uniforms = parsed.shader!.uniforms;
+    expect(uniforms.map((u) => u.type)).toEqual(['vec3', 'vec2', 'vec4', 'int', 'bool', 'color']);
+    expect(uniforms[0].value).toEqual([4.2, 11.5, -1.3]);
+    expect(uniforms[0].min).toBeUndefined();
+    expect(uniforms[0].max).toBeUndefined();
+    expect(uniforms[3].value).toBe(24);
+    expect(uniforms[3].step).toBe(1);
+    expect(uniforms[5].value).toBe('#cccccc');
+
+    const sceneContext: ShaderSceneContext = {
+      selectedMeshes: [
+        {
+          name: 'Factory - Chimney',
+          selected: true,
+          worldCenter: [4.2, 6.0, -1.3],
+          worldMin: [3.7, 0.5, -1.8],
+          worldMax: [4.7, 11.5, -0.8],
+          topCenter: [4.2, 11.5, -1.3],
+          size: [1.0, 11.0, 1.0],
+        },
+      ],
+      meshes: [
+        {
+          name: 'Factory - Chimney',
+          selected: true,
+          worldCenter: [4.2, 6.0, -1.3],
+          worldMin: [3.7, 0.5, -1.8],
+          worldMax: [4.7, 11.5, -0.8],
+          topCenter: [4.2, 11.5, -1.3],
+          size: [1.0, 11.0, 1.0],
+        },
+      ],
+      totalMeshCount: 16,
+      sceneBounds: {
+        min: [-6, 0, -5],
+        max: [6, 11.5, 5],
+        center: [0, 5.75, 0],
+        size: [12, 11.5, 10],
+      },
+      camera: {
+        position: [12, 10, 16],
+        target: [0, 3, 0],
+      },
+    };
+
+    const sysPrompt = buildShaderStudioSystemPrompt('postprocess', null, sceneContext);
+    expect(sysPrompt).toContain('3D SCENE & SELECTION CONTEXT');
+    expect(sysPrompt).toContain('Factory - Chimney');
+    expect(sysPrompt).toContain('topCenter: [4.2, 11.5, -1.3]');
+    expect(sysPrompt).toContain('"vec4"');
+    expect(sysPrompt).toContain('"int"');
+
+    const babylonExport = await generatePlatformExportBundle(parsed.shader!, 'babylon');
+    const tsFile = babylonExport.files.find((f) => f.filename.endsWith('.ts'));
+    expect(tsFile?.content).toContain("effect.setVector3('uOrigin'");
+    expect(tsFile?.content).toContain("effect.setVector4('uBounds'");
+    expect(tsFile?.content).toContain("effect.setInt('uSteps', 24)");
   });
 });

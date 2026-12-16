@@ -218,7 +218,12 @@ export class MeshEditorService {
   public clipboardNodes: TransformNode[] = [];
   public selectedMesh: Mesh | null = null;
   public selectedSubMeshId: number | null = null;
+  public static readonly DEFAULT_SCENE_NAME: string = 'untitled_scene';
   public currentFilename: string = 'model.glb';
+  private sceneName: string = MeshEditorService.DEFAULT_SCENE_NAME;
+  private hasCustomSceneName: boolean = false;
+  private isDocumentDirty: boolean = false;
+  private savedUndoAction: ActionRecord | null | 'NEVER_MATCH' = null;
   public clipboardMesh: Mesh | null = null;
   public isPlaceModeActive: boolean = false;
   private pendingPlacementConfig: PrimitiveConfig | null = null;
@@ -275,6 +280,11 @@ export class MeshEditorService {
 
   // Touch camera & gesture state (separates single-tap selection from 1-finger orbit & 2-finger pinch/pan)
   public touchOrbitTarget: Vector3 = new Vector3(0, 1, 0);
+  private viewportRotationActive: boolean = false;
+  private viewportRotationTarget: Vector3 = new Vector3(0, 1, 0);
+  private viewportRotationLastTime: number | null = null;
+  private viewportRotationSpeed: number = 0.35; // radians per second
+  private cameraHasNativeAutoRotation: boolean = false;
   public touchDragMode: 'orbit' | 'marquee' = 'orbit';
   public touchMultiSelectActive: boolean = false;
   public touchSnapActive: boolean = false;
@@ -331,9 +341,65 @@ export class MeshEditorService {
 
   public exportParams: ExportOptions = {
     format: 'glb',
-    filename: 'model_edited',
+    filename: MeshEditorService.DEFAULT_SCENE_NAME,
     selectedOnly: false,
   };
+
+  public sanitizeSceneName(raw: string): string {
+    const cleaned = (raw || '')
+      .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return cleaned || MeshEditorService.DEFAULT_SCENE_NAME;
+  }
+
+  public getSceneName(): string {
+    return this.sceneName;
+  }
+
+  public isSceneDirty(): boolean {
+    return this.isDocumentDirty;
+  }
+
+  public setSceneName(
+    name: string,
+    options?: { markCustom?: boolean; syncCurrentFilename?: boolean }
+  ): string {
+    const sanitized = this.sanitizeSceneName(name);
+    this.sceneName = sanitized;
+    this.exportParams.filename = sanitized;
+    this.hasCustomSceneName =
+      options?.markCustom !== undefined
+        ? options.markCustom
+        : sanitized !== MeshEditorService.DEFAULT_SCENE_NAME;
+
+    if (options?.syncCurrentFilename !== false) {
+      const extMatch = this.currentFilename.match(/(\.[^/.]+)$/);
+      const ext = extMatch ? extMatch[1] : '.babylon';
+      this.currentFilename = `${sanitized}${ext}`;
+    }
+
+    this.events.onDocumentStateChanged?.(this.sceneName, this.isDocumentDirty);
+    return sanitized;
+  }
+
+  private setDocumentDirty(dirty: boolean): void {
+    if (this.isDocumentDirty === dirty) return;
+    this.isDocumentDirty = dirty;
+    this.events.onDocumentStateChanged?.(this.sceneName, this.isDocumentDirty);
+  }
+
+  public markDocumentClean(): void {
+    this.savedUndoAction = this.undoStack.length > 0 ? this.undoStack[this.undoStack.length - 1] : null;
+    this.setDocumentDirty(false);
+  }
+
+  public markDocumentDirty(force: boolean = false): void {
+    if (force) {
+      this.savedUndoAction = 'NEVER_MATCH';
+    }
+    this.setDocumentDirty(true);
+  }
 
   // Asset Resolution & Loader Interceptors
   private loaderObserver: Nullable<Observer<any>> = null;
@@ -410,6 +476,19 @@ export class MeshEditorService {
     this.camera = new UniversalCamera('editorCamera', new Vector3(0, 2.5, -6), this.scene);
     this.camera.setTarget(new Vector3(0, 1, 0));
     this.camera.attachControl(this.canvas, true);
+
+    // Expose Babylon-style useAutoRotationBehavior on the editor camera
+    this.cameraHasNativeAutoRotation = 'useAutoRotationBehavior' in this.camera;
+    if (!this.cameraHasNativeAutoRotation) {
+      Object.defineProperty(this.camera, 'useAutoRotationBehavior', {
+        configurable: true,
+        enumerable: true,
+        get: () => this.viewportRotationActive,
+        set: (value: boolean) => {
+          this.setViewportRotation(Boolean(value));
+        },
+      });
+    }
 
     // Only right click (button 2) rotates camera on desktop; touch uses custom orbit/pinch/pan
     if (this.camera.inputs?.attached?.mouse) {
@@ -498,6 +577,7 @@ export class MeshEditorService {
     // Render Loop
     this.engine.runRenderLoop(() => {
       this.updateLiveAnimationProgress();
+      this.updateViewportRotation();
       this.scene.render();
     });
 
@@ -584,6 +664,8 @@ export class MeshEditorService {
   }
 
   public dispose(): void {
+    this.viewportRotationActive = false;
+    this.viewportRotationLastTime = null;
     if (this.resizeHandler) {
       window.removeEventListener('resize', this.resizeHandler);
       this.resizeHandler = null;
@@ -1785,9 +1867,13 @@ export class MeshEditorService {
     }
     this.undoStack.push(action);
     if (this.undoStack.length > this.maxHistorySteps) {
-      this.undoStack.shift();
+      const dropped = this.undoStack.shift();
+      if (dropped && dropped === this.savedUndoAction) {
+        this.savedUndoAction = 'NEVER_MATCH';
+      }
     }
     this.redoStack = [];
+    this.setDocumentDirty(true);
     this.events.onHistoryChanged?.(this.canUndo(), this.canRedo());
   }
 
@@ -1798,6 +1884,10 @@ export class MeshEditorService {
       action.undo();
     });
     this.redoStack.push(action);
+    const topAfterUndo = this.undoStack.length > 0 ? this.undoStack[this.undoStack.length - 1] : null;
+    this.setDocumentDirty(
+      this.savedUndoAction === 'NEVER_MATCH' ? true : topAfterUndo !== this.savedUndoAction
+    );
     this.events.onHistoryChanged?.(this.canUndo(), this.canRedo());
     this.events.onToast?.(`Undo: ${action.name}`, 'info');
     this.updateStats();
@@ -1811,6 +1901,10 @@ export class MeshEditorService {
       action.redo();
     });
     this.undoStack.push(action);
+    const topAfterRedo = this.undoStack.length > 0 ? this.undoStack[this.undoStack.length - 1] : null;
+    this.setDocumentDirty(
+      this.savedUndoAction === 'NEVER_MATCH' ? true : topAfterRedo !== this.savedUndoAction
+    );
     this.events.onHistoryChanged?.(this.canUndo(), this.canRedo());
     this.events.onToast?.(`Redo: ${action.name}`, 'info');
     this.updateStats();
@@ -9111,7 +9205,7 @@ export class MeshEditorService {
   public async exportCurrentModel(options?: Partial<ExportOptions>): Promise<void> {
     const opts: ExportOptions = {
       format: (options?.format || this.exportParams.format || 'glb') as ExportOptions['format'],
-      filename: (options?.filename || this.exportParams.filename || 'model_edited').trim(),
+      filename: this.sanitizeSceneName(options?.filename || this.exportParams.filename || this.sceneName),
       selectedOnly: options?.selectedOnly ?? this.exportParams.selectedOnly ?? false,
       compression: options?.compression ?? this.exportParams.compression,
       textureOptimization: options?.textureOptimization ?? this.exportParams.textureOptimization,
@@ -9351,6 +9445,9 @@ export class MeshEditorService {
 
       if (!handledByAdapter && downloadFallback) {
         downloadFallback();
+        if (format === 'babylon' && !opts.selectedOnly) {
+          this.markDocumentClean();
+        }
         const sizeNote =
           exportedBlob && (preExportVertexSnapshots.length > 0 || preExportTextureReplacements.length > 0 || useDracoCompression)
             ? ` (${exportedBlob.size < 1024 * 1024 ? `${(exportedBlob.size / 1024).toFixed(1)} KB` : `${(exportedBlob.size / (1024 * 1024)).toFixed(2)} MB`})`
@@ -9358,6 +9455,9 @@ export class MeshEditorService {
         this.events.onToast?.(`Model successfully exported as ${format.toUpperCase()}${sizeNote}!`, 'success');
         this.events.onStatusChanged?.('Export complete');
       } else if (handledByAdapter) {
+        if (format === 'babylon' && !opts.selectedOnly) {
+          this.markDocumentClean();
+        }
         this.events.onStatusChanged?.('Ready');
       }
     } catch (err: any) {
@@ -9679,7 +9779,10 @@ export class MeshEditorService {
       this.clearModel();
       this.registerDroppedFiles(validFiles);
       this.currentFilename = displayName;
-      this.exportParams.filename = displayName.replace(/\.[^/.]+$/, '') + '_edited';
+      this.setSceneName(displayName.replace(/\.[^/.]+$/, ''), {
+        markCustom: true,
+        syncCurrentFilename: false,
+      });
 
       const result = await SceneLoader.ImportMeshAsync('', 'file:', primaryFile, this.scene);
 
@@ -9709,6 +9812,7 @@ export class MeshEditorService {
         await this.runWithoutRecordingAsync(() => this.applyDroppedTextures(imagesInDrop));
       }
 
+      this.markDocumentClean();
       this.events.onModelLoaded?.(displayName);
       this.events.onToast?.(`File "${displayName}" loaded successfully!`, 'success');
       this.events.onStatusChanged?.('Ready');
@@ -9777,7 +9881,13 @@ export class MeshEditorService {
   private async importPreparedFile(file: File, displayName: string): Promise<void> {
     this.events.onStatusChanged?.(`Importing ${displayName}...`, true);
     try {
-      this.currentFilename = displayName;
+      if (!this.hasCustomSceneName) {
+        this.currentFilename = displayName;
+        this.setSceneName(displayName.replace(/\.[^/.]+$/, ''), {
+          markCustom: true,
+          syncCurrentFilename: false,
+        });
+      }
       FilesInputStore.FilesToLoad[file.name.toLowerCase()] = file;
       const result = await SceneLoader.ImportMeshAsync('', 'file:', file, this.scene);
       this.processImportedMeshes(result.meshes as Mesh[], displayName);
@@ -9794,6 +9904,7 @@ export class MeshEditorService {
         }
       }
 
+      this.markDocumentDirty(true);
       this.events.onToast?.(`"${displayName}" imported into scene!`, 'success');
       this.events.onStatusChanged?.('Ready');
     } catch (err: any) {
@@ -9816,13 +9927,19 @@ export class MeshEditorService {
         }
         this.clearModel();
         this.currentFilename = filename;
-        this.exportParams.filename = filename.replace(/\.[^/.]+$/, '') + '_edited';
+        this.setSceneName(filename.replace(/\.[^/.]+$/, ''), {
+          markCustom: true,
+          syncCurrentFilename: false,
+        });
         FilesInputStore.FilesToLoad[converted.glbFile.name.toLowerCase()] = converted.glbFile;
         result = await SceneLoader.ImportMeshAsync('', 'file:', converted.glbFile, this.scene);
       } else {
         this.clearModel();
         this.currentFilename = filename;
-        this.exportParams.filename = filename.replace(/\.[^/.]+$/, '') + '_edited';
+        this.setSceneName(filename.replace(/\.[^/.]+$/, ''), {
+          markCustom: true,
+          syncCurrentFilename: false,
+        });
 
         const lastSlash = url.lastIndexOf('/');
         const rootUrl = lastSlash !== -1 ? url.substring(0, lastSlash + 1) : './';
@@ -9844,6 +9961,7 @@ export class MeshEditorService {
         }
       }
 
+      this.markDocumentClean();
       this.events.onModelLoaded?.(filename);
       this.events.onToast?.(`Model "${filename}" loaded successfully!`, 'success');
       this.events.onStatusChanged?.('Ready');
@@ -10144,6 +10262,8 @@ export class MeshEditorService {
     this.selectedSubMeshId = null;
     this.undoStack = [];
     this.redoStack = [];
+    this.savedUndoAction = null;
+    this.setDocumentDirty(false);
 
     // Revoke any created blob URLs and clear memory caches
     for (const url of this.objectUrls) {
@@ -10318,6 +10438,144 @@ export class MeshEditorService {
     this.camera.position.set(0, 2.5, -6);
     this.touchOrbitTarget.set(0, 1, 0);
     this.camera.setTarget(this.touchOrbitTarget);
+  }
+
+  public isViewportRotationActive(): boolean {
+    if (this.cameraHasNativeAutoRotation && this.camera) {
+      return Boolean((this.camera as any).useAutoRotationBehavior);
+    }
+    return this.viewportRotationActive;
+  }
+
+  public setViewportRotation(enabled: boolean): void {
+    const next = Boolean(enabled);
+    const current = this.isViewportRotationActive();
+    if (current === next) return;
+
+    this.viewportRotationActive = next;
+    this.viewportRotationLastTime = null;
+
+    if (this.cameraHasNativeAutoRotation && this.camera) {
+      (this.camera as any).useAutoRotationBehavior = next;
+    } else if (next) {
+      this.viewportRotationTarget.copyFrom(this.resolveViewportRotationTarget());
+      this.touchOrbitTarget.copyFrom(this.viewportRotationTarget);
+    }
+
+    this.events.onViewportRotationChanged?.(next);
+  }
+
+  public toggleViewportRotation(): boolean {
+    const next = !this.isViewportRotationActive();
+    this.setViewportRotation(next);
+    return next;
+  }
+
+  private resolveViewportRotationTarget(): Vector3 {
+    const collectTargetMeshes = (): AbstractMesh[] => {
+      const result: AbstractMesh[] = [];
+      const seen = new Set<AbstractMesh>();
+      const addMesh = (mesh: AbstractMesh | null | undefined) => {
+        if (!mesh || mesh.isDisposed() || !mesh.isEnabled() || seen.has(mesh)) return;
+        seen.add(mesh);
+        result.push(mesh);
+      };
+
+      const selectedSources: TransformNode[] =
+        this.selectedNodes.length > 0
+          ? this.selectedNodes
+          : this.selectedMesh
+            ? [this.selectedMesh]
+            : [];
+
+      for (const node of selectedSources) {
+        if (!node || node.isDisposed()) continue;
+        if (node instanceof AbstractMesh) {
+          addMesh(node);
+        }
+        for (const child of node.getChildMeshes()) {
+          addMesh(child);
+        }
+      }
+
+      if (result.length > 0) return result;
+
+      for (const mesh of this.scene.meshes) {
+        if (!this.isEditorHelper(mesh) && mesh !== this.gridMesh && mesh instanceof Mesh && mesh.getTotalVertices() > 0) {
+          addMesh(mesh);
+        }
+      }
+      return result;
+    };
+
+    const targetMeshes = collectTargetMeshes();
+    let min = new Vector3(Infinity, Infinity, Infinity);
+    let max = new Vector3(-Infinity, -Infinity, -Infinity);
+    let hasBounds = false;
+
+    for (const mesh of targetMeshes) {
+      mesh.computeWorldMatrix(true);
+      const b = mesh.getBoundingInfo()?.boundingBox;
+      if (!b) continue;
+      const minW = b.minimumWorld;
+      const maxW = b.maximumWorld;
+      if (
+        isFinite(minW.x) &&
+        isFinite(minW.y) &&
+        isFinite(minW.z) &&
+        isFinite(maxW.x) &&
+        isFinite(maxW.y) &&
+        isFinite(maxW.z)
+      ) {
+        min = Vector3.Minimize(min, minW);
+        max = Vector3.Maximize(max, maxW);
+        hasBounds = true;
+      }
+    }
+
+    if (hasBounds) {
+      return min.add(max).scale(0.5);
+    }
+
+    return this.touchOrbitTarget.clone();
+  }
+
+  public updateViewportRotation(nowMs?: number): void {
+    if (!this.viewportRotationActive || this.cameraHasNativeAutoRotation || !this.camera) {
+      return;
+    }
+
+    const now = typeof nowMs === 'number' ? nowMs : typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (this.viewportRotationLastTime === null) {
+      this.viewportRotationLastTime = now;
+      this.camera.rotationQuaternion = null;
+      this.camera.setTarget(this.viewportRotationTarget);
+      return;
+    }
+
+    const dt = Math.min(Math.max((now - this.viewportRotationLastTime) / 1000, 0), 0.1);
+    this.viewportRotationLastTime = now;
+    if (dt <= 0) return;
+
+    const offset = this.camera.position.subtract(this.viewportRotationTarget);
+    const horizontalRadius = Math.hypot(offset.x, offset.z);
+    if (horizontalRadius < 0.01) {
+      return;
+    }
+
+    const deltaAngle = this.viewportRotationSpeed * dt;
+    const cosA = Math.cos(deltaAngle);
+    const sinA = Math.sin(deltaAngle);
+    const nextX = offset.x * cosA - offset.z * sinA;
+    const nextZ = offset.x * sinA + offset.z * cosA;
+
+    this.camera.position.set(
+      this.viewportRotationTarget.x + nextX,
+      this.viewportRotationTarget.y + offset.y,
+      this.viewportRotationTarget.z + nextZ
+    );
+    this.camera.rotationQuaternion = null;
+    this.camera.setTarget(this.viewportRotationTarget);
   }
 
   public setClearColor(hex: string): void {
@@ -10518,10 +10776,16 @@ export class MeshEditorService {
     if (hasSceneContent) {
       const currentBase = (this.currentFilename || '').replace(/\.[^/.]+$/, '').trim();
       const exportName = (this.exportParams?.filename || '').trim();
-      const defaultDerivedExport = currentBase ? `${currentBase}_edited` : '';
 
-      if (exportName && exportName !== 'model_edited' && exportName !== defaultDerivedExport) {
+      if (
+        exportName &&
+        exportName !== MeshEditorService.DEFAULT_SCENE_NAME &&
+        exportName !== 'model_edited'
+      ) {
         return exportName;
+      }
+      if (this.hasCustomSceneName && this.sceneName && this.sceneName !== MeshEditorService.DEFAULT_SCENE_NAME) {
+        return this.sceneName;
       }
       if (this.currentFilename && this.currentFilename !== 'model.glb' && currentBase) {
         return currentBase;

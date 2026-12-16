@@ -1,16 +1,42 @@
 export type ShaderMode = 'material' | 'postprocess';
 
-export type ShaderUniformType = 'float' | 'color' | 'vec2' | 'vec3' | 'bool';
+export type ShaderUniformType = 'float' | 'int' | 'color' | 'vec2' | 'vec3' | 'vec4' | 'bool';
 
 export interface ShaderUniformDef {
   name: string;
   label: string;
   type: ShaderUniformType;
-  /** Default / current value: number for float/bool, '#rrggbb' for color, [x,y] for vec2, [x,y,z] for vec3 */
+  /** Default / current value: number for float/int/bool, '#rrggbb' for color, number[] for vec2/vec3/vec4 */
   value: number | string | number[];
   min?: number;
   max?: number;
   step?: number;
+}
+
+export interface ShaderSceneMeshInfo {
+  name: string;
+  selected: boolean;
+  worldCenter: [number, number, number];
+  worldMin: [number, number, number];
+  worldMax: [number, number, number];
+  topCenter: [number, number, number];
+  size: [number, number, number];
+}
+
+export interface ShaderSceneContext {
+  selectedMeshes: ShaderSceneMeshInfo[];
+  meshes: ShaderSceneMeshInfo[];
+  totalMeshCount: number;
+  sceneBounds?: {
+    min: [number, number, number];
+    max: [number, number, number];
+    center: [number, number, number];
+    size: [number, number, number];
+  };
+  camera?: {
+    position: [number, number, number];
+    target?: [number, number, number];
+  };
 }
 
 export interface ShaderDefinition {
@@ -117,6 +143,98 @@ export function hexToRgbNormalized(hex: string): [number, number, number] {
   const num = parseInt(expanded, 16);
   if (Number.isNaN(num)) return [1, 1, 1];
   return [((num >> 16) & 255) / 255, ((num >> 8) & 255) / 255, (num & 255) / 255];
+}
+
+/**
+ * Converts normalized RGB [0..1] (or 0..255) components into a '#rrggbb' hex string.
+ */
+export function rgbNormalizedToHex(r: number, g: number, b: number): string {
+  const is255 = r > 1 || g > 1 || b > 1;
+  const toByte = (v: number) =>
+    Math.max(0, Math.min(255, Math.round(is255 ? v : v * 255)))
+      .toString(16)
+      .padStart(2, '0');
+  return `#${toByte(r)}${toByte(g)}${toByte(b)}`;
+}
+
+/**
+ * Normalizes a uniform value to match its declared ShaderUniformType.
+ * Handles arrays, {x,y,z,w} objects, comma-separated strings, and RGB arrays for colors.
+ */
+export function normalizeUniformValue(
+  type: ShaderUniformType,
+  raw: unknown
+): number | string | number[] {
+  const extractVector = (len: number): number[] => {
+    if (Array.isArray(raw)) {
+      return Array.from({ length: len }, (_, i) => {
+        const n = Number(raw[i]);
+        return Number.isFinite(n) ? n : 0;
+      });
+    }
+    if (raw && typeof raw === 'object') {
+      const obj = raw as Record<string, unknown>;
+      const keys = ['x', 'y', 'z', 'w'];
+      const altKeys = ['r', 'g', 'b', 'a'];
+      return Array.from({ length: len }, (_, i) => {
+        const v = obj[keys[i]] ?? obj[altKeys[i]];
+        const n = Number(v);
+        return Number.isFinite(n) ? n : 0;
+      });
+    }
+    if (typeof raw === 'string') {
+      const parts = raw
+        .replace(/[()[\]]/g, '')
+        .split(/[\s,]+/)
+        .filter(Boolean)
+        .map(Number);
+      return Array.from({ length: len }, (_, i) => (Number.isFinite(parts[i]) ? parts[i] : 0));
+    }
+    const single = Number(raw);
+    const fill = Number.isFinite(single) ? single : 0;
+    return Array.from({ length: len }, () => fill);
+  };
+
+  if (type === 'color') {
+    if (typeof raw === 'string' && raw.trim().startsWith('#')) {
+      const [r, g, b] = hexToRgbNormalized(raw.trim());
+      return rgbNormalizedToHex(r, g, b);
+    }
+    if (Array.isArray(raw) && raw.length >= 3) {
+      return rgbNormalizedToHex(Number(raw[0]) || 0, Number(raw[1]) || 0, Number(raw[2]) || 0);
+    }
+    if (raw && typeof raw === 'object') {
+      const obj = raw as Record<string, unknown>;
+      const r = Number(obj.r ?? obj.x);
+      const g = Number(obj.g ?? obj.y);
+      const b = Number(obj.b ?? obj.z);
+      if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) {
+        return rgbNormalizedToHex(r, g, b);
+      }
+    }
+    return '#ffffff';
+  }
+
+  if (type === 'vec2') return extractVector(2);
+  if (type === 'vec3') return extractVector(3);
+  if (type === 'vec4') return extractVector(4);
+
+  if (type === 'bool') {
+    if (typeof raw === 'boolean') return raw ? 1 : 0;
+    if (typeof raw === 'string') {
+      const low = raw.trim().toLowerCase();
+      return low === 'true' || low === '1' || low === 'on' ? 1 : 0;
+    }
+    return Number(raw) ? 1 : 0;
+  }
+
+  if (type === 'int') {
+    const n = Number(raw);
+    return Number.isFinite(n) ? Math.round(n) : 0;
+  }
+
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : 1.0;
 }
 
 /**

@@ -177,7 +177,7 @@ export class ExportAndScreenshotService {
 
     const filenameInput = this.app.getElement<HTMLInputElement>('exportFilenameInput');
     if (filenameInput) {
-      filenameInput.value = (this.app.service.exportParams.filename || 'model_edited').trim();
+      filenameInput.value = this.app.service.getSceneName();
     }
 
     const currentFormat = (this.app.service.exportParams.format || 'glb').toLowerCase();
@@ -276,7 +276,9 @@ export class ExportAndScreenshotService {
   private async confirmExport(): Promise<void> {
     const filenameInput = this.app.getElement<HTMLInputElement>('exportFilenameInput');
     const rawFilename = (filenameInput?.value || '').trim();
-    const filename = rawFilename || this.app.service.exportParams.filename || 'model_edited';
+    const filename = this.app.service.sanitizeSceneName(
+      rawFilename || this.app.service.getSceneName()
+    );
 
     const modal = this.app.getElement('exportModal');
     const activeCard = modal?.querySelector<HTMLElement>('.export-format-option.active');
@@ -323,7 +325,7 @@ export class ExportAndScreenshotService {
           }
         : undefined;
 
-    this.app.service.exportParams.filename = filename;
+    this.app.service.setSceneName(filename, { markCustom: true, syncCurrentFilename: false });
     this.app.service.exportParams.format = format;
     this.app.service.exportParams.selectedOnly = selectedOnly;
     this.app.service.exportParams.compression = compression;
@@ -537,7 +539,7 @@ export class ExportAndScreenshotService {
   }
 
   public async saveBabylonScene(): Promise<void> {
-    const filename = (this.app.service.exportParams.filename || 'scene').trim() || 'scene';
+    const filename = this.app.service.getSceneName();
     await this.app.service.exportCurrentModel({
       filename,
       format: 'babylon',

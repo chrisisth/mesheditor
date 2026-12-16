@@ -2,12 +2,15 @@ import { Color3, Mesh, MeshBuilder, PBRMaterial, Scene, Texture } from '@babylon
 import { AbstractEditorTool } from './AbstractEditorTool';
 import {
   DEFAULT_MATERIAL_VERTEX_SHADER,
+  normalizeUniformValue,
   sanitizeShaderSlug,
   ShaderChatMessage,
   ShaderDefinition,
   ShaderExportBundle,
   ShaderExportPlatform,
   ShaderMode,
+  ShaderSceneContext,
+  ShaderSceneMeshInfo,
   ShaderStudioProjectState,
 } from '../../shaderStudio/ShaderStudioTypes';
 import { getPresetById, getPresetsByMode } from '../../shaderStudio/ShaderPresets';
@@ -241,6 +244,136 @@ export class ShaderStudioEditorTool extends AbstractEditorTool {
   private getSelectedMesh(app: any): Mesh | null {
     const meshes = this.getSelectedMeshes(app);
     return meshes.length > 0 ? meshes[0] : null;
+  }
+
+  private roundVec3(x: number, y: number, z: number): [number, number, number] {
+    const r = (n: number) => (Number.isFinite(n) ? Math.round(n * 1000) / 1000 : 0);
+    return [r(x), r(y), r(z)];
+  }
+
+  private extractMeshInfo(mesh: Mesh, selected: boolean): ShaderSceneMeshInfo | null {
+    try {
+      mesh.computeWorldMatrix(true);
+      const bi = mesh.getBoundingInfo();
+      const bb = bi?.boundingBox;
+      if (!bb) return null;
+      const min = bb.minimumWorld;
+      const max = bb.maximumWorld;
+      const center = bb.centerWorld;
+      return {
+        name: mesh.name || 'UnnamedMesh',
+        selected,
+        worldCenter: this.roundVec3(center.x, center.y, center.z),
+        worldMin: this.roundVec3(min.x, min.y, min.z),
+        worldMax: this.roundVec3(max.x, max.y, max.z),
+        topCenter: this.roundVec3(center.x, max.y, center.z),
+        size: this.roundVec3(max.x - min.x, max.y - min.y, max.z - min.z),
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Collects live 3D world-space bounds and selection metadata from the active Babylon scene
+   * so Shader Studio AI can anchor volumetric/spatial effects directly to scene meshes.
+   */
+  public collectSceneContext(app: any): ShaderSceneContext | null {
+    const scene = this.getScene(app);
+    if (!scene) return null;
+
+    const svc = app?.service;
+    const selectedSet = new Set<Mesh>(this.getSelectedMeshes(app));
+
+    // Also include child meshes if a TransformNode / parent group is selected
+    if (Array.isArray(svc?.selectedNodes)) {
+      for (const node of svc.selectedNodes) {
+        if (node && !(node instanceof Mesh) && typeof node.getChildMeshes === 'function') {
+          const children = node.getChildMeshes(false) || [];
+          for (const child of children) {
+            if (child instanceof Mesh && !child.isDisposed?.() && child.getTotalVertices() > 0) {
+              selectedSet.add(child);
+            }
+          }
+        }
+      }
+    }
+
+    const visibleMeshes = (scene.meshes || []).filter(
+      (m: any) =>
+        m instanceof Mesh &&
+        !m.isDisposed?.() &&
+        m.isVisible &&
+        m.getTotalVertices() > 0 &&
+        !m.name.startsWith('__') &&
+        !m.name.toLowerCase().includes('grid') &&
+        !m.name.toLowerCase().includes('gizmo')
+    ) as Mesh[];
+
+    const allInfos: ShaderSceneMeshInfo[] = [];
+    const selectedInfos: ShaderSceneMeshInfo[] = [];
+
+    let minX = Infinity;
+    let minY = Infinity;
+    let minZ = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    let maxZ = -Infinity;
+
+    for (const m of visibleMeshes) {
+      const isSel = selectedSet.has(m);
+      const info = this.extractMeshInfo(m, isSel);
+      if (!info) continue;
+      allInfos.push(info);
+      if (isSel) selectedInfos.push(info);
+      minX = Math.min(minX, info.worldMin[0]);
+      minY = Math.min(minY, info.worldMin[1]);
+      minZ = Math.min(minZ, info.worldMin[2]);
+      maxX = Math.max(maxX, info.worldMax[0]);
+      maxY = Math.max(maxY, info.worldMax[1]);
+      maxZ = Math.max(maxZ, info.worldMax[2]);
+    }
+
+    // Prioritize selected meshes first, cap at 40 meshes to keep prompt compact
+    const maxListedMeshes = 40;
+    const prioritizedMeshes = [
+      ...selectedInfos,
+      ...allInfos.filter((m) => !m.selected),
+    ].slice(0, maxListedMeshes);
+
+    const context: ShaderSceneContext = {
+      selectedMeshes: selectedInfos,
+      meshes: prioritizedMeshes,
+      totalMeshCount: allInfos.length,
+    };
+
+    if (allInfos.length > 0 && Number.isFinite(minX)) {
+      context.sceneBounds = {
+        min: this.roundVec3(minX, minY, minZ),
+        max: this.roundVec3(maxX, maxY, maxZ),
+        center: this.roundVec3((minX + maxX) * 0.5, (minY + maxY) * 0.5, (minZ + maxZ) * 0.5),
+        size: this.roundVec3(maxX - minX, maxY - minY, maxZ - minZ),
+      };
+    }
+
+    const cam: any = scene.activeCamera;
+    if (cam) {
+      const pos = cam.globalPosition || cam.position;
+      if (pos) {
+        const camInfo: { position: [number, number, number]; target?: [number, number, number] } = {
+          position: this.roundVec3(pos.x, pos.y, pos.z),
+        };
+        if (typeof cam.getTarget === 'function') {
+          const tgt = cam.getTarget();
+          if (tgt) {
+            camInfo.target = this.roundVec3(tgt.x, tgt.y, tgt.z);
+          }
+        }
+        context.camera = camInfo;
+      }
+    }
+
+    return context;
   }
 
   private ensureBound(app: any): void {
@@ -734,9 +867,11 @@ export class ShaderStudioEditorTool extends AbstractEditorTool {
       row.appendChild(labelWrap);
 
       if (u.type === 'color') {
+        const normalizedHex = String(normalizeUniformValue('color', u.value));
+        u.value = normalizedHex;
         const picker = document.createElement('input');
         picker.type = 'color';
-        picker.value = typeof u.value === 'string' && u.value.startsWith('#') ? u.value : '#ffffff';
+        picker.value = normalizedHex;
         picker.style.width = '100%';
         picker.style.height = '26px';
         picker.style.cursor = 'pointer';
@@ -748,36 +883,167 @@ export class ShaderStudioEditorTool extends AbstractEditorTool {
         });
         row.appendChild(picker);
       } else if (u.type === 'bool') {
+        const boolNum = Number(normalizeUniformValue('bool', u.value)) ? 1 : 0;
+        u.value = boolNum;
+        valBadge.textContent = boolNum ? 'ON' : 'OFF';
+
+        const toggleLabel = document.createElement('label');
+        toggleLabel.className = 'shader-uniform-bool-row';
+
+        const toggleText = document.createElement('span');
+        toggleText.className = 'tool-sublabel';
+        toggleText.textContent = boolNum ? 'Enabled' : 'Disabled';
+
         const chk = document.createElement('input');
         chk.type = 'checkbox';
-        chk.checked = Boolean(u.value);
-        valBadge.textContent = chk.checked ? 'ON' : 'OFF';
+        chk.checked = Boolean(boolNum);
         chk.addEventListener('change', () => {
           u.value = chk.checked ? 1 : 0;
           valBadge.textContent = chk.checked ? 'ON' : 'OFF';
+          toggleText.textContent = chk.checked ? 'Enabled' : 'Disabled';
           if (scene) this.runtime.updateUniformValue(scene, shaderId, u.name, u.value);
         });
-        row.appendChild(chk);
+
+        toggleLabel.appendChild(toggleText);
+        toggleLabel.appendChild(chk);
+        row.appendChild(toggleLabel);
+      } else if (u.type === 'vec2' || u.type === 'vec3' || u.type === 'vec4') {
+        const dim = u.type === 'vec2' ? 2 : u.type === 'vec3' ? 3 : 4;
+        const vecVal = normalizeUniformValue(u.type, u.value) as number[];
+        u.value = vecVal;
+        const step = typeof u.step === 'number' && u.step > 0 ? u.step : 0.1;
+        const axes = ['X', 'Y', 'Z', 'W'];
+        const axisClasses = ['axis-x', 'axis-y', 'axis-z', 'axis-w'];
+
+        const formatVecBadge = (arr: number[]) =>
+          `(${arr.map((v) => Number(v.toFixed(2))).join(', ')})`;
+        valBadge.textContent = formatVecBadge(vecVal);
+
+        const inputs: HTMLInputElement[] = [];
+        const grid = document.createElement('div');
+        grid.className = `shader-uniform-vec-grid cols-${dim}`;
+
+        for (let i = 0; i < dim; i++) {
+          const cell = document.createElement('div');
+          cell.className = 'shader-uniform-vec-cell';
+
+          const axisLbl = document.createElement('span');
+          axisLbl.className = `shader-uniform-axis ${axisClasses[i]}`;
+          axisLbl.textContent = axes[i];
+
+          const numInput = document.createElement('input');
+          numInput.type = 'number';
+          numInput.className = 'shader-uniform-vec-input';
+          numInput.step = String(step);
+          if (typeof u.min === 'number') numInput.min = String(u.min);
+          if (typeof u.max === 'number') numInput.max = String(u.max);
+          numInput.value = String(Number(vecVal[i].toFixed(3)));
+          numInput.ariaLabel = `${u.label || u.name} ${axes[i]}`;
+
+          numInput.addEventListener('input', () => {
+            const parsed = parseFloat(numInput.value);
+            if (!Number.isFinite(parsed)) return;
+            const nextVec = [...(u.value as number[])];
+            nextVec[i] = parsed;
+            u.value = nextVec;
+            valBadge.textContent = formatVecBadge(nextVec);
+            if (scene) this.runtime.updateUniformValue(scene, shaderId, u.name, nextVec);
+          });
+
+          inputs.push(numInput);
+          cell.appendChild(axisLbl);
+          cell.appendChild(numInput);
+          grid.appendChild(cell);
+        }
+
+        // For vec3 uniforms, offer a compact button to snap coordinates to the selected mesh's top-center
+        if (u.type === 'vec3') {
+          const snapBtn = document.createElement('button');
+          snapBtn.type = 'button';
+          snapBtn.className = 'shader-uniform-snap-btn';
+          snapBtn.textContent = 'Use Top';
+          snapBtn.title = "Snap this vec3 to the currently selected mesh's top-center world position";
+          snapBtn.addEventListener('click', () => {
+            const selMesh = this.getSelectedMesh(app);
+            if (!selMesh) {
+              app.showToast?.('Select a mesh in the 3D scene first to snap coordinates.', 'warning');
+              return;
+            }
+            const info = this.extractMeshInfo(selMesh, true);
+            if (!info) return;
+            const nextVec = [...info.topCenter];
+            u.value = nextVec;
+            nextVec.forEach((v, idx) => {
+              if (inputs[idx]) inputs[idx].value = String(Number(v.toFixed(3)));
+            });
+            valBadge.textContent = formatVecBadge(nextVec);
+            if (scene) this.runtime.updateUniformValue(scene, shaderId, u.name, nextVec);
+          });
+          labelWrap.appendChild(snapBtn);
+        }
+
+        row.appendChild(grid);
       } else {
-        const numVal = Number(u.value) || 0;
-        const min = u.min ?? 0;
-        const max = u.max ?? Math.max(10, numVal * 2);
-        const step = u.step ?? 0.05;
+        const isInt = u.type === 'int';
+        const numVal = Number(normalizeUniformValue(isInt ? 'int' : 'float', u.value)) || 0;
+        u.value = numVal;
+        const step = typeof u.step === 'number' && u.step > 0 ? u.step : isInt ? 1 : 0.05;
+        let min = typeof u.min === 'number' ? u.min : Math.min(0, numVal);
+        let max = typeof u.max === 'number' ? u.max : Math.max(10, numVal * 2);
+        if (numVal < min) min = numVal;
+        if (numVal > max) max = numVal;
+        if (max <= min) max = min + (isInt ? 10 : 1);
+
+        const formatScalar = (v: number) => (isInt ? String(Math.round(v)) : v.toFixed(step < 0.1 ? 2 : 1));
+        valBadge.textContent = formatScalar(numVal);
+
+        const scalarWrap = document.createElement('div');
+        scalarWrap.className = 'shader-uniform-scalar-wrap';
+
         const range = document.createElement('input');
         range.type = 'range';
         range.min = String(min);
         range.max = String(max);
         range.step = String(step);
         range.value = String(numVal);
-        range.style.width = '100%';
-        valBadge.textContent = numVal.toFixed(step < 0.1 ? 2 : 1);
+
+        const numInput = document.createElement('input');
+        numInput.type = 'number';
+        numInput.className = 'shader-uniform-num-input';
+        numInput.step = String(step);
+        numInput.value = isInt ? String(Math.round(numVal)) : String(Number(numVal.toFixed(3)));
+        numInput.ariaLabel = u.label || u.name;
+
+        const commitScalar = (rawVal: number, syncRange: boolean, syncNumber: boolean) => {
+          const finalVal = isInt ? Math.round(rawVal) : rawVal;
+          u.value = finalVal;
+          valBadge.textContent = formatScalar(finalVal);
+          if (syncRange) {
+            if (finalVal < parseFloat(range.min)) range.min = String(finalVal);
+            if (finalVal > parseFloat(range.max)) range.max = String(finalVal);
+            range.value = String(finalVal);
+          }
+          if (syncNumber) {
+            numInput.value = isInt ? String(finalVal) : String(Number(finalVal.toFixed(3)));
+          }
+          if (scene) this.runtime.updateUniformValue(scene, shaderId, u.name, finalVal);
+        };
+
         range.addEventListener('input', () => {
           const parsed = parseFloat(range.value);
-          u.value = parsed;
-          valBadge.textContent = parsed.toFixed(step < 0.1 ? 2 : 1);
-          if (scene) this.runtime.updateUniformValue(scene, shaderId, u.name, parsed);
+          if (!Number.isFinite(parsed)) return;
+          commitScalar(parsed, false, true);
         });
-        row.appendChild(range);
+
+        numInput.addEventListener('input', () => {
+          const parsed = parseFloat(numInput.value);
+          if (!Number.isFinite(parsed)) return;
+          commitScalar(parsed, true, false);
+        });
+
+        scalarWrap.appendChild(range);
+        scalarWrap.appendChild(numInput);
+        row.appendChild(scalarWrap);
       }
 
       container.appendChild(row);
@@ -1060,11 +1326,16 @@ export class ShaderStudioEditorTool extends AbstractEditorTool {
         this.showThinkingBubble(app, phase);
         this.setAIWorking(app, true, phase);
 
-        // Pass the active chat session's shader as context for follow-ups (null on fresh chat!)
+        // Pass the active chat session's shader and live 3D scene/selection context
         const chatContextShader = this.chatSessionShaderId
           ? this.sessionShaders.find((s) => s.id === this.chatSessionShaderId) || null
           : null;
-        const systemPrompt = buildShaderStudioSystemPrompt(this.currentMode, chatContextShader);
+        const sceneContext = this.collectSceneContext(app);
+        const systemPrompt = buildShaderStudioSystemPrompt(
+          this.currentMode,
+          chatContextShader,
+          sceneContext
+        );
         const recentHistory = this.chatHistory.slice(-6).map((m) => ({
           role: m.role,
           content: m.content,

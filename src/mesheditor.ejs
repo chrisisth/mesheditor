@@ -49,10 +49,11 @@
             <button
               class="dropdown-item"
               id="btnSaveBabylonScene"
-              title="Save full scene and editor state (.babylon)"
+              title="Save full scene and editor state (.babylon) (Cmd+S / Ctrl+S)"
             >
               <span class="btn-icon"><i class="app-icon" data-lucide="save"></i></span>
               <span class="btn-label">Save Scene</span>
+              <span class="shortcut-tag">⌘S</span>
             </button>
             <button class="dropdown-item" id="btnExportMenu" title="Export 3D Model">
               <span class="btn-icon"><i class="app-icon" data-lucide="download"></i></span>
@@ -131,6 +132,15 @@
             <button class="dropdown-item active" id="btnToggleGrid" title="Toggle ground grid">
               <span class="btn-icon"><i class="app-icon" data-lucide="grid-3x3"></i></span>
               <span class="btn-label">Ground Grid</span>
+            </button>
+            <button
+              class="dropdown-item"
+              id="btnViewportRotation"
+              title="Toggle camera auto-rotation (Cmd+K / Ctrl+K)"
+            >
+              <span class="btn-icon"><i class="app-icon" data-lucide="rotate-3d"></i></span>
+              <span class="btn-label">Auto-Rotate Camera</span>
+              <span class="shortcut-tag">⌘K</span>
             </button>
             <button
               class="dropdown-item"
@@ -231,6 +241,32 @@
           <button class="tool-btn gizmo-btn" id="btnGizmoBounds" title="Bounds (Key: B)">
             <span class="btn-icon"><i class="app-icon" data-lucide="box-select"></i></span><span class="btn-badge">B</span>
           </button>
+        </div>
+
+        <!-- Document / Scene Name (inline editable) -->
+        <div class="toolbar-doc-title" id="toolbarDocTitle">
+          <button
+            type="button"
+            class="toolbar-doc-display"
+            id="btnSceneNameDisplay"
+            aria-label="Scene name — click to rename"
+            title="Click to rename scene"
+          >
+            <span class="toolbar-doc-icon" aria-hidden="true"><i class="app-icon" data-lucide="file-box"></i></span>
+            <span class="toolbar-doc-dirty" id="sceneDirtyDot" aria-hidden="true" title="Unsaved changes"></span>
+            <span class="toolbar-doc-name" id="sceneNameText">untitled_scene</span>
+            <span class="toolbar-doc-edit-icon" aria-hidden="true"><i class="app-icon" data-lucide="pencil"></i></span>
+          </button>
+          <input
+            type="text"
+            class="toolbar-doc-input"
+            id="sceneNameInput"
+            aria-label="Scene filename without extension"
+            placeholder="untitled_scene"
+            spellcheck="false"
+            autocomplete="off"
+            style="display: none"
+          />
         </div>
 
         <div class="btn-group panel-group">

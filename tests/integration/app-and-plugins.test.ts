@@ -311,6 +311,69 @@ describe('MeshEditorApp, PluginManager & HostAppAdapter Integration Tests', () =
     expect(exportModal.classList.contains('active')).toBe(false);
   });
 
+  it('supports inline toolbar scene renaming, unsaved indicator dot, and Cmd/Ctrl+S save shortcut', async () => {
+    app = new MeshEditorApp({ container, engine });
+
+    const docTitle = container.querySelector('#toolbarDocTitle') as HTMLElement;
+    const displayBtn = container.querySelector('#btnSceneNameDisplay') as HTMLButtonElement;
+    const nameText = container.querySelector('#sceneNameText') as HTMLElement;
+    const nameInput = container.querySelector('#sceneNameInput') as HTMLInputElement;
+
+    expect(docTitle).not.toBeNull();
+    expect(displayBtn).not.toBeNull();
+    expect(nameText.textContent).toBe('untitled_scene');
+    expect(docTitle.classList.contains('is-dirty')).toBe(false);
+
+    // Single click enters inline edit mode
+    displayBtn.click();
+    expect(nameInput.style.display).not.toBe('none');
+    expect(displayBtn.style.display).toBe('none');
+
+    // Commit sanitized name with Enter
+    nameInput.value = 'space:station/v2';
+    nameInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    expect(nameInput.style.display).toBe('none');
+    expect(displayBtn.style.display).toBe('');
+    expect(app.service.getSceneName()).toBe('spacestationv2');
+    expect(app.service.exportParams.filename).toBe('spacestationv2');
+    expect(nameText.textContent).toBe('spacestationv2');
+
+    // Escape cancels edit without mutating the scene name
+    displayBtn.click();
+    nameInput.value = 'should_not_apply';
+    nameInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(app.service.getSceneName()).toBe('spacestationv2');
+    expect(nameText.textContent).toBe('spacestationv2');
+
+    // Unsaved indicator tracks undoable edits and undo back to clean state
+    app.service.recordAction({ name: 'Test edit', undo: () => {}, redo: () => {} });
+    expect(app.service.isSceneDirty()).toBe(true);
+    expect(docTitle.classList.contains('is-dirty')).toBe(true);
+
+    app.service.undo();
+    expect(app.service.isSceneDirty()).toBe(false);
+    expect(docTitle.classList.contains('is-dirty')).toBe(false);
+
+    app.service.redo();
+    expect(app.service.isSceneDirty()).toBe(true);
+    expect(docTitle.classList.contains('is-dirty')).toBe(true);
+
+    // Cmd/Ctrl+S triggers saveBabylonScene with the global scene name
+    const exportSpy = vi.spyOn(app.service, 'exportCurrentModel').mockResolvedValue(undefined as any);
+    const saveEvent = new KeyboardEvent('keydown', { key: 's', metaKey: true, bubbles: true, cancelable: true });
+    window.dispatchEvent(saveEvent);
+    expect(saveEvent.defaultPrevented).toBe(true);
+    expect(exportSpy).toHaveBeenCalledWith({
+      filename: 'spacestationv2',
+      format: 'babylon',
+      selectedOnly: false,
+    });
+
+    // Marking document clean clears the unsaved indicator
+    app.service.markDocumentClean();
+    expect(docTitle.classList.contains('is-dirty')).toBe(false);
+  });
+
   it('manages stackpanel sidebar mode, accordion minimizing, and active-focus state cleanly', () => {
     localStorage.removeItem('mesheditor_layout_mode');
     app = new MeshEditorApp({

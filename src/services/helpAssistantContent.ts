@@ -1087,6 +1087,10 @@ export const HELP_ASSISTANT_TOPICS: HelpTopicDefinition[] = [
               <td>Capture Screenshot (Current / 4 / 8 Directions)</td>
             </tr>
             <tr>
+              <td><span class="shortcut-tag">Cmd+K / Ctrl+K</span></td>
+              <td>Toggle Auto-Rotate Camera</td>
+            </tr>
+            <tr>
               <td><span class="shortcut-tag">Del / Backspace</span></td>
               <td>Delete selected mesh(es) or facet</td>
             </tr>

@@ -9,6 +9,7 @@ import {
   ShaderMaterial,
   Vector2,
   Vector3,
+  Vector4,
 } from '@babylonjs/core';
 import {
   DEFAULT_MATERIAL_VERTEX_SHADER,
@@ -469,6 +470,8 @@ export class ShaderStudioRuntime {
     for (const u of uniforms) {
       if (u.type === 'float') {
         mat.setFloat(u.name, Number(u.value) || 0);
+      } else if (u.type === 'int') {
+        mat.setInt(u.name, Math.round(Number(u.value) || 0));
       } else if (u.type === 'bool') {
         mat.setFloat(u.name, u.value ? 1.0 : 0.0);
       } else if (u.type === 'color') {
@@ -481,6 +484,16 @@ export class ShaderStudioRuntime {
           u.name,
           new Vector3(Number(u.value[0]) || 0, Number(u.value[1]) || 0, Number(u.value[2]) || 0)
         );
+      } else if (u.type === 'vec4' && Array.isArray(u.value)) {
+        mat.setVector4(
+          u.name,
+          new Vector4(
+            Number(u.value[0]) || 0,
+            Number(u.value[1]) || 0,
+            Number(u.value[2]) || 0,
+            Number(u.value[3]) || 0
+          )
+        );
       }
     }
   }
@@ -489,6 +502,8 @@ export class ShaderStudioRuntime {
     for (const u of uniforms) {
       if (u.type === 'float') {
         effect.setFloat(u.name, Number(u.value) || 0);
+      } else if (u.type === 'int') {
+        effect.setInt(u.name, Math.round(Number(u.value) || 0));
       } else if (u.type === 'bool') {
         effect.setFloat(u.name, u.value ? 1.0 : 0.0);
       } else if (u.type === 'color') {
@@ -500,6 +515,16 @@ export class ShaderStudioRuntime {
         effect.setVector3(
           u.name,
           new Vector3(Number(u.value[0]) || 0, Number(u.value[1]) || 0, Number(u.value[2]) || 0)
+        );
+      } else if (u.type === 'vec4' && Array.isArray(u.value)) {
+        effect.setVector4(
+          u.name,
+          new Vector4(
+            Number(u.value[0]) || 0,
+            Number(u.value[1]) || 0,
+            Number(u.value[2]) || 0,
+            Number(u.value[3]) || 0
+          )
         );
       }
     }
@@ -697,6 +722,8 @@ void main(void) {
       setUniform(u.name, (loc) => {
         if (u.type === 'float') {
           gl.uniform1f(loc, Number(u.value) || 0);
+        } else if (u.type === 'int') {
+          gl.uniform1i(loc, Math.round(Number(u.value) || 0));
         } else if (u.type === 'bool') {
           gl.uniform1f(loc, u.value ? 1.0 : 0.0);
         } else if (u.type === 'color') {
@@ -706,6 +733,14 @@ void main(void) {
           gl.uniform2f(loc, Number(u.value[0]) || 0, Number(u.value[1]) || 0);
         } else if (u.type === 'vec3' && Array.isArray(u.value)) {
           gl.uniform3f(loc, Number(u.value[0]) || 0, Number(u.value[1]) || 0, Number(u.value[2]) || 0);
+        } else if (u.type === 'vec4' && Array.isArray(u.value)) {
+          gl.uniform4f(
+            loc,
+            Number(u.value[0]) || 0,
+            Number(u.value[1]) || 0,
+            Number(u.value[2]) || 0,
+            Number(u.value[3]) || 0
+          );
         }
       });
     }

@@ -220,7 +220,8 @@ describe('Collada (.dae) Pre-Stage Conversion & Import Integration Tests', () =>
 
     expect(oldBox.isDisposed()).toBe(true);
     expect(service.currentFilename).toBe('prop_shield.dae');
-    expect(service.exportParams.filename).toBe('prop_shield_edited');
+    expect(service.exportParams.filename).toBe('prop_shield');
+    expect(service.getSceneName()).toBe('prop_shield');
     expect(onModelLoaded).toHaveBeenCalledWith('prop_shield.dae');
 
     const geoMeshes = service.importedMeshes.filter((m) => m instanceof Mesh && m.getTotalVertices() > 0);

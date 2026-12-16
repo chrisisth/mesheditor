@@ -265,6 +265,110 @@ mesh-editor {
   margin-left: auto;
 }
 
+/* Inline Editable Document / Scene Name */
+.toolbar-doc-title {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 240px;
+  margin-left: auto;
+  flex-shrink: 1;
+}
+
+.toolbar-doc-display {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  max-width: 100%;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: text;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.toolbar-doc-display:hover,
+.toolbar-doc-display:focus-visible {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: var(--border-color);
+  outline: none;
+}
+
+.toolbar-doc-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.toolbar-doc-icon .app-icon {
+  width: 13px;
+  height: 13px;
+}
+
+.toolbar-doc-dirty {
+  display: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-active, #58a6ff);
+  box-shadow: 0 0 6px rgba(88, 166, 255, 0.7);
+  flex-shrink: 0;
+}
+
+.toolbar-doc-title.is-dirty .toolbar-doc-dirty {
+  display: inline-block;
+}
+
+.toolbar-doc-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 170px;
+}
+
+.toolbar-doc-edit-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-secondary);
+  opacity: 0.35;
+  flex-shrink: 0;
+  transition: opacity 0.15s ease;
+}
+
+.toolbar-doc-edit-icon .app-icon {
+  width: 11px;
+  height: 11px;
+}
+
+.toolbar-doc-display:hover .toolbar-doc-edit-icon,
+.toolbar-doc-display:focus-visible .toolbar-doc-edit-icon {
+  opacity: 0.9;
+}
+
+.toolbar-doc-input {
+  height: 28px;
+  width: 190px;
+  max-width: 100%;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--accent-color, #58a6ff);
+  background: rgba(13, 17, 23, 0.92);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.22);
+}
+
 /* Segmented Button Groups */
 .btn-group {
   display: inline-flex;
@@ -432,6 +536,16 @@ mesh-editor {
   }
   #top-toolbar .toolbar-divider {
     margin: 0 1px;
+  }
+  #top-toolbar .toolbar-doc-title {
+    max-width: 120px;
+  }
+  #top-toolbar .toolbar-doc-icon,
+  #top-toolbar .toolbar-doc-edit-icon {
+    display: none;
+  }
+  #top-toolbar .toolbar-doc-input {
+    width: 110px;
   }
 }
 
@@ -11605,7 +11719,140 @@ dialog#helpTourPopover.help-tour-popover:is(:popover-open, .\:popover-open, .is-
 .shader-uniform-row {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
+}
+
+.shader-uniform-scalar-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.shader-uniform-scalar-wrap input[type='range'] {
+  flex: 1;
+  min-width: 0;
+}
+
+.shader-uniform-num-input {
+  width: 64px;
+  height: 24px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #161b22;
+  color: #e6edf3;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  text-align: right;
+}
+
+.shader-uniform-num-input:focus {
+  outline: none;
+  border-color: #58a6ff;
+}
+
+.shader-uniform-vec-grid {
+  display: grid;
+  gap: 4px;
+}
+
+.shader-uniform-vec-grid.cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.shader-uniform-vec-grid.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.shader-uniform-vec-grid.cols-4 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.shader-uniform-vec-cell {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  background: #161b22;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 4px;
+  padding: 0 4px;
+  height: 24px;
+}
+
+.shader-uniform-vec-cell:focus-within {
+  border-color: #58a6ff;
+}
+
+.shader-uniform-axis {
+  font-size: 10px;
+  font-weight: 700;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.shader-uniform-axis.axis-x {
+  color: #f85149;
+}
+
+.shader-uniform-axis.axis-y {
+  color: #3fb950;
+}
+
+.shader-uniform-axis.axis-z {
+  color: #58a6ff;
+}
+
+.shader-uniform-axis.axis-w {
+  color: #d2a8ff;
+}
+
+.shader-uniform-vec-input {
+  width: 100%;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: #e6edf3;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  padding: 0;
+  text-align: right;
+}
+
+.shader-uniform-vec-input:focus {
+  outline: none;
+}
+
+.shader-uniform-snap-btn {
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #21262d;
+  color: #8b949e;
+  font-size: 9.5px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.shader-uniform-snap-btn:hover {
+  color: #e6edf3;
+  border-color: #58a6ff;
+  background: rgba(31, 111, 235, 0.22);
+}
+
+.shader-uniform-bool-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  cursor: pointer;
 }
 
 .shader-studio-bake-card {

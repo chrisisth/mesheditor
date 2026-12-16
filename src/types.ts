@@ -91,6 +91,7 @@ export interface MeshEditorServiceEvents {
   onSelectionChanged?: (nodes: TransformNode[], activeMesh: Mesh | null, subMeshId: number | null) => void;
   onSceneModified?: () => void;
   onHistoryChanged?: (canUndo: boolean, canRedo: boolean) => void;
+  onDocumentStateChanged?: (sceneName: string, isDirty: boolean) => void;
   onStatusChanged?: (text: string, isBusy?: boolean) => void;
   onToast?: (message: string, type: 'info' | 'success' | 'warning' | 'error') => void;
   onModelLoaded?: (filename: string) => void;
@@ -102,6 +103,7 @@ export interface MeshEditorServiceEvents {
   onFacetEditorStateChanged?: (active: boolean) => void;
   onAnimationsLoaded?: (names: string[], currentGroup: AnimationGroup | null) => void;
   onAnimProgress?: (currentFrame: number) => void;
+  onViewportRotationChanged?: (active: boolean) => void;
   onExportModel?: (blob: Blob, filename: string, format: ExportOptions['format']) => Promise<boolean> | boolean;
 }
 
