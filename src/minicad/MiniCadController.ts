@@ -1169,10 +1169,10 @@ export class MiniCadController {
     mutator: (recipe: MiniCadRecipe) => void
   ): Mesh {
     const existing = getMiniCadRecipe(mesh);
-    const beforeSnapshot = existing
+    const beforeSnapshot: MiniCadRecipe | null = existing
       ? JSON.parse(JSON.stringify(existing))
       : null;
-    const beforeVertexData = !existing ? VertexData.ExtractFromMesh(mesh, true) : null;
+    const beforeVertexData = VertexData.ExtractFromMesh(mesh, true);
     const beforePos = mesh.position.clone();
     const beforeScale = mesh.scaling.clone();
 
@@ -1202,27 +1202,38 @@ export class MiniCadController {
     mesh.refreshBoundingInfo();
 
     const afterSnapshot: MiniCadRecipe = JSON.parse(JSON.stringify(workingRecipe));
+    const afterVertexData = VertexData.ExtractFromMesh(mesh, true);
     const afterPos = mesh.position.clone();
 
     this.service.recordAction({
       name: actionLabel,
       undo: () => {
         if (mesh.isDisposed()) return;
-        if (beforeSnapshot) {
-          buildMeshFromMiniCadRecipe(mesh.name, beforeSnapshot, this.service.scene, mesh);
-        } else if (beforeVertexData) {
-          beforeVertexData.applyToMesh(mesh, true);
-          mesh.scaling.copyFrom(beforeScale);
-          if (mesh.metadata) delete mesh.metadata.miniCadRecipe;
-        }
+        beforeVertexData.applyToMesh(mesh, true);
+        mesh.scaling.copyFrom(beforeScale);
         mesh.position.copyFrom(beforePos);
+        if (beforeSnapshot) {
+          mesh.metadata = {
+            ...(mesh.metadata || {}),
+            miniCadRecipe: JSON.parse(JSON.stringify(beforeSnapshot)),
+          };
+        } else if (mesh.metadata) {
+          delete mesh.metadata.miniCadRecipe;
+        }
+        mesh.refreshBoundingInfo();
         mesh.computeWorldMatrix(true);
         this.refreshGuidesAndHud();
       },
       redo: () => {
         if (mesh.isDisposed()) return;
-        buildMeshFromMiniCadRecipe(mesh.name, afterSnapshot, this.service.scene, mesh);
+        afterVertexData.applyToMesh(mesh, true);
+        mesh.scaling.set(1, 1, 1);
         mesh.position.copyFrom(afterPos);
+        mesh.metadata = {
+          ...(mesh.metadata || {}),
+          miniCadRecipe: JSON.parse(JSON.stringify(afterSnapshot)),
+        };
+        mesh.refreshBoundingInfo();
         mesh.computeWorldMatrix(true);
         this.refreshGuidesAndHud();
       },
