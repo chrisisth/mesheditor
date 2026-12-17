@@ -856,11 +856,11 @@ describe('MeshEditorApp, PluginManager & HostAppAdapter Integration Tests', () =
     const toolbarChildren = Array.from(container.querySelector('#top-toolbar')!.children);
     expect(toolbarChildren[toolbarChildren.length - 1]).toBe(panelGroup);
 
-    // 2. Verify Scene & Environment only contains Background, Ambient Light, Sun Light
+    // 2. Verify Scene & Environment contains Bg Mode, Background, Gradient Color 2, Ambient Light, Sun Light
     const sceneContainer = container.querySelector('#gui-scene-container') as HTMLElement | null;
     expect(sceneContainer).not.toBeNull();
     const sceneLabels = Array.from(sceneContainer!.querySelectorAll('.property-name')).map((el) => el.textContent?.trim());
-    expect(sceneLabels).toEqual(['Background', 'Ambient Light', 'Sun Light']);
+    expect(sceneLabels).toEqual(['Bg Mode', 'Background', 'Gradient Color 2', 'Ambient Light', 'Sun Light']);
 
     // 3. Open and close Settings dialog
     const settingsModal = container.querySelector('#settingsModal') as HTMLDialogElement | null;
