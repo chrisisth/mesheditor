@@ -697,22 +697,90 @@ Import and embed `<mesh-editor>` anywhere in your HTML application:
 
 #### Custom Element Attributes & Properties
 
-| Attribute           | Type                         | Default      | Description                                                                               |
-| :------------------ | :--------------------------- | :----------- | :---------------------------------------------------------------------------------------- |
-| `src`               | `string`                     | `""`         | URL of a `.glb`, `.gltf`, `.obj`, or `.stl` model to load automatically on startup        |
-| `layout`            | `"floating" \| "stackpanel"` | `"floating"` | UI layout mode: floating draggable windows or dockable right sidebar stackpanel           |
-| `grid`              | `"true" \| "false"`          | `"true"`     | Controls visibility of the 3D ground reference grid                                       |
-| `save-button-label` | `string`                     | `""`         | When set, renders a primary Save button in the top toolbar with this label                |
-| `suppress-download` | `boolean`                    | `false`      | When true, suppresses automatic browser file downloads and dispatches `model-saved` event |
+| Attribute               | Type                                   | Default     | Description                                                                                                      |
+| :---------------------- | :------------------------------------- | :---------- | :--------------------------------------------------------------------------------------------------------------- |
+| `src`                   | `string`                               | `""`        | URL of a `.glb`, `.gltf`, `.obj`, or `.stl` model to load automatically on startup                               |
+| `layout`                | `"floating" \| "stackpanel" \| "dock"` | `"dock"`    | UI layout mode: floating draggable windows, vertical right sidebar stackpanel, or compact dock icon bar          |
+| `grid`                  | `"true" \| "false"`                    | `"true"`    | Controls visibility of the 3D ground reference grid                                                              |
+| `clear-color`           | `string` (hex)                         | `"#141820"` | 3D scene background color (solid fill, or top / center color when a gradient mode is active)                     |
+| `clear-color-secondary` | `string` (hex)                         | `"#263248"` | Secondary 3D scene gradient color (bottom for `linear`, outer edge for `radial`)                                 |
+| `scene-bg-mode`         | `"solid" \| "linear" \| "radial"`      | `"solid"`   | 3D viewport background style: solid color, vertical linear gradient, or radial studio vignette                   |
+| `theme-bg`              | `string` (hex)                         | `"#0b0e14"` | Base GUI background color (panels, headers, inputs, and borders derive automatically; 3D canvas is unaffected)   |
+| `theme-text`            | `string` (hex)                         | `"#f0f6fc"` | Primary GUI text color (secondary/muted text and border contrast derive automatically)                           |
+| `theme-accent`          | `string` (hex)                         | `"#2f81f7"` | Primary GUI accent color for active buttons, highlights, focus rings, and interactive states                     |
+| `theme-accent-text`     | `string` (hex)                         | _auto_      | Optional accent text color for accent headings, badges, and links (auto-derived from accent + text when omitted) |
+| `ai-config`             | `string` (JSON)                        | `""`        | JSON-encoded `Partial<AIAgentEndpointConfig>` enforced over `localStorage`, user edits, and resets               |
+| `ai-protocol`           | `AIAgentProtocol`                      | `""`        | Host-enforced AI protocol (`"openai"`, `"anthropic"`, `"gemini"`, `"responses"`, `"ollama"`, etc.)               |
+| `ai-base-url`           | `string`                               | `""`        | Host-enforced AI API endpoint URL                                                                                |
+| `ai-model`              | `string`                               | `""`        | Host-enforced AI model identifier                                                                                |
+| `ai-api-key`            | `string`                               | `""`        | Host-enforced AI API key (prefer setting via JS property `editor.aiConfig` to avoid exposing keys in HTML DOM)   |
+| `save-button-label`     | `string`                               | `""`        | When set, renders a primary Save button in the top toolbar with this label                                       |
+| `suppress-download`     | `boolean`                              | `false`     | When true, suppresses automatic browser file downloads and dispatches `model-saved` event                        |
 
 #### Programmatic Methods on `<mesh-editor>`
 
 - `editor.openModel(source: File | Blob | string, name?: string): Promise<void>`
 - `editor.importModel(source: File | Blob | string, name?: string): Promise<void>`
 - `editor.exportGLB(filename?: string): Promise<Blob>`
+- `editor.setTheme(theme: MeshEditorUITheme): void` / `editor.getTheme()` / `editor.resetTheme()`
+- `editor.setAIConfig(config: Partial<AIAgentEndpointConfig>, options?: { replace?: boolean }): AIAgentEndpointConfig | null`
+- `editor.getAIConfig(): AIAgentEndpointConfig | null`
+- `editor.clearAIConfigOverrides(): AIAgentEndpointConfig | null`
 - `editor.getScene(): BABYLON.Scene`
 - `editor.getApp(): MeshEditorApp`
 - `editor.getService(): MeshEditorService`
+
+#### UI Theming & 3D Scene Background
+
+Match `<mesh-editor>` to your host application's branding using HTML attributes, pure CSS custom properties, or the JS API (GUI theming does not alter the 3D canvas):
+
+```html
+<!-- HTML attributes for GUI theme + 3D studio vignette backdrop -->
+<mesh-editor
+  theme-bg="#e5e7eb"
+  theme-text="#111827"
+  theme-accent="#7c3aed"
+  theme-accent-text="#5b21b6"
+  scene-bg-mode="radial"
+  clear-color="#1e293b"
+  clear-color-secondary="#090d16"
+></mesh-editor>
+```
+
+```css
+/* Or theme purely via CSS custom properties */
+mesh-editor {
+  --bg-primary: #14111a;
+  --text-primary: #f5f3ff;
+  --accent-color: #a855f7;
+  --accent-text: #c084fc; /* optional; auto-derived if omitted */
+}
+```
+
+#### Host-Enforced AI Configuration
+
+Host applications can inject AI provider settings directly into `<mesh-editor>`. Any field provided via `aiConfig` / `setAIConfig()` / `ai-*` attributes **always takes precedence** over `localStorage`, Settings edits, and *Reset Defaults* — while non-overridden fields remain editable by the user and host secrets (such as `apiKey`) are never written to `localStorage`:
+
+```typescript
+// Recommended: assign via JS property before or after mounting (keeps API keys out of HTML attributes)
+const editor = document.createElement("mesh-editor");
+editor.aiConfig = {
+  protocol: "openai",
+  baseUrl: "https://proxy.my-app.internal/v1",
+  apiKey: "host-managed-token",
+  model: "gpt-5",
+  pipeline: "fast",
+};
+document.body.appendChild(editor);
+
+// Update dynamically at runtime
+editor.setAIConfig({ model: "gpt-5-mini" });
+
+// Remove host overrides and fall back to user/default settings
+editor.clearAIConfigOverrides();
+```
+
+You can also pass `theme` and `aiConfig` directly to `new MeshEditorApp({ container, theme, aiConfig, ... })`.
 
 ---
 

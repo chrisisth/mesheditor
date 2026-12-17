@@ -5,7 +5,7 @@ import { MeshEditorService } from '../MeshEditorService';
 import { MeshEditorPlugin } from '../plugin';
 import { ensureMeshEditorStyles } from '../styles';
 import { getMeshEditorTemplate } from '../template';
-import { ExportOptions, SceneBackgroundMode } from '../types';
+import { AIAgentEndpointConfig, AIAgentProtocol, ExportOptions, SceneBackgroundMode } from '../types';
 
 export interface MeshEditorElementEvents {
   'editor-ready': CustomEvent<{ app: MeshEditorApp; service: MeshEditorService }>;
@@ -52,6 +52,11 @@ export class MeshEditorElement extends HTMLElement {
       'theme-text',
       'theme-accent',
       'theme-accent-text',
+      'ai-config',
+      'ai-protocol',
+      'ai-base-url',
+      'ai-model',
+      'ai-api-key',
     ];
   }
 
@@ -59,6 +64,62 @@ export class MeshEditorElement extends HTMLElement {
   public hostAdapter: HostAppAdapter | null = null;
   public customEngine: any = null;
   private isMounted: boolean = false;
+  private pendingAIConfig: Partial<AIAgentEndpointConfig> | null = null;
+
+  /**
+   * Property setter/getter for passing host-enforced AI configuration directly to `<mesh-editor>`.
+   * Can be assigned before or after the element is connected to the DOM.
+   */
+  public get aiConfig(): Partial<AIAgentEndpointConfig> | null {
+    return this.app ? this.app.getAIConfig() : this.pendingAIConfig;
+  }
+
+  public set aiConfig(config: Partial<AIAgentEndpointConfig> | null | undefined) {
+    if (!config || typeof config !== 'object') {
+      this.pendingAIConfig = null;
+      if (this.app) {
+        this.app.clearAIConfigOverrides();
+      }
+      return;
+    }
+    this.pendingAIConfig = { ...config };
+    if (this.app) {
+      this.app.setAIConfig(this.resolveMergedHostAIConfig() || {}, { replace: true });
+    }
+  }
+
+  private parseAIConfigFromAttributes(): Partial<AIAgentEndpointConfig> {
+    const out: Partial<AIAgentEndpointConfig> = {};
+    const jsonAttr = this.getAttribute('ai-config');
+    if (jsonAttr && jsonAttr.trim()) {
+      try {
+        const parsed = JSON.parse(jsonAttr);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          Object.assign(out, parsed);
+        }
+      } catch (err) {
+        console.warn('[MeshEditorElement] Failed to parse ai-config JSON attribute:', err);
+      }
+    }
+    const protocolAttr = this.getAttribute('ai-protocol')?.trim();
+    if (protocolAttr) out.protocol = protocolAttr as AIAgentProtocol;
+    const baseUrlAttr = this.getAttribute('ai-base-url')?.trim();
+    if (baseUrlAttr) out.baseUrl = baseUrlAttr;
+    const modelAttr = this.getAttribute('ai-model')?.trim();
+    if (modelAttr) out.model = modelAttr;
+    const apiKeyAttr = this.getAttribute('ai-api-key');
+    if (apiKeyAttr !== null) out.apiKey = apiKeyAttr;
+    return out;
+  }
+
+  private resolveMergedHostAIConfig(): Partial<AIAgentEndpointConfig> | undefined {
+    const attrConfig = this.parseAIConfigFromAttributes();
+    const merged: Partial<AIAgentEndpointConfig> = {
+      ...attrConfig,
+      ...(this.pendingAIConfig || {}),
+    };
+    return Object.keys(merged).length > 0 ? merged : undefined;
+  }
 
   public get service(): MeshEditorService | null {
     return this.app ? this.app.service : null;
@@ -118,6 +179,8 @@ export class MeshEditorElement extends HTMLElement {
           }
         : undefined;
 
+    const initialAIConfig = this.resolveMergedHostAIConfig();
+
     this.app = new MeshEditorApp({
       container: appContainer,
       engine: this.customEngine || undefined,
@@ -126,6 +189,7 @@ export class MeshEditorElement extends HTMLElement {
         layoutAttr === 'stackpanel' || layoutAttr === 'floating' || layoutAttr === 'dock' ? layoutAttr : undefined,
       autoLoadUrl: initialModelUrl,
       theme: initialTheme,
+      aiConfig: initialAIConfig,
       events: {
         onSceneModified: () => {
           const meshCount = this.app?.service.importedMeshes.length || 0;
@@ -264,6 +328,19 @@ export class MeshEditorElement extends HTMLElement {
           this.style.removeProperty('--accent-text');
         }
         break;
+      case 'ai-config':
+      case 'ai-protocol':
+      case 'ai-base-url':
+      case 'ai-model':
+      case 'ai-api-key': {
+        const merged = this.resolveMergedHostAIConfig();
+        if (merged) {
+          this.app.setAIConfig(merged, { replace: true });
+        } else {
+          this.app.clearAIConfigOverrides();
+        }
+        break;
+      }
     }
   }
 
@@ -330,6 +407,38 @@ export class MeshEditorElement extends HTMLElement {
    */
   public resetTheme(): void {
     this.app?.resetUITheme({ persist: false });
+  }
+
+  /**
+   * Applies host-enforced AI Agent configuration overrides to the embedded editor.
+   * Overridden fields always take precedence over localStorage and Settings resets.
+   */
+  public setAIConfig(
+    config: Partial<AIAgentEndpointConfig>,
+    options: { replace?: boolean } = {}
+  ): AIAgentEndpointConfig | null {
+    if (options.replace) {
+      this.pendingAIConfig = { ...config };
+    } else {
+      this.pendingAIConfig = { ...(this.pendingAIConfig || {}), ...config };
+    }
+    if (!this.app) return null;
+    return this.app.setAIConfig(this.resolveMergedHostAIConfig() || {}, { replace: true });
+  }
+
+  /**
+   * Returns the active AI Agent configuration (including any host overrides).
+   */
+  public getAIConfig(): AIAgentEndpointConfig | null {
+    return this.app ? this.app.getAIConfig() : null;
+  }
+
+  /**
+   * Clears host-enforced AI configuration overrides and restores persisted/default settings.
+   */
+  public clearAIConfigOverrides(): AIAgentEndpointConfig | null {
+    this.pendingAIConfig = null;
+    return this.app ? this.app.clearAIConfigOverrides() : null;
   }
 
   /* =========================================================================

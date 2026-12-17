@@ -5,6 +5,7 @@ import { MenuItemDefinition, MeshEditorPlugin, PluginManager, ToolbarButtonDefin
 import { ensureMeshEditorStyles } from './styles';
 import { getMeshEditorTemplate } from './template';
 import {
+  AIAgentEndpointConfig,
   MeshEditorServiceEvents,
   PrimitiveShape,
   ScreenshotMode,
@@ -103,6 +104,12 @@ export interface MeshEditorAppOptions {
    * Takes precedence over localStorage without overwriting saved user preferences.
    */
   theme?: MeshEditorUITheme;
+
+  /**
+   * Optional host-enforced AI Agent configuration overrides.
+   * Any field supplied here always takes precedence over localStorage and Settings resets.
+   */
+  aiConfig?: Partial<AIAgentEndpointConfig>;
 }
 
 export class MeshEditorApp {
@@ -472,6 +479,10 @@ export class MeshEditorApp {
 
     if (options.theme) {
       this.setUITheme(options.theme, { persist: false });
+    }
+
+    if (options.aiConfig) {
+      this.service.aiAgent.setHostConfigOverrides(options.aiConfig, { replace: true });
     }
 
     this.initGUI();
@@ -1314,6 +1325,41 @@ export class MeshEditorApp {
    */
   public resetUITheme(options: { persist?: boolean } = {}): void {
     this.settingsUI.resetUITheme(options);
+  }
+
+  /**
+   * Applies host-enforced AI configuration overrides.
+   * Any field supplied here always takes precedence over localStorage and Settings resets.
+   */
+  public setAIConfig(
+    config: Partial<AIAgentEndpointConfig>,
+    options: { replace?: boolean } = {}
+  ): AIAgentEndpointConfig {
+    const next = this.service.aiAgent.setHostConfigOverrides(config, options);
+    this.settingsUI.syncAISettingsControlsUI?.();
+    this.refreshAIEndpointBadge();
+    this.renderAISkills();
+    this.renderAIToolSet();
+    return next;
+  }
+
+  /**
+   * Returns the active AI Agent configuration (including any host overrides).
+   */
+  public getAIConfig(): AIAgentEndpointConfig {
+    return this.service.aiAgent.getConfig();
+  }
+
+  /**
+   * Clears host-enforced AI configuration overrides and restores persisted/default settings.
+   */
+  public clearAIConfigOverrides(): AIAgentEndpointConfig {
+    const next = this.service.aiAgent.clearHostConfigOverrides();
+    this.settingsUI.syncAISettingsControlsUI?.();
+    this.refreshAIEndpointBadge();
+    this.renderAISkills();
+    this.renderAIToolSet();
+    return next;
   }
 
   /**

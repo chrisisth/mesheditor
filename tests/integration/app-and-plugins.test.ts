@@ -1988,4 +1988,81 @@ describe('MeshEditorApp, PluginManager & HostAppAdapter Integration Tests', () =
     expect(app.service.backgroundGradientLayer).toBeNull();
     expect(solidBadge.hidden).toBe(false);
   });
+
+  it('enforces host AI config passed to <mesh-editor> over localStorage, user edits, and resets', () => {
+    // Pre-populate localStorage with a user-saved AI config
+    localStorage.setItem(
+      'mesheditor_ai_agent_config',
+      JSON.stringify({
+        protocol: 'openai',
+        baseUrl: 'https://user-saved.example.com/v1',
+        apiKey: 'user-saved-key',
+        model: 'user-saved-model',
+        maxIterations: 4,
+      })
+    );
+
+    registerMeshEditorElement();
+    const wc = document.createElement('mesh-editor') as MeshEditorElement;
+    wc.customEngine = new NullEngine();
+    // Pass host AI config via property before mounting (as well as attribute)
+    wc.setAttribute('ai-protocol', 'openai');
+    wc.aiConfig = {
+      baseUrl: 'https://host-proxy.internal/v1',
+      apiKey: 'host-secret-key',
+      model: 'host-managed-model',
+    };
+    document.body.appendChild(wc);
+
+    try {
+      const cfg = wc.getAIConfig()!;
+      expect(cfg.baseUrl).toBe('https://host-proxy.internal/v1');
+      expect(cfg.apiKey).toBe('host-secret-key');
+      expect(cfg.model).toBe('host-managed-model');
+      // Non-overridden setting still comes from localStorage
+      expect(cfg.maxIterations).toBe(4);
+
+      // Settings DOM reflects host-enforced values
+      const endpointInput = wc.querySelector('#aiEndpointUrlInput') as HTMLInputElement;
+      const apiKeyInput = wc.querySelector('#aiApiKeyInput') as HTMLInputElement;
+      expect(endpointInput.value).toBe('https://host-proxy.internal/v1');
+      expect(apiKeyInput.value).toBe('host-secret-key');
+
+      // Attempting to overwrite overridden values via saveConfig or UI keeps host values pinned,
+      // while non-overridden fields (e.g. maxIterations) can still be updated
+      wc.service!.aiAgent.saveConfig({
+        baseUrl: 'https://attempted-override.example.com/v1',
+        model: 'attempted-model',
+        maxIterations: 9,
+      });
+      const afterSave = wc.getAIConfig()!;
+      expect(afterSave.baseUrl).toBe('https://host-proxy.internal/v1');
+      expect(afterSave.model).toBe('host-managed-model');
+      expect(afterSave.maxIterations).toBe(9);
+
+      // Host secret is NOT leaked into localStorage
+      const persisted = JSON.parse(localStorage.getItem('mesheditor_ai_agent_config') || '{}');
+      expect(persisted.apiKey).toBe('user-saved-key');
+      expect(persisted.baseUrl).toBe('https://user-saved.example.com/v1');
+      expect(persisted.maxIterations).toBe(9);
+
+      // Resetting AI settings to defaults STILL preserves host-enforced values
+      wc.app!.settingsUI.switchSettingsTab('ai');
+      wc.app!.settingsUI.resetSettingsToDefaults();
+      const afterReset = wc.getAIConfig()!;
+      expect(afterReset.baseUrl).toBe('https://host-proxy.internal/v1');
+      expect(afterReset.apiKey).toBe('host-secret-key');
+      expect(afterReset.model).toBe('host-managed-model');
+
+      // Updating host AI config dynamically via setAIConfig / ai-config attribute takes effect immediately
+      wc.setAIConfig({ model: 'host-model-v2' });
+      expect(wc.getAIConfig()?.model).toBe('host-model-v2');
+
+      // Clearing overrides restores persisted/default settings
+      wc.clearAIConfigOverrides();
+      expect(wc.getAIConfig()?.baseUrl).not.toBe('https://host-proxy.internal/v1');
+    } finally {
+      wc.remove();
+    }
+  });
 });

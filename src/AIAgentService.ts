@@ -281,6 +281,7 @@ import { BUILT_IN_AGENT_SKILLS, discoverSkills, parseSkillMarkdown } from './bui
 export class AIAgentService {
   public service: MeshEditorService;
   public config: AIAgentEndpointConfig;
+  private hostConfigOverrides: Partial<AIAgentEndpointConfig> = {};
   public skills: AIAgentSkillDefinition[];
   public chatHistory: AIAgentChatMessage[] = [];
   public toolRegistry: ToolRegistry;
@@ -620,6 +621,140 @@ export class AIAgentService {
     }
   }
 
+  private mergeConfigWithOverrides(
+    base: AIAgentEndpointConfig,
+    patch: Partial<AIAgentEndpointConfig>
+  ): AIAgentEndpointConfig {
+    const mergedBaseUrl = patch.baseUrl !== undefined ? patch.baseUrl : base.baseUrl;
+    const mergedProtocol = resolveProtocol(patch.protocol !== undefined ? patch : base);
+    const mergedModel =
+      patch.model !== undefined
+        ? this.normalizeModelName(patch.model, mergedBaseUrl)
+        : this.normalizeModelName(base.model, mergedBaseUrl);
+
+    const mergedProviders = patch.neural3DProviders
+      ? normalizeNeural3DProviders({
+          ...(base.neural3DProviders || createDefaultNeural3DProviders()),
+          ...patch.neural3DProviders,
+        })
+      : normalizeNeural3DProviders(base.neural3DProviders);
+
+    const mergedImageProviders = patch.imageGeneratorProviders
+      ? normalizeImageGeneratorProviders({
+          ...(base.imageGeneratorProviders || createDefaultImageGeneratorProviders()),
+          ...patch.imageGeneratorProviders,
+        })
+      : normalizeImageGeneratorProviders(base.imageGeneratorProviders);
+
+    const mergedSkillStates: Record<string, boolean> = {
+      ...(base.skillStates || {}),
+      ...(patch.skillStates || {}),
+    };
+
+    const mergedToolStates: Record<string, boolean> | undefined =
+      base.toolStates || patch.toolStates
+        ? {
+            ...(base.toolStates || {}),
+            ...(patch.toolStates || {}),
+          }
+        : undefined;
+
+    return {
+      ...base,
+      ...patch,
+      protocol: mergedProtocol,
+      baseUrl: mergedBaseUrl,
+      model: mergedModel,
+      neural3DProviders: mergedProviders,
+      imageGeneratorProviders: mergedImageProviders,
+      skillStates: mergedSkillStates,
+      ...(mergedToolStates ? { toolStates: mergedToolStates } : {}),
+    };
+  }
+
+  private syncExternalImageGeneratorFromConfig(changed?: Partial<AIAgentEndpointConfig>): void {
+    if (!this.service?.externalImageGenerator) return;
+    if (changed?.imageGeneratorActiveBackend || this.hostConfigOverrides.imageGeneratorActiveBackend) {
+      const backend =
+        this.config.imageGeneratorActiveBackend ||
+        changed?.imageGeneratorActiveBackend ||
+        'pollinations';
+      this.service.externalImageGenerator.setActiveBackend(
+        this.config.imageGeneratorEnabled ? (backend as any) : 'procedural'
+      );
+    } else if (
+      changed?.imageGeneratorEnabled !== undefined ||
+      this.hostConfigOverrides.imageGeneratorEnabled !== undefined
+    ) {
+      this.service.externalImageGenerator.setActiveBackend(
+        this.config.imageGeneratorEnabled
+          ? (this.config.imageGeneratorActiveBackend as any) || 'pollinations'
+          : 'procedural'
+      );
+    }
+    const providers = this.config.imageGeneratorProviders;
+    if (providers && (changed?.imageGeneratorProviders || this.hostConfigOverrides.imageGeneratorProviders)) {
+      for (const [id, prov] of Object.entries(providers)) {
+        this.service.externalImageGenerator.updateProvider(id as any, prov);
+      }
+    }
+  }
+
+  public getHostConfigOverrides(): Partial<AIAgentEndpointConfig> {
+    return { ...this.hostConfigOverrides };
+  }
+
+  public setHostConfigOverrides(
+    overrides: Partial<AIAgentEndpointConfig>,
+    options: { replace?: boolean } = {}
+  ): AIAgentEndpointConfig {
+    const cleaned: Partial<AIAgentEndpointConfig> = {};
+    for (const [key, value] of Object.entries(overrides || {})) {
+      if (value !== undefined) {
+        (cleaned as any)[key] = value;
+      }
+    }
+
+    if (options.replace) {
+      this.hostConfigOverrides = cleaned;
+      const saved = this.loadSavedConfig();
+      const base = this.mergeConfigWithOverrides(DEFAULT_AI_AGENT_CONFIG, saved);
+      this.config = this.mergeConfigWithOverrides(base, this.hostConfigOverrides);
+    } else {
+      this.hostConfigOverrides = {
+        ...this.hostConfigOverrides,
+        ...cleaned,
+      };
+      this.config = this.mergeConfigWithOverrides(this.config, this.hostConfigOverrides);
+    }
+
+    if (
+      cleaned.imageGeneratorActiveBackend !== undefined ||
+      cleaned.imageGeneratorEnabled !== undefined ||
+      cleaned.imageGeneratorProviders !== undefined
+    ) {
+      this.hasSavedImageGeneratorConfig = true;
+    }
+
+    if (cleaned.pipeline !== undefined) {
+      this.clearSessionPipelineOverride();
+    }
+    if (cleaned.skillStates) {
+      this.applySavedSkillStates();
+    }
+    this.syncExternalImageGeneratorFromConfig(cleaned);
+    return this.getConfig();
+  }
+
+  public clearHostConfigOverrides(): AIAgentEndpointConfig {
+    this.hostConfigOverrides = {};
+    const saved = this.loadSavedConfig();
+    this.config = this.mergeConfigWithOverrides(DEFAULT_AI_AGENT_CONFIG, saved);
+    this.applySavedSkillStates();
+    this.syncExternalImageGeneratorFromConfig(this.config);
+    return this.getConfig();
+  }
+
   public saveConfig(newConfig: Partial<AIAgentEndpointConfig>): AIAgentEndpointConfig {
     if (
       newConfig.imageGeneratorActiveBackend !== undefined ||
@@ -629,78 +764,38 @@ export class AIAgentService {
       this.hasSavedImageGeneratorConfig = true;
     }
 
-    const mergedBaseUrl = newConfig.baseUrl !== undefined ? newConfig.baseUrl : this.config.baseUrl;
-    const mergedProtocol = resolveProtocol(
-      newConfig.protocol !== undefined ? newConfig : this.config
-    );
-    const mergedModel =
-      newConfig.model !== undefined
-        ? this.normalizeModelName(newConfig.model, mergedBaseUrl)
-        : this.normalizeModelName(this.config.model, mergedBaseUrl);
-
-    const mergedProviders = newConfig.neural3DProviders
-      ? normalizeNeural3DProviders({
-          ...(this.config.neural3DProviders || createDefaultNeural3DProviders()),
-          ...newConfig.neural3DProviders,
-        })
-      : normalizeNeural3DProviders(this.config.neural3DProviders);
-
-    const mergedImageProviders = newConfig.imageGeneratorProviders
-      ? normalizeImageGeneratorProviders({
-          ...(this.config.imageGeneratorProviders || createDefaultImageGeneratorProviders()),
-          ...newConfig.imageGeneratorProviders,
-        })
-      : normalizeImageGeneratorProviders(this.config.imageGeneratorProviders);
-
-    const mergedSkillStates: Record<string, boolean> = {
-      ...(this.config.skillStates || {}),
-      ...(newConfig.skillStates || {}),
-    };
-
-    this.config = {
-      ...this.config,
-      ...newConfig,
-      protocol: mergedProtocol,
-      baseUrl: mergedBaseUrl,
-      model: mergedModel,
-      neural3DProviders: mergedProviders,
-      imageGeneratorProviders: mergedImageProviders,
-      skillStates: mergedSkillStates,
-    };
+    const userMerged = this.mergeConfigWithOverrides(this.config, newConfig);
+    const hasOverrides = Object.keys(this.hostConfigOverrides).length > 0;
+    this.config = hasOverrides
+      ? this.mergeConfigWithOverrides(userMerged, this.hostConfigOverrides)
+      : userMerged;
 
     if (newConfig.pipeline !== undefined) {
       this.clearSessionPipelineOverride();
     }
 
-    if (newConfig.skillStates) {
+    if (newConfig.skillStates || this.hostConfigOverrides.skillStates) {
       this.applySavedSkillStates();
     }
 
     // Keep externalImageGenerator service synchronized with active backend if specified
-    if (this.service?.externalImageGenerator) {
-      if (newConfig.imageGeneratorActiveBackend) {
-        this.service.externalImageGenerator.setActiveBackend(
-          this.config.imageGeneratorEnabled
-            ? (newConfig.imageGeneratorActiveBackend as any)
-            : 'procedural'
-        );
-      } else if (newConfig.imageGeneratorEnabled !== undefined) {
-        this.service.externalImageGenerator.setActiveBackend(
-          newConfig.imageGeneratorEnabled
-            ? (this.config.imageGeneratorActiveBackend as any) || 'pollinations'
-            : 'procedural'
-        );
-      }
-      if (newConfig.imageGeneratorProviders) {
-        for (const [id, prov] of Object.entries(mergedImageProviders)) {
-          this.service.externalImageGenerator.updateProvider(id as any, prov);
-        }
-      }
-    }
+    this.syncExternalImageGeneratorFromConfig(newConfig);
 
     if (typeof localStorage !== 'undefined') {
       try {
-        localStorage.setItem(AI_AGENT_STORAGE_KEY, JSON.stringify(this.config));
+        let toPersist: AIAgentEndpointConfig = userMerged;
+        if (hasOverrides) {
+          const prevSaved = this.loadSavedConfig();
+          toPersist = { ...userMerged };
+          for (const key of Object.keys(this.hostConfigOverrides) as (keyof AIAgentEndpointConfig)[]) {
+            if (prevSaved[key] !== undefined) {
+              (toPersist as any)[key] = prevSaved[key];
+            } else {
+              delete (toPersist as any)[key];
+            }
+          }
+        }
+        localStorage.setItem(AI_AGENT_STORAGE_KEY, JSON.stringify(toPersist));
       } catch (e) {
         console.warn('[AIAgentService] Failed to persist config to localStorage:', e);
       }

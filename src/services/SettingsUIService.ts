@@ -1453,7 +1453,11 @@ export class SettingsUIService {
       const val = endpointInput.value.trim() || DEFAULT_AI_AGENT_CONFIG.baseUrl;
       endpointInput.value = val;
       this.app.service.aiAgent.saveConfig({ baseUrl: val });
-      syncProtocolAndPresetUI();
+      if (this.app.service.aiAgent.getHostConfigOverrides().baseUrl !== undefined) {
+        this.syncAISettingsControlsUI?.();
+      } else {
+        syncProtocolAndPresetUI();
+      }
       this.app.refreshAIEndpointBadge();
     });
 
@@ -1463,6 +1467,9 @@ export class SettingsUIService {
     });
     apiKeyInput?.addEventListener('change', () => {
       this.app.service.aiAgent.saveConfig({ apiKey: apiKeyInput.value.trim() });
+      if (this.app.service.aiAgent.getHostConfigOverrides().apiKey !== undefined) {
+        this.syncAISettingsControlsUI?.();
+      }
       this.app.refreshAIEndpointBadge();
     });
 
@@ -1478,6 +1485,9 @@ export class SettingsUIService {
     modelSelect?.addEventListener('change', () => {
       if (modelInput) modelInput.value = modelSelect.value;
       this.app.service.aiAgent.saveConfig({ model: modelSelect.value });
+      if (this.app.service.aiAgent.getHostConfigOverrides().model !== undefined) {
+        this.syncAISettingsControlsUI?.();
+      }
       this.app.refreshAIEndpointBadge();
     });
 
@@ -1493,6 +1503,9 @@ export class SettingsUIService {
       modelInput.value = val;
       populateModelSelect([val], val);
       this.app.service.aiAgent.saveConfig({ model: val });
+      if (this.app.service.aiAgent.getHostConfigOverrides().model !== undefined) {
+        this.syncAISettingsControlsUI?.();
+      }
       this.app.refreshAIEndpointBadge();
     });
 
