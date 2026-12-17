@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Developer Docs, Web Component &amp; Plugin SDK — Mesh Editor</title>
+  <meta name="description" content="Complete developer documentation for Mesh Editor: embed the <mesh-editor> Web Component, use the TypeScript SDK and Plugin API, write custom Editor Tools, Actions, and AI-callable tools in your fork, and run tests.">
+  <link rel="canonical" href="https://peer2p.github.io/mesheditor/docs.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Mesh Editor">
+  <meta property="og:url" content="https://peer2p.github.io/mesheditor/docs.html">
+  <meta property="og:title" content="Developer Docs, Web Component &amp; Plugin SDK — Mesh Editor">
+  <meta property="og:description" content="Complete developer documentation for Mesh Editor: embed the <mesh-editor> Web Component, use the TypeScript SDK and Plugin API, write custom Editor Tools, Actions, and AI-callable tools in your fork.">
+  <meta property="og:image" content="https://peer2p.github.io/mesheditor/cover.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Developer Docs, Web Component &amp; Plugin SDK — Mesh Editor">
+  <meta name="twitter:description" content="Embed <mesh-editor>, use the Plugin API, and author custom Editor Tools, Actions, and AI tools in your fork.">
+  <meta name="twitter:image" content="https://peer2p.github.io/mesheditor/cover.jpg">
+  <link rel="icon" type="image/svg+xml" href="app-icon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- =========================================================================
+       NAVIGATION BAR
+       ========================================================================= -->
+  <header class="site-header">
+    <div class="container nav-container">
+      <a href="index.html" class="brand">
+        <img src="app-icon.svg" alt="Mesh Editor Logo" class="brand-icon">
+        <span>Mesh Editor</span>
+      </a>
+
+      <nav aria-label="Primary navigation">
+        <ul class="nav-links">
+          <li><a href="index.html" class="nav-link">Overview</a></li>
+          <li><a href="features.html" class="nav-link">Studio &amp; Formats</a></li>
+          <li><a href="ai-mcp.html" class="nav-link">AI &amp; MCP</a></li>
+          <li><a href="deploy.html" class="nav-link">Deploy</a></li>
+          <li><a href="docs.html" class="nav-link active" aria-current="page">Docs</a></li>
+          <li><a href="roadmap.html" class="nav-link">Roadmap</a></li>
+        </ul>
+      </nav>
+
+      <div class="nav-actions">
+        <a href="https://github.com/peer2p/mesheditor" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-nav btn-nav-hide-sm">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"></path><path d="M9 18c-4.51 2-5-2-7-2"></path></svg>
+          <span>GitHub</span>
+        </a>
+        <a href="./app.html" class="btn btn-primary btn-nav">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+          <span>Launch Editor</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-hero">
+      <div class="container">
+        <div class="page-breadcrumb">
+          <a href="index.html">Home</a>
+          <span>/</span>
+          <span>Developer Docs</span>
+        </div>
+        <h1 class="page-hero-title">Developer <span class="text-gradient">Documentation</span></h1>
+        <p class="page-hero-desc">
+          Everything you need to embed <code>&lt;mesh-editor&gt;</code> in your web app, theme and control it via the TypeScript SDK, build extensions with the Plugin API, or author new Editor Tools, Actions, and AI Tools in your own fork.
+        </p>
+
+        <div class="subnav-pills" style="margin-bottom: 24px;">
+          <a href="#web-component" class="subnav-pill">&lt;mesh-editor&gt; Web Component</a>
+          <a href="#typescript-sdk" class="subnav-pill">TypeScript SDK &amp; HostAppAdapter</a>
+          <a href="#plugin-api" class="subnav-pill">Plugin API</a>
+          <a href="#authoring-editor-tools" class="subnav-pill">Authoring Editor Tools</a>
+          <a href="#authoring-actions" class="subnav-pill">Authoring Actions</a>
+          <a href="#authoring-ai-tools" class="subnav-pill">AI Tools &amp; Skills</a>
+          <a href="./webcomponent-example.html" target="_blank" rel="noopener noreferrer" class="subnav-pill">Live Demo &nearr;</a>
+          <a href="https://stackblitz.com/github/peer2p/mesheditor/tree/main/examples/web-component-showcase?file=README.md&amp;view=preview" target="_blank" rel="noopener noreferrer" class="subnav-pill">StackBlitz &nearr;</a>
+        </div>
+
+        <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center;">
+          <div class="hero-install-cmd" style="margin: 0;">
+            <span>Install SDK via NPM:</span>
+            <code>npm install mesheditor</code>
+            <button class="btn-copy-cmd" id="btnCopyNpm" title="Copy to clipboard" aria-label="Copy npm install command">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            </button>
+          </div>
+          <a href="https://www.webcomponents.org/element/mesheditor" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">
+            webcomponents.org &nearr;
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="docs-layout">
+        <!-- ===================================================================
+             STICKY SIDEBAR TABLE OF CONTENTS
+             =================================================================== -->
+        <aside class="docs-sidebar" aria-label="Documentation navigation">
+          <div class="docs-sidebar-group">
+            <div class="docs-sidebar-heading">Embedding &amp; SDK</div>
+            <ul class="docs-sidebar-list">
+              <li><a href="#installation" class="docs-sidebar-link">Installation &amp; Bundles</a></li>
+              <li><a href="#web-component" class="docs-sidebar-link">&lt;mesh-editor&gt; Element</a></li>
+              <li><a href="#wc-attributes" class="docs-sidebar-link">Attributes &amp; Properties</a></li>
+              <li><a href="#wc-events" class="docs-sidebar-link">DOM Events &amp; Methods</a></li>
+              <li><a href="#theming" class="docs-sidebar-link">UI Theming &amp; Backdrop</a></li>
+              <li><a href="#host-ai-config" class="docs-sidebar-link">Host-Enforced AI Config</a></li>
+              <li><a href="#typescript-sdk" class="docs-sidebar-link">Programmatic SDK</a></li>
+            </ul>
+          </div>
+
+          <div class="docs-sidebar-group">
+            <div class="docs-sidebar-heading">Extensibility</div>
+            <ul class="docs-sidebar-list">
+              <li><a href="#plugin-api" class="docs-sidebar-link">Plugin API</a></li>
+              <li><a href="#plugin-context" class="docs-sidebar-link">PluginContext Reference</a></li>
+            </ul>
+          </div>
+
+          <div class="docs-sidebar-group">
+            <div class="docs-sidebar-heading">Forking &amp; Architecture</div>
+            <ul class="docs-sidebar-list">
+              <li><a href="#architecture" class="docs-sidebar-link">Repository Architecture</a></li>
+              <li><a href="#authoring-editor-tools" class="docs-sidebar-link">Writing Editor Tools</a></li>
+              <li><a href="#authoring-actions" class="docs-sidebar-link">Writing Actions</a></li>
+              <li><a href="#authoring-ai-tools" class="docs-sidebar-link">Writing AI / MCP Tools</a></li>
+              <li><a href="#modeling-skills" class="docs-sidebar-link">AI Modeling Skills</a></li>
+            </ul>
+          </div>
+
+          <div class="docs-sidebar-group">
+            <div class="docs-sidebar-heading">Quality &amp; Workflow</div>
+            <ul class="docs-sidebar-list">
+              <li><a href="#testing" class="docs-sidebar-link">Testing (Vitest &amp; E2E)</a></li>
+              <li><a href="#scripts" class="docs-sidebar-link">Developer NPM Scripts</a></li>
+              <li><a href="#cicd" class="docs-sidebar-link">CI/CD Workflows</a></li>
+            </ul>
+          </div>
+        </aside>
+
+        <!-- ===================================================================
+             MAIN DOCUMENTATION CONTENT
+             =================================================================== -->
+        <div class="docs-content">
+
+          <!-- 1. INSTALLATION & BUNDLES -->
+          <section id="installation" class="doc-section">
+            <span class="section-tag">Getting Started</span>
+            <h2>Installation &amp; Package Exports</h2>
+            <p>
+              Mesh Editor is published as a standard NPM package containing ESM modules, a UMD bundle, TypeScript type declarations (<code>.d.ts</code>), CSS styles, and a zero-config standalone Web Component bundle.
+            </p>
+
+            <div class="code-window doc-code-block">
+              <div class="code-header">
+                <div class="code-dots"><span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span></div>
+                <span class="code-title">Install via NPM or GitHub Release</span>
+                <span style="font-size: 11px; color: var(--accent-hover);">Shell</span>
+              </div>
+              <pre class="code-body"><code><span class="code-cm"># 1. Standard NPM registry install</span>
+npm install mesheditor
+
+<span class="code-cm"># 2. Direct install from a GitHub Release tarball (no registry needed)</span>
+npm install https://github.com/peer2p/mesheditor/releases/download/v1.13.0/mesheditor-1.13.0.tgz
+
+<span class="code-cm"># 3. From a local tarball or extracted release folder</span>
+npm install ./mesheditor-1.13.0.tgz</code></pre>
+            </div>
+
+            <div class="doc-table-wrap">
+              <table class="doc-table">
+                <thead>
+                  <tr>
+                    <th>Import Path</th>
+                    <th>Format</th>
+                    <th>Purpose</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>mesheditor</code></td>
+                    <td>ESM / UMD + Types</td>
+                    <td>Auto-registers <code>&lt;mesh-editor&gt;</code> and exports <code>MeshEditorApp</code>, <code>MeshEditorService</code>, <code>HostAppAdapter</code>, <code>ToolRegistry</code>, and all plugin/tool types.</td>
+                  </tr>
+                  <tr>
+                    <td><code>mesheditor/style.css</code></td>
+                    <td>CSS</td>
+                    <td>Full editor stylesheet (dark theme, floating/stackpanel/dock layouts, and tool controls).</td>
+                  </tr>
+                  <tr>
+                    <td><code>mesheditor/standalone</code></td>
+                    <td>Self-contained JS</td>
+                    <td>Single-file browser bundle (<code>mesheditor-element.bundle.js</code>) for plain HTML pages without a bundler.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="doc-callout doc-callout-tip">
+              <strong>Live Interactive Examples:</strong> Try the <a href="./webcomponent-example.html" target="_blank" rel="noopener noreferrer">Host Application &amp; Plugin Integration Demo</a> or launch the <a href="https://stackblitz.com/github/peer2p/mesheditor/tree/main/examples/web-component-showcase?file=README.md&amp;view=preview" target="_blank" rel="noopener noreferrer">StackBlitz Web Component Showcase</a> (source in <code>examples/web-component-showcase/</code>).
+            </div>
+          </section>
+
+          <!-- 2. WEB COMPONENT -->
+          <section id="web-component" class="doc-section">
+            <span class="section-tag">Web Component</span>
+            <h2>Embedding <code>&lt;mesh-editor&gt;</code></h2>
+            <p>
+              <code>&lt;mesh-editor&gt;</code> is a standards-based Custom Element that works identically in Vanilla HTML, React, Vue, Angular, Svelte, or any server-rendered portal. Importing <code>mesheditor</code> automatically calls <code>registerMeshEditorElement()</code>.
+            </p>
+
+            <div class="code-window doc-code-block">
+              <div class="code-header">
+                <div class="code-dots"><span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span></div>
+                <span class="code-title">index.html — Complete Host Integration</span>
+                <span style="font-size: 11px; color: var(--accent-hover);">HTML / ESM</span>
+              </div>
+              <pre class="code-body"><code><span class="code-kw">&lt;script type="module"&gt;</span>
+  <span class="code-kw">import</span> <span class="code-str">'mesheditor'</span>;
+  <span class="code-kw">import</span> <span class="code-str">'mesheditor/style.css'</span>;
+<span class="code-kw">&lt;/script&gt;</span>
+
+&lt;div style="width: 100vw; height: 100vh;"&gt;
+  &lt;mesh-editor
+    id="editor"
+    src="/models/character.glb"
+    layout="stackpanel"
+    grid="true"
+    save-button-label="Save to Server"
+    suppress-download
+  &gt;&lt;/mesh-editor&gt;
+&lt;/div&gt;
+
+<span class="code-kw">&lt;script type="module"&gt;</span>
+  <span class="code-kw">const</span> editor = document.<span class="code-fn">getElementById</span>(<span class="code-str">'editor'</span>);
+
+  <span class="code-cm">// Wait until the Babylon.js engine and UI are mounted</span>
+  editor.<span class="code-fn">addEventListener</span>(<span class="code-str">'editor-ready'</span>, ({ detail }) =&gt; {
+    console.<span class="code-fn">log</span>(<span class="code-str">'Editor ready:'</span>, detail.app, detail.service);
+  });
+
+  <span class="code-cm">// Intercept primary Save button clicks</span>
+  editor.<span class="code-fn">addEventListener</span>(<span class="code-str">'model-saved'</span>, <span class="code-kw">async</span> (event) =&gt; {
+    <span class="code-kw">const</span> { blob, filename } = event.detail;
+    <span class="code-kw">const</span> formData = <span class="code-kw">new</span> <span class="code-obj">FormData</span>();
+    formData.<span class="code-fn">append</span>(<span class="code-str">'file'</span>, blob, filename);
+    <span class="code-kw">await</span> <span class="code-fn">fetch</span>(<span class="code-str">'/api/models/save'</span>, { method: <span class="code-str">'POST'</span>, body: formData });
+  });
+
+  <span class="code-cm">// Track exports (.glb, .gltf, .obj, .stl)</span>
+  editor.<span class="code-fn">addEventListener</span>(<span class="code-str">'model-exported'</span>, (event) =&gt; {
+    <span class="code-kw">const</span> { blob, filename, format } = event.detail;
+    console.<span class="code-fn">log</span>(<span class="code-str">`Exported ${format}: ${filename} (${blob.size} bytes)`</span>);
+  });
+<span class="code-kw">&lt;/script&gt;</span></code></pre>
+            </div>
+
+            <h3 id="wc-attributes">Observed HTML Attributes &amp; Properties</h3>
+            <div class="doc-table-wrap">
+              <table class="doc-table">
+                <thead>
+                  <tr>
+                    <th>Attribute</th>
+                    <th>Type</th>
+                    <th>Default</th>
+                    <th>Description</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>src</code> / <code>model-url</code></td>
+                    <td><code>string</code></td>
+                    <td><code>""</code></td>
+                    <td>URL of a <code>.glb</code>, <code>.gltf</code>, <code>.obj</code>, or <code>.stl</code> model to load automatically on startup.</td>
+                  </tr>
+                  <tr>
+                    <td><code>layout</code></td>
+                    <td><code>"floating" | "stackpanel" | "dock"</code></td>
+                    <td><code>"dock"</code></td>
+                    <td>UI layout mode: draggable floating windows, right sidebar stackpanel, or compact dock icon bar.</td>
+                  </tr>
+                  <tr>
+                    <td><code>grid</code></td>
+                    <td><code>"true" | "false"</code></td>
+                    <td><code>"true"</code></td>
+                    <td>Controls visibility of the 3D ground reference grid.</td>
+                  </tr>
+                  <tr>
+                    <td><code>clear-color</code></td>
+                    <td><code>string</code> (hex)</td>
+                    <td><code>"#141820"</code></td>
+                    <td>3D scene background color (solid fill, or top/center color when a gradient mode is active).</td>
+                  </tr>
+                  <tr>
+                    <td><code>clear-color-secondary</code></td>
+                    <td><code>string</code> (hex)</td>
+                    <td><code>"#263248"</code></td>
+                    <td>Secondary 3D scene gradient color (bottom for <code>linear</code>, outer edge for <code>radial</code>).</td>
+                  </tr>
+                  <tr>
+                    <td><code>scene-bg-mode</code></td>
+                    <td><code>"solid" | "linear" | "radial"</code></td>
+                    <td><code>"solid"</code></td>
+                    <td>3D viewport background style: solid color, vertical linear gradient, or radial studio vignette.</td>
+                  </tr>
+                  <tr>
+                    <td><code>theme-bg</code></td>
+                    <td><code>string</code> (hex)</td>
+                    <td><code>"#0b0e14"</code></td>
+                    <td>Base GUI background color. Panels, headers, inputs, and borders derive automatically; 3D canvas is unaffected.</td>
+                  </tr>
+                  <tr>
+                    <td><code>theme-text</code></td>
+                    <td><code>string</code> (hex)</td>
+                    <td><code>"#f0f6fc"</code></td>
+                    <td>Primary GUI text color (secondary text and border contrast derive automatically).</td>
+                  </tr>
+                  <tr>
+                    <td><code>theme-accent</code></td>
+                    <td><code>string</code> (hex)</td>
+                    <td><code>"#2f81f7"</code></td>
+                    <td>Primary GUI accent color for active buttons, focus rings, and highlights.</td>
+                  </tr>
+                  <tr>
+                    <td><code>theme-accent-text</code></td>
+                    <td><code>string</code> (hex)</td>
+                    <td><em>auto</em></td>
+                    <td>Optional accent text color for accent headings, badges, and links.</td>
+                  </tr>
+                  <tr>
+                    <td><code>save-button-label</code></td>
+                    <td><code>string</code></td>
+                    <td><code>""</code></td>
+                    <td>When set, renders a primary Save button in the top toolbar with this label and emits <code>model-saved</code>.</td>
+                  </tr>
+                  <tr>
+                    <td><code>suppress-download</code></td>
+                    <td><code>boolean</code></td>
+                    <td><code>false</code></td>
+                    <td>Suppresses automatic browser file downloads so your host app handles saving/exporting via events.</td>
+                  </tr>
+                  <tr>
+                    <td><code>show-toolbar</code> / <code>show-inspector</code> / <code>show-stats</code></td>
+                    <td><code>"true" | "false"</code></td>
+                    <td><code>"true"</code></td>
+                    <td>Toggle visibility of the top toolbar, inspector panels, or bottom status bar.</td>
+                  </tr>
+                  <tr>
+                    <td><code>ai-config</code></td>
+                    <td><code>string</code> (JSON)</td>
+                    <td><code>""</code></td>
+                    <td>JSON-encoded <code>Partial&lt;AIAgentEndpointConfig&gt;</code> enforced over <code>localStorage</code> and Settings edits.</td>
+                  </tr>
+                  <tr>
+                    <td><code>ai-protocol</code>, <code>ai-base-url</code>, <code>ai-model</code>, <code>ai-api-key</code></td>
+                    <td><code>string</code></td>
+                    <td><code>""</code></td>
+                    <td>Individual host-enforced AI attributes (prefer assigning <code>editor.aiConfig</code> via JS to keep API keys out of the DOM).</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <h3 id="wc-events">Custom DOM Events &amp; Public Methods</h3>
+            <div class="doc-table-wrap">
+              <table class="doc-table">
+                <thead>
+                  <tr>
+                    <th>Event Name</th>
+                    <th><code>event.detail</code> Payload</th>
+                    <th>Fired When</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>editor-ready</code></td>
+                    <td><code>{ app: MeshEditorApp, service: MeshEditorService }</code></td>
+                    <td>Babylon.js scene, adapters, and UI have finished initializing.</td>
+                  </tr>
+                  <tr>
+                    <td><code>model-loaded</code></td>
+                    <td><code>{ filename: string }</code></td>
+                    <td>A 3D model has been opened or imported into the viewport.</td>
+                  </tr>
+                  <tr>
+                    <td><code>scene-modified</code></td>
+                    <td><code>{ meshCount: number, polyCount: number }</code></td>
+                    <td>Meshes are created, modified, merged, or deleted.</td>
+                  </tr>
+                  <tr>
+                    <td><code>selection-changed</code></td>
+                    <td><code>{ selectedNodes, selectedMesh, subMeshId }</code></td>
+                    <td>The user or script changes the active mesh or sub-mesh selection.</td>
+                  </tr>
+                  <tr>
+                    <td><code>model-exported</code></td>
+                    <td><code>{ blob: Blob, filename: string, format }</code></td>
+                    <td>An export (<code>glb</code>, <code>gltf</code>, <code>obj</code>, <code>stl</code>) completes.</td>
+                  </tr>
+                  <tr>
+                    <td><code>model-saved</code></td>
+                    <td><code>{ blob: Blob, filename: string }</code></td>
+                    <td>The user clicks the host Save button (configured via <code>save-button-label</code>).</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="doc-table-wrap">
+              <table class="doc-table">
+                <thead>
+                  <tr>
+                    <th>Method</th>
+                    <th>Signature</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>Load / Import</strong></td>
+                    <td><code>editor.openModel(source: File | Blob | ArrayBuffer | string, name?: string): Promise&lt;void&gt;</code><br><code>editor.importModel(source: File | Blob | ArrayBuffer | string, name?: string): Promise&lt;void&gt;</code></td>
+                  </tr>
+                  <tr>
+                    <td><strong>Export / Clear</strong></td>
+                    <td><code>editor.exportGLB(filename?: string): Promise&lt;Blob&gt;</code><br><code>editor.exportModel(options?: Partial&lt;ExportOptions&gt;): Promise&lt;void&gt;</code><br><code>editor.openExportDialog(): void</code> / <code>editor.clearScene(): void</code></td>
+                  </tr>
+                  <tr>
+                    <td><strong>Theming</strong></td>
+                    <td><code>editor.setTheme(theme: MeshEditorUITheme): void</code> / <code>editor.getTheme()</code> / <code>editor.resetTheme()</code></td>
+                  </tr>
+                  <tr>
+                    <td><strong>AI Config</strong></td>
+                    <td><code>editor.setAIConfig(config, { replace?: boolean })</code> / <code>editor.getAIConfig()</code> / <code>editor.clearAIConfigOverrides()</code></td>
+                  </tr>
+                  <tr>
+                    <td><strong>Plugins &amp; Core</strong></td>
+                    <td><code>editor.usePlugin(plugin: MeshEditorPlugin): Promise&lt;void&gt;</code><br><code>editor.getScene(): Scene | null</code> / <code>editor.getApp(): MeshEditorApp | null</code> / <code>editor.getService(): MeshEditorService | null</code></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <h3 id="theming">UI Theming &amp; 3D Scene Background</h3>
+            <p>
+              Match <code>&lt;mesh-editor&gt;</code> to your host application's branding using HTML attributes, pure CSS custom properties, or the JavaScript API. GUI theming never alters the 3D canvas lighting or materials.
+            </p>
+            <div class="code-window doc-code-block">
+              <div class="code-header">
+                <div class="code-dots"><span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span></div>
+                <span class="code-title">Theming via HTML Attributes &amp; CSS Custom Properties</span>
+                <span style="font-size: 11px; color: var(--accent-hover);">HTML / CSS</span>
+              </div>
+              <pre class="code-body"><code><span class="code-cm">&lt;!-- Light GUI theme + radial studio vignette 3D backdrop --&gt;</span>
+&lt;mesh-editor
+  theme-bg="#e5e7eb"
+  theme-text="#111827"
+  theme-accent="#7c3aed"
+  theme-accent-text="#5b21b6"
+  scene-bg-mode="radial"
+  clear-color="#1e293b"
+  clear-color-secondary="#090d16"
+&gt;&lt;/mesh-editor&gt;
+
+<span class="code-cm">/* Or theme purely via CSS custom properties */</span>
+mesh-editor {
+  --bg-primary: #14111a;
+  --text-primary: #f5f3ff;
+  --accent-color: #a855f7;
+  --accent-text: #c084fc; <span class="code-cm">/* optional; auto-derived if omitted */</span>
+}</code></pre>
+            </div>
+
+            <h3 id="host-ai-config">Host-Enforced AI Configuration</h3>
+            <p>
+              Host applications can inject enterprise or proxy AI provider settings directly into <code>&lt;mesh-editor&gt;</code>. Any field set via <code>aiConfig</code> / <code>setAIConfig()</code> / <code>ai-*</code> attributes <strong>always takes precedence</strong> over <code>localStorage</code>, user Settings edits, and <em>Reset Defaults</em> &mdash; while non-overridden fields remain editable and host secrets (such as <code>apiKey</code>) are never written to <code>localStorage</code>.
+            </p>
+            <div class="code-window doc-code-block">
+              <div class="code-header">
+                <div class="code-dots"><span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span></div>
+                <span class="code-title">Injecting Host AI Config via JavaScript</span>
+                <span style="font-size: 11px; color: var(--accent-hover);">TypeScript</span>
+              </div>
+              <pre class="code-body"><code><span class="code-cm">// Recommended: assign via JS property (keeps API keys out of HTML attributes)</span>
+<span class="code-kw">const</span> editor = document.<span class="code-fn">createElement</span>(<span class="code-str">'mesh-editor'</span>) <span class="code-kw">as any</span>;
+editor.aiConfig = {
+  protocol: <span class="code-str">'openai'</span>,
+  baseUrl: <span class="code-str">'https://proxy.my-app.internal/v1'</span>,
+  apiKey: <span class="code-str">'host-managed-token'</span>,
+  model: <span class="code-str">'gpt-5'</span>,
+  pipeline: <span class="code-str">'fast'</span>,
+};
+document.body.<span class="code-fn">appendChild</span>(editor);
+
+<span class="code-cm">// Update dynamically at runtime</span>
+editor.<span class="code-fn">setAIConfig</span>({ model: <span class="code-str">'gpt-5-mini'</span> });
+
+<span class="code-cm">// Remove host overrides and fall back to user/default settings</span>
+editor.<span class="code-fn">clearAIConfigOverrides</span>();</code></pre>
+            </div>
+          </section>
+
+          <!-- 3. PROGRAMMATIC TYPESCRIPT SDK -->
+          <section id="typescript-sdk" class="doc-section">
+            <span class="section-tag">TypeScript SDK</span>
+            <h2>Programmatic Integration &amp; <code>HostAppAdapter</code></h2>
+            <p>
+              If you prefer mounting Mesh Editor directly into an existing DOM container without using the Custom Element wrapper, instantiate <code>MeshEditorApp</code> with a <code>HostAppAdapter</code>. You can also pass <code>theme</code>, <code>aiConfig</code>, or a headless Babylon <code>NullEngine</code> via <code>customEngine</code>.
+            </p>
+            <div class="code-window doc-code-block">
+              <div class="code-header">
+                <div class="code-dots"><span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span></div>
+                <span class="code-title">HostIntegration.ts</span>
+                <span style="font-size: 11px; color: var(--accent-hover);">TypeScript</span>
+              </div>
+              <pre class="code-body"><code><span class="code-kw">import</span> { <span class="code-obj">MeshEditorApp</span>, <span class="code-obj">HostAppAdapter</span> } <span class="code-kw">from</span> <span class="code-str">'mesheditor'</span>;
+<span class="code-kw">import</span> <span class="code-str">'mesheditor/style.css'</span>;
+
+<span class="code-kw">const</span> container = document.<span class="code-fn">getElementById</span>(<span class="code-str">'editor-mount'</span>)!;
+
+<span class="code-kw">const</span> app = <span class="code-kw">new</span> <span class="code-obj">MeshEditorApp</span>({
+  container,
+  layoutMode: <span class="code-str">'stackpanel'</span>,
+  adapter: <span class="code-kw">new</span> <span class="code-obj">HostAppAdapter</span>({
+    saveButtonLabel: <span class="code-str">'Save Asset'</span>,
+    suppressBrowserDownload: <span class="code-kw">true</span>,
+    onSaveToHost: <span class="code-kw">async</span> (blob: <span class="code-obj">Blob</span>, filename: <span class="code-obj">string</span>) =&gt; {
+      console.<span class="code-fn">log</span>(<span class="code-str">`Saved ${filename} (${blob.size} bytes)`</span>);
+    },
+    onModelLoaded: (filename: <span class="code-obj">string</span>) =&gt; {
+      console.<span class="code-fn">log</span>(<span class="code-str">`Loaded model: ${filename}`</span>);
+    },
+    onModelExported: (blob: <span class="code-obj">Blob</span>, filename: <span class="code-obj">string</span>, format: <span class="code-obj">string</span>) =&gt; {
+      console.<span class="code-fn">log</span>(<span class="code-str">`Exported ${format}: ${filename}`</span>);
+    },
+  }),
+});
+
+<span class="code-cm">// Direct access to the underlying Babylon.js Scene &amp; MeshEditorService</span>
+<span class="code-kw">const</span> service = app.<span class="code-fn">getService</span>();
+<span class="code-kw">const</span> scene = service.<span class="code-fn">getScene</span>();</code></pre>
+            </div>
+          </section>
+
+          <!-- 4. PLUGIN API -->
+          <section id="plugin-api" class="doc-section">
+            <span class="section-tag">Extensibility</span>
+            <h2>Plugin API (<code>MeshEditorPlugin</code>)</h2>
+            <p>
+              The Plugin System lets host applications inject custom menu items, toolbar buttons, asset browsers, cloud sync workflows, and custom Babylon.js scene operations <strong>without modifying Mesh Editor's core codebase</strong>.
+            </p>
+
+            <div class="code-window doc-code-block">
+              <div class="code-header">
+                <div class="code-dots"><span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span></div>
+                <span class="code-title">AssetCatalogPlugin.ts</span>
+                <span style="font-size: 11px; color: var(--accent-hover);">TypeScript</span>
+              </div>
+              <pre class="code-body"><code><span class="code-kw">import</span> { <span class="code-obj">MeshEditorPlugin</span>, <span class="code-obj">MeshEditorPluginContext</span> } <span class="code-kw">from</span> <span class="code-str">'mesheditor'</span>;
+
+<span class="code-kw">export class</span> <span class="code-obj">AssetCatalogPlugin</span> <span class="code-kw">implements</span> <span class="code-obj">MeshEditorPlugin</span> {
+  <span class="code-kw">public readonly</span> id = <span class="code-str">'company-asset-catalog'</span>;
+  <span class="code-kw">public readonly</span> name = <span class="code-str">'Asset Catalog'</span>;
+  <span class="code-kw">public readonly</span> version = <span class="code-str">'1.0.0'</span>;
+  <span class="code-kw">public readonly</span> description = <span class="code-str">'Connects Mesh Editor to our studio asset repository.'</span>;
+
+  <span class="code-kw">private</span> ctx!: <span class="code-obj">MeshEditorPluginContext</span>;
+
+  <span class="code-kw">public</span> <span class="code-fn">initialize</span>(context: <span class="code-obj">MeshEditorPluginContext</span>): <span class="code-kw">void</span> {
+    <span class="code-kw">this</span>.ctx = context;
+
+    <span class="code-cm">// 1. Add an entry to the File dropdown menu</span>
+    context.<span class="code-fn">registerFileMenuItem</span>({
+      id: <span class="code-str">'menuOpenAssetCatalog'</span>,
+      label: <span class="code-str">'Browse Asset Catalog...'</span>,
+      icon: <span class="code-str">'folder'</span>,
+      shortcut: <span class="code-str">'⌘O'</span>,
+      onClick: () =&gt; <span class="code-kw">this</span>.<span class="code-fn">openCatalogModal</span>(),
+    });
+
+    <span class="code-cm">// 2. Add a custom action to the Actions dropdown menu</span>
+    context.<span class="code-fn">registerActionMenuItem</span>({
+      id: <span class="code-str">'menuActionAnalyzeComplexity'</span>,
+      label: <span class="code-str">'Calculate Scene Complexity'</span>,
+      icon: <span class="code-str">'activity'</span>,
+      shortcut: <span class="code-str">'⌥C'</span>,
+      onClick: () =&gt; <span class="code-kw">this</span>.<span class="code-fn">calculateComplexity</span>(),
+    });
+
+    <span class="code-cm">// 3. Register a tool item in a Tools submenu category</span>
+    context.<span class="code-fn">registerToolMenuItem</span>({
+      id: <span class="code-str">'menuToolPushEngine'</span>,
+      label: <span class="code-str">'Push to Game Engine'</span>,
+      icon: <span class="code-str">'upload-cloud'</span>,
+      category: <span class="code-str">'Generic'</span>,
+      onClick: <span class="code-kw">async</span> () =&gt; {
+        <span class="code-kw">const</span> glb = <span class="code-kw">await</span> context.<span class="code-fn">exportGLB</span>();
+        <span class="code-kw">await</span> <span class="code-fn">fetch</span>(<span class="code-str">'/api/engine-sync'</span>, { method: <span class="code-str">'POST'</span>, body: glb });
+        context.<span class="code-fn">showToast</span>(<span class="code-str">'Exported &amp; synced to engine!'</span>, <span class="code-str">'success'</span>);
+      },
+    });
+  }
+
+  <span class="code-kw">private</span> <span class="code-fn">calculateComplexity</span>(): <span class="code-kw">void</span> {
+    <span class="code-kw">const</span> scene = <span class="code-kw">this</span>.ctx.<span class="code-fn">getScene</span>();
+    <span class="code-kw">let</span> tris = 0;
+    <span class="code-kw">for</span> (<span class="code-kw">const</span> mesh <span class="code-kw">of</span> scene.meshes) {
+      <span class="code-kw">if</span> (mesh.getTotalIndices) tris += mesh.<span class="code-fn">getTotalIndices</span>() / 3;
+    }
+    <span class="code-kw">this</span>.ctx.<span class="code-fn">showToast</span>(<span class="code-str">`Scene: ${scene.meshes.length} meshes, ${tris.toLocaleString()} tris`</span>, <span class="code-str">'info'</span>);
+  }
+
+  <span class="code-kw">private</span> <span class="code-fn">openCatalogModal</span>(): <span class="code-kw">void</span> {
+    <span class="code-cm">// Load selected remote model directly into the scene:</span>
+    <span class="code-cm">// await this.ctx.openModel('/assets/knight.glb', 'knight.glb');</span>
+  }
+
+  <span class="code-kw">public</span> <span class="code-fn">dispose</span>(): <span class="code-kw">void</span> {
+    <span class="code-cm">// Clean up custom DOM nodes, modals, or event listeners</span>
+  }
+}
+
+<span class="code-cm">// Register on MeshEditorApp or &lt;mesh-editor&gt; element:</span>
+<span class="code-kw">await</span> app.<span class="code-fn">use</span>(<span class="code-kw">new</span> <span class="code-obj">AssetCatalogPlugin</span>());
+<span class="code-cm">// or: await editorElement.usePlugin(new AssetCatalogPlugin());</span></code></pre>
+            </div>
+
+            <h3 id="plugin-context"><code>MeshEditorPluginContext</code> Reference</h3>
+            <div class="doc-table-wrap">
+              <table class="doc-table">
+                <thead>
+                  <tr>
+                    <th>Member</th>
+                    <th>Description</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>app</code> / <code>service</code></td>
+                    <td>Direct references to <code>MeshEditorApp</code> and <code>MeshEditorService</code>.</td>
+                  </tr>
+                  <tr>
+                    <td><code>registerFileMenuItem(item)</code></td>
+                    <td>Appends a <code>MenuItemDefinition</code> (<code>id</code>, <code>label</code>, <code>icon?</code>, <code>shortcut?</code>, <code>danger?</code>, <code>order?</code>, <code>onClick</code>) to the <strong>File</strong> dropdown.</td>
+                  </tr>
+                  <tr>
+                    <td><code>registerActionMenuItem(item)</code></td>
+                    <td>Appends a <code>MenuItemDefinition</code> to the <strong>Actions</strong> dropdown.</td>
+                  </tr>
+                  <tr>
+                    <td><code>registerToolMenuItem(item)</code></td>
+                    <td>Appends a <code>MenuItemDefinition</code> to the <strong>Tools</strong> dropdown (supports <code>category</code>: <code>'Generic' | 'Materials' | 'Creation' | 'Optimization' | 'Characters'</code> or custom).</td>
+                  </tr>
+                  <tr>
+                    <td><code>registerViewMenuItem(item)</code></td>
+                    <td>Appends a <code>MenuItemDefinition</code> to the <strong>View</strong> dropdown.</td>
+                  </tr>
+                  <tr>
+                    <td><code>registerToolbarButton(btn)</code></td>
+                    <td>Injects a host-specific button (<code>id</code>, <code>label</code>, <code>icon?</code>, <code>title?</code>, <code>className?</code>, <code>onClick</code>) into the top toolbar.</td>
+                  </tr>
+                  <tr>
+                    <td><code>openModel(source, name?)</code> / <code>importModel(source, name?)</code></td>
+                    <td>Clears and loads (or appends) a 3D model from a URL string, <code>File</code>, <code>Blob</code>, or <code>ArrayBuffer</code>.</td>
+                  </tr>
+                  <tr>
+                    <td><code>exportGLB(filename?)</code></td>
+                    <td>Exports the active scene to a binary <code>.glb</code> <code>Blob</code>.</td>
+                  </tr>
+                  <tr>
+                    <td><code>showToast(msg, type?)</code> / <code>setStatus(msg, isBusy?)</code></td>
+                    <td>Displays toast notifications (<code>'info' | 'success' | 'warning' | 'error'</code>) or updates the bottom status bar.</td>
+                  </tr>
+                  <tr>
+                    <td><code>getCurrentFilename()</code> / <code>setCurrentFilename(name)</code></td>
+                    <td>Reads or updates the active document filename.</td>
+                  </tr>
+                  <tr>
+                    <td><code>getScene()</code></td>
+                    <td>Returns the live Babylon.js <code>Scene</code> instance.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- 5. ARCHITECTURE & FORK GUIDE -->
+          <section id="architecture" class="doc-section">
+            <span class="section-tag">Forking &amp; Core Architecture</span>
+            <h2>Repository Architecture</h2>
+            <p>
+              If you are forking Mesh Editor to add built-in modeling tools, actions, AI tools, or custom domain workflows, the codebase is organized into cleanly decoupled layers:
+            </p>
+
+            <div class="code-window doc-code-block">
+              <div class="code-header">
+                <div class="code-dots"><span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span></div>
+                <span class="code-title">Directory Structure</span>
+                <span style="font-size: 11px; color: var(--accent-hover);">Tree</span>
+              </div>
+              <pre class="code-body"><code>mesheditor/
+├── src/
+│   ├── index.ts                     # Public API exports, &lt;mesh-editor&gt; registration, auto-bootstrapper
+│   ├── types.ts                     # Shared types, AI &amp; Neural 3D provider configs, events
+│   ├── plugin.ts                    # MeshEditorPlugin, MeshEditorPluginContext, PluginManager
+│   ├── MeshEditorService.ts         # Core 3D engine: Babylon Scene, gizmos, CSG2, undo/redo, export
+│   ├── MeshEditorApp.ts             # UI coordinator: menus, window manager, outliner, layouts
+│   ├── AIAgentService.ts            # Multi-turn BYO-AI agent orchestrator &amp; SSE streaming
+│   ├── Neural3DGeneratorService.ts  # TRELLIS 2, Hunyuan3D, Hi3D multi-provider client
+│   ├── mesheditor.ejs               # Main HTML UI template (includes decentralized tool views)
+│   ├── mesheditor.css               # Unified dark theme &amp; responsive CSS
+│   ├── template.ts / styles.ts      # Auto-synced compiled template &amp; CSS for library bundles
+│   ├── adapters/                    # PlatformAdapter, Browser, Electron, HostAppAdapter
+│   ├── web-component/               # &lt;mesh-editor&gt; Custom Element (MeshEditorElement.ts)
+│   └── tools/
+│       ├── ToolInterface.ts         # Unified contract for Editor Tools &amp; AI Tools
+│       ├── AbstractTool.ts          # Base class for AI-callable / procedural tools
+│       ├── ToolRegistry.ts          # Runtime registry &amp; OpenAI schema generator (56 built-in tools)
+│       ├── ToolExecutionContext.ts  # Scene &amp; helper context passed to tool.execute()
+│       ├── editor/                  # 25 self-contained Editor Tools (.ts + .ejs side-by-side)
+│       │   ├── AbstractEditorTool.ts
+│       │   ├── index.ts             # createBuiltinEditorTools() registration list
+│       │   └── toolViews.ts         # Auto-compiled EJS views (via npm run sync:templates)
+│       └── builtin/                 # 56 AI-callable &amp; MCP-callable modeling tools
+├── skills/                          # Domain-specific AI modeling skills (Markdown -&gt; builtInSkills.ts)
+├── electron/                        # Electron main.js &amp; context-isolated preload.js
+├── scripts/                         # local-ai-bridge.js, mesheditor-mcp-server.js, sync-* scripts
+└── tests/
+    ├── integration/                 # Vitest headless 3D suites (Babylon NullEngine + jsdom)
+    └── e2e/                         # Playwright real-browser Chromium WebGL E2E tests</code></pre>
+            </div>
+
+            <div class="doc-callout doc-callout-warn">
+              <strong>Core Engineering Rules (Important for Forks &amp; PRs):</strong>
+              <ul style="margin: 8px 0 0 18px;">
+                <li><strong>Strict English Policy:</strong> All code, GUI labels, tooltips, prompts, skills, comments, and logs must be in English.</li>
+                <li><strong>Top Toolbar Policy:</strong> Never add quick-toggle buttons for built-in tools to <code>#top-toolbar</code>. All built-in editor tools are accessed exclusively through the dynamically generated <strong>Tools</strong> dropdown (<code>#menuTools</code>).</li>
+                <li><strong>Do Not Hand-Edit <code>#menuTools</code>:</strong> The Tools menu is built 100% dynamically at runtime from registered <code>ToolInterface</code> instances in <code>src/tools/editor/index.ts</code>.</li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- 6. AUTHORING EDITOR TOOLS -->
+          <section id="authoring-editor-tools" class="doc-section">
+            <span class="section-tag">Fork Guide &bull; Editor Tools</span>
+            <h2>Authoring a New Editor Tool</h2>
+            <p>
+              Mesh Editor uses a <strong>Decentralized Modular Tool Architecture</strong> (25 built-in tools in <code>src/tools/editor/</code>). Every editor tool lives side-by-side as a TypeScript class extending <code>AbstractEditorTool</code> and a dedicated <code>.ejs</code> floating dialog template.
+            </p>
+
+            <div class="doc-steps-grid">
+              <div class="doc-step-card">
+                <div class="doc-step-num">1</div>
+                <h4>Create EJS View</h4>
+                <p>Add <code>src/tools/editor/MyCustomEditorTool.ejs</code> using standard floating dialog markup and shared CSS classes.</p>
+              </div>
+              <div class="doc-step-card">
+                <div class="doc-step-num">2</div>
+                <h4>Implement Class</h4>
+                <p>Extend <code>AbstractEditorTool</code> with metadata, <code>category</code>, <code>helpText</code>, and lifecycle hooks.</p>
+              </div>
+              <div class="doc-step-card">
+                <div class="doc-step-num">3</div>
+                <h4>Include &amp; Register</h4>
+                <p>Include the partial in <code>src/mesheditor.ejs</code> and add it to <code>createBuiltinEditorTools()</code>.</p>
+              </div>
+              <div class="doc-step-card">
+                <div class="doc-step-num">4</div>
+                <h4>Sync &amp; Verify</h4>
+                <p>Run <code>npm run sync:templates</code>, <code>npm run type-check</code>, and <code>npm test</code>.</p>
+              </div>
+            </div>
+
+            <h3>Step 1: Create the EJS View Template</h3>
+            <p>
+              Create <code>src/tools/editor/MyCustomEditorTool.ejs</code>. Use the unified dark-theme utility classes so your tool automatically matches the studio: <code>.tool-control-group</code>, <code>.tool-row</code>, <code>.tool-label</code>, <code>.tool-sublabel</code>, <code>.tool-select</code>, <code>.tool-input</code>, <code>.tool-number</code>, <code>.tool-action-btn</code>, <code>.tool-btn-primary</code>, and <code>.tool-help-box</code>.
+            </p>
+            <div class="code-window doc-code-block">
+              <div class="code-header">
+                <div class="code-dots"><span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span></div>
+                <span class="code-title">src/tools/editor/MyCustomEditorTool.ejs</span>
+                <span style="font-size: 11px; color: var(--accent-hover);">EJS / HTML</span>
+              </div>
+              <pre class="code-body"><code>&lt;div id="dialog-my-custom-tool" class="floating-dialog" style="top: 100px; left: 348px; width: 340px; display: none"&gt;
+  &lt;div class="dialog-header"&gt;
+    &lt;span class="dialog-title"&gt;&lt;i class="app-icon" data-lucide="wand-2"&gt;&lt;/i&gt; Custom Generator&lt;/span&gt;
+    &lt;div class="dialog-actions"&gt;
+      &lt;button class="dialog-btn btn-help" title="Help &amp; Tool Guide" aria-label="Help"&gt;
+        &lt;i class="app-icon" data-lucide="help-circle"&gt;&lt;/i&gt;
+      &lt;/button&gt;
+      &lt;button class="dialog-btn btn-min" title="Minimize"&gt;
+        &lt;i class="app-icon" data-lucide="minus"&gt;&lt;/i&gt;
+      &lt;/button&gt;
+      &lt;button class="dialog-btn btn-close" title="Close"&gt;
+        &lt;i class="app-icon" data-lucide="x"&gt;&lt;/i&gt;
+      &lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class="dialog-body my-custom-tool-body"&gt;
+    &lt;div class="tool-control-group"&gt;
+      &lt;div class="tool-row"&gt;
+        &lt;label class="tool-label" for="customSize"&gt;Mesh Radius:&lt;/label&gt;
+        &lt;input type="number" id="customSize" class="tool-input tool-number" value="1.0" min="0.1" max="20.0" step="0.5" /&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+    &lt;button class="tool-action-btn tool-btn-primary" id="btnExecuteCustomTool" style="width: 100%"&gt;
+      &lt;i class="app-icon" data-lucide="play"&gt;&lt;/i&gt; Generate Mesh
+    &lt;/button&gt;
+  &lt;/div&gt;
+&lt;/div&gt;</code></pre>
+            </div>
+
+            <h3>Step 2: Implement the Editor Tool Class</h3>
+            <p>
+              Create <code>src/tools/editor/MyCustomEditorTool.ts</code> extending <code>AbstractEditorTool</code>. If your tool captures 3D viewport clicks (like sculpting, voxel painting, or spline drawing), set <code>isExclusive3DTool = true</code> and implement <code>onActivate(app)</code> / <code>onDeactivate(app)</code> so activating it cleanly pauses other exclusive 3D tools without closing their dialogs.
+            </p>
+            <div class="code-window doc-code-block">
+              <div class="code-header">
+                <div class="code-dots"><span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span></div>
+                <span class="code-title">src/tools/editor/MyCustomEditorTool.ts</span>
+                <span style="font-size: 11px; color: var(--accent-hover);">TypeScript</span>
+              </div>
+              <pre class="code-body"><code><span class="code-kw">import</span> { <span class="code-obj">AbstractEditorTool</span> } <span class="code-kw">from</span> <span class="code-str">'./AbstractEditorTool'</span>;
+
+<span class="code-kw">export class</span> <span class="code-obj">MyCustomEditorTool</span> <span class="code-kw">extends</span> <span class="code-obj">AbstractEditorTool</span> {
+  <span class="code-kw">public readonly</span> name = <span class="code-str">'my_custom_tool'</span>;
+  <span class="code-kw">public readonly</span> dialogId = <span class="code-str">'dialog-my-custom-tool'</span>;
+  <span class="code-kw">public readonly</span> triggerButtonId = <span class="code-str">'btnToggleMyCustomTool'</span>;
+  <span class="code-kw">public readonly</span> menuId = <span class="code-str">'menuTools'</span>;
+  <span class="code-kw">public readonly</span> menuLabel = <span class="code-str">'Custom Generator'</span>;
+  <span class="code-kw">public readonly</span> category = <span class="code-str">'Creation'</span>; <span class="code-cm">// Generic | Materials | Creation | Optimization | Characters</span>
+  <span class="code-kw">public readonly</span> icon = <span class="code-str">'wand-2'</span>;
+  <span class="code-kw">public readonly</span> order = 26;
+  <span class="code-kw">public readonly</span> isExclusive3DTool = <span class="code-kw">false</span>;
+  <span class="code-kw">public readonly</span> description = <span class="code-str">'Generates custom parametric geometry in the active scene.'</span>;
+
+  <span class="code-kw">public readonly</span> helpText = <span class="code-str">`
+    &lt;h4&gt;&lt;i class="app-icon" data-lucide="info"&gt;&lt;/i&gt; Overview&lt;/h4&gt;
+    &lt;p&gt;Procedurally generates custom geometries and places them at the scene origin.&lt;/p&gt;
+    &lt;h4&gt;&lt;i class="app-icon" data-lucide="mouse-pointer"&gt;&lt;/i&gt; Controls&lt;/h4&gt;
+    &lt;ul&gt;
+      &lt;li&gt;Adjust &lt;strong&gt;Mesh Radius&lt;/strong&gt; to configure dimensions.&lt;/li&gt;
+      &lt;li&gt;Click &lt;strong&gt;Generate Mesh&lt;/strong&gt; to instantiate into the scene.&lt;/li&gt;
+    &lt;/ul&gt;
+  `</span>.<span class="code-fn">trim</span>();
+
+  <span class="code-kw">public</span> <span class="code-fn">onOpen</span>(app: <span class="code-kw">any</span>): <span class="code-kw">void</span> {
+    <span class="code-kw">const</span> btn = document.<span class="code-fn">getElementById</span>(<span class="code-str">'btnExecuteCustomTool'</span>);
+    <span class="code-kw">if</span> (btn) {
+      btn.onclick = () =&gt; {
+        <span class="code-kw">const</span> radius = <span class="code-fn">parseFloat</span>(
+          (document.<span class="code-fn">getElementById</span>(<span class="code-str">'customSize'</span>) <span class="code-kw">as</span> <span class="code-obj">HTMLInputElement</span>)?.value || <span class="code-str">'1.0'</span>
+        );
+        app.<span class="code-fn">getService</span>().<span class="code-fn">createSphere</span>(<span class="code-str">`custom_sphere_${Date.now()}`</span>, { diameter: radius * 2 });
+        app.<span class="code-fn">showToast</span>(<span class="code-str">'Custom mesh generated successfully.'</span>, <span class="code-str">'success'</span>);
+      };
+    }
+  }
+
+  <span class="code-kw">public</span> <span class="code-fn">onClose</span>(app: <span class="code-kw">any</span>): <span class="code-kw">void</span> {
+    <span class="code-cm">// Teardown event listeners or viewport overlays</span>
+  }
+
+  <span class="code-kw">public</span> <span class="code-fn">onUpdateUI</span>(app: <span class="code-kw">any</span>): <span class="code-kw">void</span> {
+    <span class="code-cm">// Sync dialog inputs whenever selection or scene state changes</span>
+  }
+}</code></pre>
+            </div>
+
+            <h3>Step 3 &amp; 4: Include, Register &amp; Synchronize</h3>
+            <p>
+              Include your partial inside <code>#stackpanelRightSidebar</code> in <code>src/mesheditor.ejs</code>, register the class in <code>src/tools/editor/index.ts</code> inside <code>createBuiltinEditorTools()</code>, and run template compilation:
+            </p>
+            <div class="code-window doc-code-block">
+              <div class="code-header">
+                <div class="code-dots"><span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span></div>
+                <span class="code-title">Registration &amp; Sync</span>
+                <span style="font-size: 11px; color: var(--accent-hover);">TypeScript / Shell</span>
+              </div>
+              <pre class="code-body"><code><span class="code-cm">&lt;!-- In src/mesheditor.ejs inside #stackpanelRightSidebar --&gt;</span>
+&lt;%- include('./tools/editor/MyCustomEditorTool.ejs') %&gt;
+
+<span class="code-cm">// In src/tools/editor/index.ts</span>
+<span class="code-kw">export function</span> <span class="code-fn">createBuiltinEditorTools</span>(): <span class="code-obj">ToolInterface</span>[] {
+  <span class="code-kw">return</span> [
+    ...
+    <span class="code-kw">new</span> <span class="code-obj">MyCustomEditorTool</span>(),
+  ];
+}
+
+<span class="code-cm"># Compile .ejs views into src/tools/editor/toolViews.ts &amp; src/template.ts</span>
+npm run sync:templates
+npm run type-check &amp;&amp; npm test</code></pre>
+            </div>
+          </section>
+
+          <!-- 7. AUTHORING ACTIONS -->
+          <section id="authoring-actions" class="doc-section">
+            <span class="section-tag">Fork Guide &bull; Actions</span>
+            <h2>Authoring New Actions</h2>
+            <p>
+              <strong>Actions</strong> are single-shot commands in the <strong>Actions</strong> dropdown menu (such as <em>Center Pivot</em>, <em>Merge Meshes</em>, <em>Group</em>, or <em>Duplicate</em>) that operate immediately on the current selection without opening a persistent floating tool dialog. There are two ways to add them:
+            </p>
+
+            <h3>Option A: Via Plugin API (Recommended &amp; Upgrade-Safe)</h3>
+            <p>
+              Register actions dynamically from any plugin via <code>context.registerActionMenuItem(...)</code>. Mesh Editor automatically renders the item inside <code>#menuActionsPlugins</code> with its divider, Lucide icon, and optional keyboard shortcut badge.
+            </p>
+            <div class="code-window doc-code-block">
+              <div class="code-header">
+                <div class="code-dots"><span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span></div>
+                <span class="code-title">Registering an Action via Plugin</span>
+                <span style="font-size: 11px; color: var(--accent-hover);">TypeScript</span>
+              </div>
+              <pre class="code-body"><code>context.<span class="code-fn">registerActionMenuItem</span>({
+  id: <span class="code-str">'menuActionSnapToGround'</span>,
+  label: <span class="code-str">'Snap Selected to Ground'</span>,
+  icon: <span class="code-str">'arrow-down-to-line'</span>,
+  shortcut: <span class="code-str">'⌥G'</span>,
+  onClick: () =&gt; {
+    <span class="code-kw">const</span> selected = context.service.<span class="code-fn">getSelectedMesh</span>();
+    <span class="code-kw">if</span> (!selected) {
+      context.<span class="code-fn">showToast</span>(<span class="code-str">'Select a mesh first.'</span>, <span class="code-str">'warning'</span>);
+      <span class="code-kw">return</span>;
+    }
+    selected.<span class="code-fn">computeWorldMatrix</span>(<span class="code-kw">true</span>);
+    <span class="code-kw">const</span> minY = selected.<span class="code-fn">getBoundingInfo</span>().boundingBox.minimumWorld.y;
+    selected.position.y -= minY;
+    context.<span class="code-fn">showToast</span>(<span class="code-str">`Snapped ${selected.name} to Y = 0.`</span>, <span class="code-str">'success'</span>);
+  },
+});</code></pre>
+            </div>
+
+            <h3>Option B: Adding a Built-In Action in a Fork</h3>
+            <ol>
+              <li>
+                <strong>Add the menu button in <code>src/mesheditor.ejs</code></strong> inside <code>&lt;div class="dropdown-menu" id="menuActions"&gt;</code>:
+                <div class="code-window doc-code-block">
+                  <div class="code-header">
+                    <div class="code-dots"><span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span></div>
+                    <span class="code-title">src/mesheditor.ejs (#menuActions)</span>
+                    <span style="font-size: 11px; color: var(--accent-hover);">EJS</span>
+                  </div>
+                  <pre class="code-body"><code>&lt;button class="dropdown-item" id="btnMyCustomAction" title="Apply my custom mesh operation"&gt;
+  &lt;span class="btn-icon"&gt;&lt;i class="app-icon" data-lucide="sparkles"&gt;&lt;/i&gt;&lt;/span&gt;
+  &lt;span class="btn-label"&gt;My Custom Action&lt;/span&gt;
+  &lt;span class="shortcut-tag"&gt;⌥M&lt;/span&gt;
+&lt;/button&gt;</code></pre>
+                </div>
+              </li>
+              <li>
+                <strong>Implement the 3D operation in <code>src/MeshEditorService.ts</code></strong> (keep pure Babylon.js geometry/transform logic inside the service so it can be unit-tested headlessly with <code>NullEngine</code>, and push an undo snapshot before mutating meshes).
+              </li>
+              <li>
+                <strong>Bind the button &amp; shortcut in <code>src/MeshEditorApp.ts</code></strong>, invoke the service method, refresh the outliner, and show a toast notification.
+              </li>
+              <li>
+                <strong>Re-sync templates:</strong> Run <code>npm run sync:templates</code> so <code>src/template.ts</code> includes the new menu button in Web Component builds.
+              </li>
+            </ol>
+          </section>
+
+          <!-- 8. AUTHORING AI-CALLABLE & MCP TOOLS -->
+          <section id="authoring-ai-tools" class="doc-section">
+            <span class="section-tag">Fork Guide &bull; AI &amp; MCP Pipeline</span>
+            <h2>Authoring AI-Callable &amp; Procedural Tools</h2>
+            <p>
+              Mesh Editor ships with <strong>56 built-in procedural &amp; AI-callable tools</strong> in <code>src/tools/builtin/</code>. Any tool you register in <code>createDefaultToolRegistry()</code> automatically becomes available to:
+            </p>
+            <ul>
+              <li>The <strong>In-App AI Mesh Agent</strong> (via OpenAI-compatible Function Calling schemas from <code>ToolRegistry.getOpenAITools()</code>)</li>
+              <li>External coding agents over the <strong>Live MCP Server</strong> (via <code>mesheditor_list_tools</code> &amp; <code>mesheditor_call_tool</code>)</li>
+              <li>Programmatic TypeScript callers via <code>registry.execute(name, args, context)</code></li>
+            </ul>
+
+            <div class="code-window doc-code-block">
+              <div class="code-header">
+                <div class="code-dots"><span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span></div>
+                <span class="code-title">src/tools/builtin/CreatePedestalTool.ts</span>
+                <span style="font-size: 11px; color: var(--accent-hover);">TypeScript</span>
+              </div>
+              <pre class="code-body"><code><span class="code-kw">import</span> { <span class="code-obj">MeshBuilder</span> } <span class="code-kw">from</span> <span class="code-str">'@babylonjs/core'</span>;
+<span class="code-kw">import</span> { <span class="code-obj">AbstractTool</span> } <span class="code-kw">from</span> <span class="code-str">'../AbstractTool'</span>;
+<span class="code-kw">import</span> { <span class="code-obj">ToolExecutionContext</span> } <span class="code-kw">from</span> <span class="code-str">'../ToolExecutionContext'</span>;
+
+<span class="code-kw">export class</span> <span class="code-obj">CreatePedestalTool</span> <span class="code-kw">extends</span> <span class="code-obj">AbstractTool</span> {
+  <span class="code-kw">public readonly</span> name = <span class="code-str">'modeler_create_pedestal'</span>;
+  <span class="code-kw">public readonly</span> description = <span class="code-str">'Creates a cylindrical display pedestal resting on Y = 0.'</span>;
+
+  <span class="code-kw">public readonly</span> parameters = {
+    type: <span class="code-str">'object'</span>,
+    properties: {
+      name: { type: <span class="code-str">'string'</span>, description: <span class="code-str">'Unique mesh name'</span> },
+      diameter: { type: <span class="code-str">'number'</span>, description: <span class="code-str">'Diameter in meters (default 2.0)'</span> },
+      height: { type: <span class="code-str">'number'</span>, description: <span class="code-str">'Height in meters (default 1.0)'</span> },
+      color: { type: <span class="code-str">'string'</span>, description: <span class="code-str">'Hex albedo color (e.g. #d4d4d8)'</span> },
+    },
+    required: [<span class="code-str">'name'</span>],
+  };
+
+  <span class="code-kw">public async</span> <span class="code-fn">execute</span>(args: <span class="code-kw">any</span>, context: <span class="code-obj">ToolExecutionContext</span>): <span class="code-obj">Promise</span>&lt;<span class="code-kw">string</span>&gt; {
+    <span class="code-kw">const</span> diameter = Number(args.diameter ?? 2.0);
+    <span class="code-kw">const</span> height = Number(args.height ?? 1.0);
+
+    <span class="code-kw">const</span> mesh = <span class="code-obj">MeshBuilder</span>.<span class="code-fn">CreateCylinder</span>(
+      args.name,
+      { diameter, height, tessellation: 32 },
+      context.scene
+    );
+    mesh.position.y = height / 2; <span class="code-cm">// Rest flush on Y = 0</span>
+    mesh.material = <span class="code-kw">this</span>.<span class="code-fn">getOrCreateMaterial</span>(context, <span class="code-str">`${args.name}_mat`</span>, args.color || <span class="code-str">'#d4d4d8'</span>, 0.6, 0.1);
+
+    <span class="code-kw">this</span>.<span class="code-fn">applyTransform</span>(mesh, args, context);
+    <span class="code-kw">this</span>.<span class="code-fn">registerMesh</span>(mesh, context);
+
+    <span class="code-kw">return</span> JSON.<span class="code-fn">stringify</span>({ status: <span class="code-str">'ok'</span>, mesh: mesh.name, height, diameter });
+  }
+}</code></pre>
+            </div>
+
+            <p>
+              Export your class from <code>src/tools/builtin/index.ts</code> and register <code>new CreatePedestalTool()</code> inside <code>createDefaultToolRegistry()</code> in <code>src/tools/ToolRegistry.ts</code>.
+            </p>
+
+            <h3 id="modeling-skills">Domain-Specific AI Modeling Skills</h3>
+            <p>
+              AI modeling guidelines live as clean Markdown files in <code>skills/</code> (<code>procedural-modeler.md</code>, <code>figure-sculptor.md</code>, <code>mesh-updater.md</code>, <code>neural-3d-generator.md</code>, <code>voxel-painter.md</code>, <code>image-to-mesh.md</code>). After adding or editing any skill file, run:
+            </p>
+            <div class="code-window doc-code-block">
+              <div class="code-header">
+                <div class="code-dots"><span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span></div>
+                <span class="code-title">Compile Skills into src/builtInSkills.ts</span>
+                <span style="font-size: 11px; color: var(--accent-hover);">Shell</span>
+              </div>
+              <pre class="code-body"><code>npm run sync:skills</code></pre>
+            </div>
+          </section>
+
+          <!-- 9. TESTING -->
+          <section id="testing" class="doc-section">
+            <span class="section-tag">Quality Assurance</span>
+            <h2>Testing Architecture</h2>
+            <p>
+              Mesh Editor uses a two-tier testing strategy that validates both 3D geometry math in Node.js and real WebGL rendering in Chromium:
+            </p>
+            <ul>
+              <li>
+                <strong>Stage 1 &mdash; Headless 3D Integration Tests (<code>tests/integration/</code>):</strong> Uses <strong>Vitest</strong> + <code>jsdom</code> + Babylon.js <code>NullEngine</code> to run real matrix transforms, CSG2 booleans, UV unwrapping, voxel meshing, sculpting, AI agent flows, and plugin hooks directly in Node.js without a GPU.
+              </li>
+              <li>
+                <strong>Stage 2 &mdash; Browser E2E Tests (<code>tests/e2e/</code>):</strong> Uses <strong>Playwright</strong> (Chromium with WebGL) to verify <code>&lt;mesh-editor&gt;</code> mounting, GUI dialogs, outliner sync, undo/redo, and layout switching.
+              </li>
+            </ul>
+            <div class="code-window doc-code-block">
+              <div class="code-header">
+                <div class="code-dots"><span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span></div>
+                <span class="code-title">Running Tests</span>
+                <span style="font-size: 11px; color: var(--accent-hover);">Shell</span>
+              </div>
+              <pre class="code-body"><code>npm run type-check   <span class="code-cm"># TypeScript validation (tsc --noEmit)</span>
+npm test             <span class="code-cm"># Run all Vitest headless 3D integration tests</span>
+npm run test:watch   <span class="code-cm"># Interactive watch mode</span>
+npm run test:e2e     <span class="code-cm"># Playwright Chromium WebGL E2E tests</span>
+npm run test:all     <span class="code-cm"># Full integration + E2E suite</span></code></pre>
+            </div>
+          </section>
+
+          <!-- 10. DEVELOPER SCRIPTS -->
+          <section id="scripts" class="doc-section">
+            <span class="section-tag">Build Workflow</span>
+            <h2>Developer NPM Scripts</h2>
+            <div class="doc-table-wrap">
+              <table class="doc-table">
+                <thead>
+                  <tr>
+                    <th>Script</th>
+                    <th>Purpose</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>npm run dev</code></td>
+                    <td>Starts Webpack Dev Server with hot reload on <code>http://localhost:8080</code> and built-in Local AI &amp; MCP routes.</td>
+                  </tr>
+                  <tr>
+                    <td><code>npm run build</code></td>
+                    <td>Compiles the production standalone web application into <code>dist/</code>.</td>
+                  </tr>
+                  <tr>
+                    <td><code>npm run build:lib</code></td>
+                    <td>Syncs styles, skills, and templates, then builds ESM (<code>dist-lib/esm/</code>), UMD, <code>.d.ts</code>, and the standalone Web Component bundle.</td>
+                  </tr>
+                  <tr>
+                    <td><code>npm run build:pages</code></td>
+                    <td>Builds the standalone bundle + web app and assembles the GitHub Pages site in <code>dist/</code> via <code>scripts/prepare-pages.js</code>.</td>
+                  </tr>
+                  <tr>
+                    <td><code>npm run sync:templates</code></td>
+                    <td>Compiles decentralized <code>src/tools/editor/*.ejs</code> views into <code>toolViews.ts</code> and <code>src/template.ts</code>.</td>
+                  </tr>
+                  <tr>
+                    <td><code>npm run sync:skills</code></td>
+                    <td>Compiles <code>skills/*.md</code> into <code>src/builtInSkills.ts</code>.</td>
+                  </tr>
+                  <tr>
+                    <td><code>npm run ai:bridge</code></td>
+                    <td>Starts the standalone Local AI &amp; MCP Bridge on port <code>8787</code>.</td>
+                  </tr>
+                  <tr>
+                    <td><code>npm run mcp:server</code></td>
+                    <td>Runs the stdio JSON-RPC 2.0 Live Mesh Editor MCP server (<code>scripts/mesheditor-mcp-server.js</code>).</td>
+                  </tr>
+                  <tr>
+                    <td><code>npm run desktop:dev</code> / <code>desktop:build:*</code></td>
+                    <td>Runs Electron against the local dev server or packages native macOS, Windows, and Linux installers into <code>release/</code>.</td>
+                  </tr>
+                  <tr>
+                    <td><code>npm run clean</code></td>
+                    <td>Removes <code>dist/</code>, <code>dist-lib/</code>, <code>dist-itch/</code>, and <code>release/</code>.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- 11. CI/CD -->
+          <section id="cicd" class="doc-section">
+            <span class="section-tag">Automation</span>
+            <h2>CI/CD &amp; GitHub Actions Workflows</h2>
+            <p>
+              Automated build, test, and release pipelines are defined in <code>.github/workflows/</code>:
+            </p>
+            <ul>
+              <li><strong>CI (<code>ci.yml</code>):</strong> Runs on pushes and pull requests &mdash; executes <code>type-check</code>, Vitest integration tests, production web build (<code>dist/</code>), and NPM library build (<code>dist-lib/</code>).</li>
+              <li><strong>Release (<code>release.yml</code>):</strong> Triggered on semantic tags (<code>v*.*.*</code>) &mdash; builds native macOS, Windows, and Linux installers, packages the web bundle (<code>.zip</code>) and NPM tarball (<code>.tgz</code>), publishes the multi-arch Docker image (<code>ghcr.io/peer2p/mesheditor</code>), and creates a GitHub Release with SHA-256 checksums.</li>
+              <li><strong>Pages (<code>pages.yml</code>):</strong> Automatically deploys the website and live web app to GitHub Pages on commits to <code>main</code>.</li>
+            </ul>
+          </section>
+
+        </div>
+      </div>
+    </div>
+
+    <section class="subpage-next-cta">
+      <div class="container">
+        <div class="subpage-next-box">
+          <div>
+            <h2>Ready to deploy or test live?</h2>
+            <p>Explore Docker &amp; Desktop deployment options or try the live Web Component &amp; Plugin integration demo.</p>
+          </div>
+          <div class="subpage-next-actions">
+            <a href="./webcomponent-example.html" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Open Web Component Demo &nearr;</a>
+            <a href="deploy.html" class="btn btn-secondary">Deploy Guide &rarr;</a>
+            <a href="ai-mcp.html" class="btn btn-secondary">AI &amp; MCP &rarr;</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =========================================================================
+       FOOTER
+       ========================================================================= -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <img src="app-icon.svg" alt="Mesh Editor Icon" style="width: 28px; height: 28px;">
+          <span style="font-size: 16px; font-weight: 700; color: var(--text-primary);">Mesh Editor</span>
+        </div>
+        <div class="footer-links">
+          <a href="index.html" class="nav-link">Overview</a>
+          <a href="features.html" class="nav-link">Studio &amp; Formats</a>
+          <a href="ai-mcp.html" class="nav-link">AI &amp; MCP</a>
+          <a href="deploy.html" class="nav-link">Deploy</a>
+          <a href="docs.html" class="nav-link">Docs</a>
+          <a href="roadmap.html" class="nav-link">Roadmap</a>
+          <a href="https://www.youtube.com/@mesh-editor" target="_blank" rel="noopener noreferrer" class="nav-link">YouTube</a>
+          <a href="https://peer2p.itch.io/mesh-editor" target="_blank" rel="noopener noreferrer" class="nav-link">itch.io</a>
+          <a href="https://gamejolt.com/games/mesh-editor/1122865" target="_blank" rel="noopener noreferrer" class="nav-link">Game Jolt</a>
+          <a href="https://www.producthunt.com/products/mesh-editor?embed=true&amp;utm_source=embed&amp;utm_medium=post_embed" target="_blank" rel="noopener noreferrer" class="nav-link">Product Hunt</a>
+          <a href="https://devhunt.org/tool/mesh-editor" target="_blank" rel="noopener noreferrer" class="nav-link">DevHunt</a>
+          <a href="https://www.webcomponents.org/element/mesheditor" target="_blank" rel="noopener noreferrer" class="nav-link">webcomponents.org</a>
+          <a href="https://origintech.live/products/mesh-editor" target="_blank" rel="noopener noreferrer" class="nav-link">Origin Tech</a>
+          <a href="https://github.com/peer2p/mesheditor" target="_blank" rel="noopener noreferrer" class="nav-link">GitHub</a>
+        </div>
+      </div>
+      <div class="footer-copy">
+        <span>&copy; 2026 Daniel Peer. Released under Apache 2.0 License.</span>
+        <span>Made with ❤️ and <a href="https://www.babylonjs.com/" target="_blank" rel="noopener noreferrer">Babylon.js</a></span>
+      </div>
+    </div>
+  </footer>
+  <script>
+    const btnNpm = document.getElementById('btnCopyNpm');
+    if (btnNpm) {
+      const originalHtml = btnNpm.innerHTML;
+      btnNpm.addEventListener('click', function () {
+        navigator.clipboard.writeText('npm install mesheditor').then(() => {
+          this.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3fb950" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+          setTimeout(() => {
+            this.innerHTML = originalHtml;
+          }, 2000);
+        });
+      });
+    }
+  </script>
+</body>
+</html>
