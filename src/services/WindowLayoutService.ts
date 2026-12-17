@@ -694,7 +694,7 @@ export class WindowLayoutService {
           const deltaY = moveEvent.clientY - startY;
 
           let newLeft = Math.max(0, Math.min(window.innerWidth - dialog.offsetWidth, initialLeft + deltaX));
-          let newTop = Math.max(54, Math.min(window.innerHeight - 36, initialTop + deltaY));
+          let newTop = Math.max(44, Math.min(window.innerHeight - 36, initialTop + deltaY));
 
           dialog.style.left = `${newLeft}px`;
           dialog.style.top = `${newTop}px`;
