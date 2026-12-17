@@ -1789,4 +1789,127 @@ describe('MeshEditorApp, PluginManager & HostAppAdapter Integration Tests', () =
     expect((container.querySelector('#settingGridFillTransparentBadge') as HTMLElement).hidden).toBe(false);
     expect(JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY) || '{}')).toEqual(DEFAULT_MESH_EDITOR_SETTINGS);
   });
+
+  it('configures UI background and accent theme colors in Settings and via <mesh-editor> without affecting the 3D canvas', () => {
+    app = new MeshEditorApp({
+      container,
+      engine,
+    });
+
+    const initialClearColor = app.service.scene.clearColor.toHexString();
+    const bgInput = container.querySelector('#settingUIBackgroundColor') as HTMLInputElement;
+    const bgHex = container.querySelector('#settingUIBackgroundColorHex') as HTMLElement;
+    const textInput = container.querySelector('#settingUITextColor') as HTMLInputElement;
+    const textHex = container.querySelector('#settingUITextColorHex') as HTMLElement;
+    const accentInput = container.querySelector('#settingUIAccentColor') as HTMLInputElement;
+    const accentHex = container.querySelector('#settingUIAccentColorHex') as HTMLElement;
+    const accentTextInput = container.querySelector('#settingUIAccentTextColor') as HTMLInputElement;
+    const accentTextHex = container.querySelector('#settingUIAccentTextColorHex') as HTMLElement;
+
+    expect(bgInput.value.toLowerCase()).toBe('#0b0e14');
+    expect(textInput.value.toLowerCase()).toBe('#f0f6fc');
+    expect(accentInput.value.toLowerCase()).toBe('#2f81f7');
+    expect(accentTextHex.textContent).toBe('AUTO');
+    // Default theme does not stamp inline overrides so host CSS custom properties work out of the box
+    expect(app.rootContainer.style.getPropertyValue('--bg-primary')).toBe('');
+    expect(app.rootContainer.style.getPropertyValue('--text-primary')).toBe('');
+    expect(app.rootContainer.style.getPropertyValue('--accent-color')).toBe('');
+    expect(app.rootContainer.style.getPropertyValue('--accent-text')).toBe('');
+
+    // Change UI theme colors (including light background + dark text + custom accent text) via Settings inputs
+    bgInput.value = '#e5e7eb';
+    bgInput.dispatchEvent(new Event('input', { bubbles: true }));
+    textInput.value = '#111827';
+    textInput.dispatchEvent(new Event('input', { bubbles: true }));
+    accentInput.value = '#a855f7';
+    accentInput.dispatchEvent(new Event('input', { bubbles: true }));
+    accentTextInput.value = '#6b21a8';
+    accentTextInput.dispatchEvent(new Event('input', { bubbles: true }));
+
+    expect(app.rootContainer.style.getPropertyValue('--bg-primary')).toBe('#e5e7eb');
+    expect(app.rootContainer.style.getPropertyValue('--text-primary')).toBe('#111827');
+    expect(app.rootContainer.style.getPropertyValue('--accent-color')).toBe('#a855f7');
+    expect(app.rootContainer.style.getPropertyValue('--accent-text')).toBe('#6b21a8');
+    expect(app.rootContainer.style.getPropertyValue('color-scheme')).toBe('light');
+    expect(bgHex.textContent).toBe('#E5E7EB');
+    expect(textHex.textContent).toBe('#111827');
+    expect(accentHex.textContent).toBe('#A855F7');
+    expect(accentTextHex.textContent).toBe('#6B21A8');
+    // 3D canvas clearColor remains untouched
+    expect(app.service.scene.clearColor.toHexString()).toBe(initialClearColor);
+
+    // Persisted in localStorage
+    const stored = JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY) || '{}');
+    expect(stored.uiBackgroundColor).toBe('#e5e7eb');
+    expect(stored.uiTextColor).toBe('#111827');
+    expect(stored.uiAccentColor).toBe('#a855f7');
+    expect(stored.uiAccentTextColor).toBe('#6b21a8');
+
+    // Web Component host attributes override localStorage without overwriting it
+    registerMeshEditorElement();
+    const wc = document.createElement('mesh-editor') as MeshEditorElement;
+    wc.customEngine = new NullEngine();
+    wc.setAttribute('theme-bg', '#121820');
+    wc.setAttribute('theme-text', '#f8fafc');
+    wc.setAttribute('theme-accent', '#10b981');
+    wc.setAttribute('theme-accent-text', '#34d399');
+    document.body.appendChild(wc);
+
+    try {
+      expect(wc.getTheme()).toEqual({
+        background: '#121820',
+        text: '#f8fafc',
+        accent: '#10b981',
+        accentText: '#34d399',
+      });
+      expect(wc.app?.rootContainer.style.getPropertyValue('--bg-primary')).toBe('#121820');
+      expect(wc.app?.rootContainer.style.getPropertyValue('--text-primary')).toBe('#f8fafc');
+      expect(wc.app?.rootContainer.style.getPropertyValue('--accent-color')).toBe('#10b981');
+      expect(wc.app?.rootContainer.style.getPropertyValue('--accent-text')).toBe('#34d399');
+
+      // Dynamic attribute and JS API updates
+      wc.setAttribute('theme-text', '#0f172a');
+      expect(wc.getTheme()?.text).toBe('#0f172a');
+      wc.setAttribute('theme-accent', '#f97316');
+      expect(wc.getTheme()?.accent).toBe('#f97316');
+      wc.setAttribute('theme-accent-text', '#c2410c');
+      expect(wc.getTheme()?.accentText).toBe('#c2410c');
+      wc.setTheme({ background: '#f3f4f6', text: '#1f2937', accent: '#ec4899', accentText: '#be185d' });
+      expect(wc.getTheme()).toEqual({
+        background: '#f3f4f6',
+        text: '#1f2937',
+        accent: '#ec4899',
+        accentText: '#be185d',
+      });
+
+      // localStorage still holds the user's standalone preference
+      const storedAfterWc = JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY) || '{}');
+      expect(storedAfterWc.uiBackgroundColor).toBe('#e5e7eb');
+      expect(storedAfterWc.uiTextColor).toBe('#111827');
+      expect(storedAfterWc.uiAccentColor).toBe('#a855f7');
+      expect(storedAfterWc.uiAccentTextColor).toBe('#6b21a8');
+
+      // Reset removes inline overrides
+      wc.resetTheme();
+      expect(wc.app?.rootContainer.style.getPropertyValue('--bg-primary')).toBe('');
+      expect(wc.app?.rootContainer.style.getPropertyValue('--text-primary')).toBe('');
+      expect(wc.app?.rootContainer.style.getPropertyValue('--accent-color')).toBe('');
+      expect(wc.app?.rootContainer.style.getPropertyValue('--accent-text')).toBe('');
+    } finally {
+      wc.remove();
+    }
+
+    // Reset Defaults in Settings restores defaults and removes inline CSS overrides
+    const btnReset = container.querySelector('#btnResetSettings') as HTMLButtonElement;
+    btnReset.click();
+    expect(app.getUITheme().background).toBe('#0b0e14');
+    expect(app.getUITheme().text).toBe('#f0f6fc');
+    expect(app.getUITheme().accent).toBe('#2f81f7');
+    expect(accentTextHex.textContent).toBe('AUTO');
+    expect(app.rootContainer.style.getPropertyValue('--bg-primary')).toBe('');
+    expect(app.rootContainer.style.getPropertyValue('--text-primary')).toBe('');
+    expect(app.rootContainer.style.getPropertyValue('--accent-color')).toBe('');
+    expect(app.rootContainer.style.getPropertyValue('--accent-text')).toBe('');
+    expect(app.rootContainer.style.getPropertyValue('color-scheme')).toBe('');
+  });
 });

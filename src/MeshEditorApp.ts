@@ -33,6 +33,7 @@ import {
   MCPRelayService,
   MeshEditorAppHost,
   MeshEditorSettings,
+  MeshEditorUITheme,
   ModelingPanelUIService,
   SceneOutlinerService,
   SETTINGS_STORAGE_KEY,
@@ -53,7 +54,7 @@ import { VoxelPainterUIService } from './voxel/VoxelPainterUIService';
 import { PathExtrusionUIService } from './pathExtrusion/PathExtrusionUIService';
 import { MiniCadUIService } from './minicad/MiniCadUIService';
 
-export { DEFAULT_MESH_EDITOR_SETTINGS, MeshEditorSettings, SETTINGS_STORAGE_KEY };
+export { DEFAULT_MESH_EDITOR_SETTINGS, MeshEditorSettings, MeshEditorUITheme, SETTINGS_STORAGE_KEY };
 
 export type LayoutMode = 'floating' | 'stackpanel' | 'dock';
 
@@ -96,6 +97,12 @@ export interface MeshEditorAppOptions {
    * Defaults to true.
    */
   autoShowHelpOnFirstVisit?: boolean;
+
+  /**
+   * Optional initial UI theme overrides (GUI background and accent colors).
+   * Takes precedence over localStorage without overwriting saved user preferences.
+   */
+  theme?: MeshEditorUITheme;
 }
 
 export class MeshEditorApp {
@@ -462,6 +469,10 @@ export class MeshEditorApp {
 
     // Load persisted user settings (grid, gridSize, cameraSpeed, move/rotate snap) before initializing UI
     this.loadSettingsFromStorage();
+
+    if (options.theme) {
+      this.setUITheme(options.theme, { persist: false });
+    }
 
     this.initGUI();
     this.initToolbarAndDialogs();
@@ -1282,6 +1293,27 @@ export class MeshEditorApp {
    */
   public saveSettingsToStorage(): void {
     this.settingsUI.saveSettingsToStorage();
+  }
+
+  /**
+   * Applies UI background and/or accent theme colors (GUI only; 3D canvas is unaffected).
+   */
+  public setUITheme(theme: MeshEditorUITheme, options: { persist?: boolean } = {}): void {
+    this.settingsUI.setUITheme(theme, options);
+  }
+
+  /**
+   * Returns the active UI theme colors.
+   */
+  public getUITheme(): Required<MeshEditorUITheme> {
+    return this.settingsUI.getUITheme();
+  }
+
+  /**
+   * Resets UI theme colors back to defaults (removing inline CSS variable overrides).
+   */
+  public resetUITheme(options: { persist?: boolean } = {}): void {
+    this.settingsUI.resetUITheme(options);
   }
 
   /**

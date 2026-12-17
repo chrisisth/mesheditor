@@ -1,6 +1,6 @@
 import type { Scene } from '@babylonjs/core';
 import { HostAppAdapter, HostAppAdapterOptions } from '../adapters';
-import { MeshEditorApp } from '../MeshEditorApp';
+import { MeshEditorApp, MeshEditorUITheme } from '../MeshEditorApp';
 import { MeshEditorService } from '../MeshEditorService';
 import { MeshEditorPlugin } from '../plugin';
 import { ensureMeshEditorStyles } from '../styles';
@@ -46,6 +46,10 @@ export class MeshEditorElement extends HTMLElement {
       'show-toolbar',
       'show-inspector',
       'show-stats',
+      'theme-bg',
+      'theme-text',
+      'theme-accent',
+      'theme-accent-text',
     ];
   }
 
@@ -98,6 +102,19 @@ export class MeshEditorElement extends HTMLElement {
 
     const layoutAttr = this.getAttribute('layout') as 'floating' | 'stackpanel' | 'dock' | null;
     const initialModelUrl = this.getAttribute('src') || this.getAttribute('model-url') || undefined;
+    const themeBgAttr = this.getAttribute('theme-bg') || undefined;
+    const themeTextAttr = this.getAttribute('theme-text') || undefined;
+    const themeAccentAttr = this.getAttribute('theme-accent') || undefined;
+    const themeAccentTextAttr = this.getAttribute('theme-accent-text') || undefined;
+    const initialTheme: MeshEditorUITheme | undefined =
+      themeBgAttr || themeTextAttr || themeAccentAttr || themeAccentTextAttr
+        ? {
+            background: themeBgAttr,
+            text: themeTextAttr,
+            accent: themeAccentAttr,
+            accentText: themeAccentTextAttr,
+          }
+        : undefined;
 
     this.app = new MeshEditorApp({
       container: appContainer,
@@ -106,6 +123,7 @@ export class MeshEditorElement extends HTMLElement {
       layoutMode:
         layoutAttr === 'stackpanel' || layoutAttr === 'floating' || layoutAttr === 'dock' ? layoutAttr : undefined,
       autoLoadUrl: initialModelUrl,
+      theme: initialTheme,
       events: {
         onSceneModified: () => {
           const meshCount = this.app?.service.importedMeshes.length || 0;
@@ -192,6 +210,38 @@ export class MeshEditorElement extends HTMLElement {
       case 'show-stats':
         this.setStatusVisible(newValue !== 'false');
         break;
+      case 'theme-bg':
+        if (newValue) {
+          this.app.setUITheme({ background: newValue }, { persist: false });
+        } else {
+          this.style.removeProperty('--bg-primary');
+          this.app.rootContainer?.style.removeProperty('--bg-primary');
+        }
+        break;
+      case 'theme-text':
+        if (newValue) {
+          this.app.setUITheme({ text: newValue }, { persist: false });
+        } else {
+          this.style.removeProperty('--text-primary');
+          this.app.rootContainer?.style.removeProperty('--text-primary');
+        }
+        break;
+      case 'theme-accent':
+        if (newValue) {
+          this.app.setUITheme({ accent: newValue }, { persist: false });
+        } else {
+          this.style.removeProperty('--accent-color');
+          this.app.rootContainer?.style.removeProperty('--accent-color');
+        }
+        break;
+      case 'theme-accent-text':
+        if (newValue) {
+          this.app.setUITheme({ accentText: newValue }, { persist: false });
+        } else {
+          this.app.setUITheme({ accentText: '' }, { persist: false });
+          this.style.removeProperty('--accent-text');
+        }
+        break;
     }
   }
 
@@ -236,6 +286,28 @@ export class MeshEditorElement extends HTMLElement {
       if (visible) el.style.removeProperty('display');
       else el.style.setProperty('display', 'none', 'important');
     }
+  }
+
+  /**
+   * Applies UI theme colors (background and/or accent) to the embedded editor GUI.
+   * Derived surfaces, hover, and active colors update automatically; the 3D canvas is unaffected.
+   */
+  public setTheme(theme: MeshEditorUITheme): void {
+    this.app?.setUITheme(theme, { persist: false });
+  }
+
+  /**
+   * Returns the active UI theme colors.
+   */
+  public getTheme(): Required<MeshEditorUITheme> | null {
+    return this.app ? this.app.getUITheme() : null;
+  }
+
+  /**
+   * Resets UI theme overrides back to defaults (or host CSS custom properties).
+   */
+  public resetTheme(): void {
+    this.app?.resetUITheme({ persist: false });
   }
 
   /* =========================================================================

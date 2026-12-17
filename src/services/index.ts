@@ -2,6 +2,7 @@ export type { AppLayoutMode, MeshEditorAppHost } from './MeshEditorAppHost';
 export {
   DEFAULT_MESH_EDITOR_SETTINGS,
   MeshEditorSettings,
+  MeshEditorUITheme,
   SETTINGS_STORAGE_KEY,
   SettingsUIService,
 } from './SettingsUIService';

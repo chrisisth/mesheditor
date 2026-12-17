@@ -22,6 +22,17 @@ import type { MeshEditorAppHost } from './MeshEditorAppHost';
 
 export const SETTINGS_STORAGE_KEY = 'mesheditor_settings';
 
+export interface MeshEditorUITheme {
+  /** Base UI background color (hex, e.g. '#0f1218'). Panel, header, and input surfaces are derived automatically. Does not affect the 3D canvas. */
+  background?: string;
+  /** Primary UI text color (hex, e.g. '#f0f6fc'). Secondary text, muted labels, borders, and hover contrast are derived automatically. */
+  text?: string;
+  /** Primary UI accent color (hex, e.g. '#58a6ff'). Hover, active, focus, and highlight tints are derived automatically. */
+  accent?: string;
+  /** Optional accent text color (hex, e.g. '#1d4ed8') for accent headings, badges, and links. When omitted, derived automatically from accent + text. */
+  accentText?: string;
+}
+
 export interface MeshEditorSettings {
   grid: boolean;
   gridSize: number;
@@ -36,6 +47,10 @@ export interface MeshEditorSettings {
   vertexColor: string;
   vertexSelectionColor: string;
   voxelToolColor: string;
+  uiBackgroundColor: string;
+  uiTextColor: string;
+  uiAccentColor: string;
+  uiAccentTextColor: string;
 }
 
 export const DEFAULT_MESH_EDITOR_SETTINGS: MeshEditorSettings = {
@@ -52,13 +67,181 @@ export const DEFAULT_MESH_EDITOR_SETTINGS: MeshEditorSettings = {
   vertexColor: '#00d9ff',
   vertexSelectionColor: '#ffa61a',
   voxelToolColor: '#ffd91a',
+  uiBackgroundColor: '#0b0e14',
+  uiTextColor: '#f0f6fc',
+  uiAccentColor: '#2f81f7',
+  uiAccentTextColor: '',
 };
 
 export class SettingsUIService {
   public activeSettingsTab: 'editing' | 'ai' = 'editing';
   public syncAISettingsControlsUI: (() => void) | null = null;
+  private uiBackgroundColor: string = DEFAULT_MESH_EDITOR_SETTINGS.uiBackgroundColor;
+  private uiTextColor: string = DEFAULT_MESH_EDITOR_SETTINGS.uiTextColor;
+  private uiAccentColor: string = DEFAULT_MESH_EDITOR_SETTINGS.uiAccentColor;
+  private uiAccentTextColor: string = DEFAULT_MESH_EDITOR_SETTINGS.uiAccentTextColor;
+  private hasCustomUIBackground: boolean = false;
+  private hasCustomUIText: boolean = false;
+  private hasCustomUIAccent: boolean = false;
+  private hasCustomUIAccentText: boolean = false;
 
   constructor(private readonly app: MeshEditorAppHost) {}
+
+  private normalizeHexColor(value: string, fallback: string): string {
+    const trimmed = value.trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) {
+      return trimmed.toLowerCase();
+    }
+    if (/^#[0-9a-fA-F]{3}$/.test(trimmed)) {
+      const r = trimmed[1];
+      const g = trimmed[2];
+      const b = trimmed[3];
+      return `#${r}${r}${g}${g}${b}${b}`.toLowerCase();
+    }
+    return fallback;
+  }
+
+  private isStandaloneDocumentRoot(): boolean {
+    const root = this.app.rootContainer;
+    if (!root || typeof document === 'undefined') return false;
+    return (
+      root.getRootNode?.() === document &&
+      !root.closest('mesh-editor') &&
+      (root === document.body || root.parentElement === document.body)
+    );
+  }
+
+  private isLightHexColor(hex: string): boolean {
+    const clean = hex.replace('#', '');
+    if (clean.length !== 6) return false;
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    // Perceived luminance (Rec. 709)
+    return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.55;
+  }
+
+  private computeDerivedAccentText(): string {
+    const parse = (hex: string): [number, number, number] => [
+      parseInt(hex.slice(1, 3), 16),
+      parseInt(hex.slice(3, 5), 16),
+      parseInt(hex.slice(5, 7), 16),
+    ];
+    const [ar, ag, ab] = parse(this.uiAccentColor);
+    const [tr, tg, tb] = parse(this.uiTextColor);
+    const mix = (a: number, t: number) => Math.round(a * 0.86 + t * 0.14).toString(16).padStart(2, '0');
+    return `#${mix(ar, tr)}${mix(ag, tg)}${mix(ab, tb)}`;
+  }
+
+  private applyCSSThemeVariable(
+    varName: '--bg-primary' | '--text-primary' | '--accent-color' | '--accent-text' | 'color-scheme',
+    value: string | null
+  ): void {
+    const root = this.app.rootContainer;
+    if (root) {
+      if (value) root.style.setProperty(varName, value);
+      else root.style.removeProperty(varName);
+    }
+    if (this.isStandaloneDocumentRoot() && typeof document !== 'undefined') {
+      if (value) document.documentElement.style.setProperty(varName, value);
+      else document.documentElement.style.removeProperty(varName);
+    }
+  }
+
+  public getUITheme(): Required<MeshEditorUITheme> {
+    return {
+      background: this.uiBackgroundColor,
+      text: this.uiTextColor,
+      accent: this.uiAccentColor,
+      accentText: this.hasCustomUIAccentText ? this.uiAccentTextColor : this.computeDerivedAccentText(),
+    };
+  }
+
+  public setUITheme(theme: MeshEditorUITheme, options: { persist?: boolean } = {}): void {
+    if (typeof theme.background === 'string' && theme.background.trim()) {
+      const normalizedBg = this.normalizeHexColor(theme.background, this.uiBackgroundColor);
+      this.uiBackgroundColor = normalizedBg;
+      this.hasCustomUIBackground = normalizedBg !== DEFAULT_MESH_EDITOR_SETTINGS.uiBackgroundColor;
+      this.applyCSSThemeVariable('--bg-primary', normalizedBg);
+      this.applyCSSThemeVariable('color-scheme', this.isLightHexColor(normalizedBg) ? 'light' : 'dark');
+    }
+    if (typeof theme.text === 'string' && theme.text.trim()) {
+      const normalizedText = this.normalizeHexColor(theme.text, this.uiTextColor);
+      this.uiTextColor = normalizedText;
+      this.hasCustomUIText = normalizedText !== DEFAULT_MESH_EDITOR_SETTINGS.uiTextColor;
+      this.applyCSSThemeVariable('--text-primary', normalizedText);
+    }
+    if (typeof theme.accent === 'string' && theme.accent.trim()) {
+      const normalizedAccent = this.normalizeHexColor(theme.accent, this.uiAccentColor);
+      this.uiAccentColor = normalizedAccent;
+      this.hasCustomUIAccent = normalizedAccent !== DEFAULT_MESH_EDITOR_SETTINGS.uiAccentColor;
+      this.applyCSSThemeVariable('--accent-color', normalizedAccent);
+    }
+    if (typeof theme.accentText === 'string') {
+      const trimmed = theme.accentText.trim();
+      if (trimmed) {
+        const normalizedAccentText = this.normalizeHexColor(trimmed, this.computeDerivedAccentText());
+        this.uiAccentTextColor = normalizedAccentText;
+        this.hasCustomUIAccentText = true;
+        this.applyCSSThemeVariable('--accent-text', normalizedAccentText);
+      } else {
+        this.uiAccentTextColor = '';
+        this.hasCustomUIAccentText = false;
+        this.applyCSSThemeVariable('--accent-text', null);
+      }
+    }
+    this.syncUIThemeControls();
+    if (options.persist) {
+      this.saveSettingsToStorage();
+    }
+  }
+
+  public resetUITheme(options: { persist?: boolean } = {}): void {
+    this.uiBackgroundColor = DEFAULT_MESH_EDITOR_SETTINGS.uiBackgroundColor;
+    this.uiTextColor = DEFAULT_MESH_EDITOR_SETTINGS.uiTextColor;
+    this.uiAccentColor = DEFAULT_MESH_EDITOR_SETTINGS.uiAccentColor;
+    this.uiAccentTextColor = DEFAULT_MESH_EDITOR_SETTINGS.uiAccentTextColor;
+    this.hasCustomUIBackground = false;
+    this.hasCustomUIText = false;
+    this.hasCustomUIAccent = false;
+    this.hasCustomUIAccentText = false;
+    this.applyCSSThemeVariable('--bg-primary', null);
+    this.applyCSSThemeVariable('--text-primary', null);
+    this.applyCSSThemeVariable('--accent-color', null);
+    this.applyCSSThemeVariable('--accent-text', null);
+    this.applyCSSThemeVariable('color-scheme', null);
+    this.syncUIThemeControls();
+    if (options.persist) {
+      this.saveSettingsToStorage();
+    }
+  }
+
+  private syncUIThemeControls(): void {
+    const bgInput = this.app.getElement<HTMLInputElement>('settingUIBackgroundColor');
+    const bgHex = this.app.getElement<HTMLElement>('settingUIBackgroundColorHex');
+    if (bgInput) bgInput.value = this.uiBackgroundColor;
+    if (bgHex) bgHex.textContent = this.uiBackgroundColor.toUpperCase();
+
+    const textInput = this.app.getElement<HTMLInputElement>('settingUITextColor');
+    const textHex = this.app.getElement<HTMLElement>('settingUITextColorHex');
+    if (textInput) textInput.value = this.uiTextColor;
+    if (textHex) textHex.textContent = this.uiTextColor.toUpperCase();
+
+    const accentInput = this.app.getElement<HTMLInputElement>('settingUIAccentColor');
+    const accentHex = this.app.getElement<HTMLElement>('settingUIAccentColorHex');
+    if (accentInput) accentInput.value = this.uiAccentColor;
+    if (accentHex) accentHex.textContent = this.uiAccentColor.toUpperCase();
+
+    const accentTextInput = this.app.getElement<HTMLInputElement>('settingUIAccentTextColor');
+    const accentTextHex = this.app.getElement<HTMLElement>('settingUIAccentTextColorHex');
+    const resolvedAccentText = this.hasCustomUIAccentText
+      ? this.uiAccentTextColor
+      : this.computeDerivedAccentText();
+    if (accentTextInput) accentTextInput.value = resolvedAccentText;
+    if (accentTextHex) {
+      accentTextHex.textContent = this.hasCustomUIAccentText ? this.uiAccentTextColor.toUpperCase() : 'AUTO';
+    }
+  }
 
   private getNumericSettingBindings() {
     return [
@@ -204,6 +387,36 @@ export class SettingsUIService {
           binding.apply(val);
         }
       }
+      if (typeof parsed.uiBackgroundColor === 'string' && parsed.uiBackgroundColor.trim()) {
+        const normalizedBg = this.normalizeHexColor(
+          parsed.uiBackgroundColor,
+          DEFAULT_MESH_EDITOR_SETTINGS.uiBackgroundColor
+        );
+        if (normalizedBg !== DEFAULT_MESH_EDITOR_SETTINGS.uiBackgroundColor) {
+          this.setUITheme({ background: normalizedBg }, { persist: false });
+        }
+      }
+      if (typeof parsed.uiTextColor === 'string' && parsed.uiTextColor.trim()) {
+        const normalizedText = this.normalizeHexColor(
+          parsed.uiTextColor,
+          DEFAULT_MESH_EDITOR_SETTINGS.uiTextColor
+        );
+        if (normalizedText !== DEFAULT_MESH_EDITOR_SETTINGS.uiTextColor) {
+          this.setUITheme({ text: normalizedText }, { persist: false });
+        }
+      }
+      if (typeof parsed.uiAccentColor === 'string' && parsed.uiAccentColor.trim()) {
+        const normalizedAccent = this.normalizeHexColor(
+          parsed.uiAccentColor,
+          DEFAULT_MESH_EDITOR_SETTINGS.uiAccentColor
+        );
+        if (normalizedAccent !== DEFAULT_MESH_EDITOR_SETTINGS.uiAccentColor) {
+          this.setUITheme({ accent: normalizedAccent }, { persist: false });
+        }
+      }
+      if (typeof parsed.uiAccentTextColor === 'string' && parsed.uiAccentTextColor.trim()) {
+        this.setUITheme({ accentText: parsed.uiAccentTextColor }, { persist: false });
+      }
     } catch (err) {
       console.warn('Failed to load settings from localStorage:', err);
     }
@@ -226,6 +439,16 @@ export class SettingsUIService {
         vertexColor: this.app.service.sceneParams.vertexColor,
         vertexSelectionColor: this.app.service.sceneParams.vertexSelectionColor,
         voxelToolColor: this.app.service.sceneParams.voxelToolColor,
+        uiBackgroundColor: this.hasCustomUIBackground
+          ? this.uiBackgroundColor
+          : DEFAULT_MESH_EDITOR_SETTINGS.uiBackgroundColor,
+        uiTextColor: this.hasCustomUIText
+          ? this.uiTextColor
+          : DEFAULT_MESH_EDITOR_SETTINGS.uiTextColor,
+        uiAccentColor: this.hasCustomUIAccent
+          ? this.uiAccentColor
+          : DEFAULT_MESH_EDITOR_SETTINGS.uiAccentColor,
+        uiAccentTextColor: this.hasCustomUIAccentText ? this.uiAccentTextColor : '',
       };
       localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(payload));
     } catch (err) {
@@ -270,6 +493,7 @@ export class SettingsUIService {
       }
     }
 
+    this.syncUIThemeControls();
     this.syncAISettingsControlsUI?.();
   }
 
@@ -318,6 +542,7 @@ export class SettingsUIService {
     for (const binding of this.getColorSettingBindings()) {
       binding.apply(DEFAULT_MESH_EDITOR_SETTINGS[binding.key]);
     }
+    this.resetUITheme({ persist: false });
 
     this.syncSettingsUI();
     this.app.updatePanelButtonStates();
@@ -629,6 +854,42 @@ export class SettingsUIService {
 
       colorEl.addEventListener('input', applyAndPersistColor);
       colorEl.addEventListener('change', applyAndPersistColor);
+    }
+
+    const uiBgInput = this.app.getElement<HTMLInputElement>('settingUIBackgroundColor');
+    if (uiBgInput) {
+      const applyUIBg = () => {
+        this.setUITheme({ background: uiBgInput.value }, { persist: true });
+      };
+      uiBgInput.addEventListener('input', applyUIBg);
+      uiBgInput.addEventListener('change', applyUIBg);
+    }
+
+    const uiTextInput = this.app.getElement<HTMLInputElement>('settingUITextColor');
+    if (uiTextInput) {
+      const applyUIText = () => {
+        this.setUITheme({ text: uiTextInput.value }, { persist: true });
+      };
+      uiTextInput.addEventListener('input', applyUIText);
+      uiTextInput.addEventListener('change', applyUIText);
+    }
+
+    const uiAccentInput = this.app.getElement<HTMLInputElement>('settingUIAccentColor');
+    if (uiAccentInput) {
+      const applyUIAccent = () => {
+        this.setUITheme({ accent: uiAccentInput.value }, { persist: true });
+      };
+      uiAccentInput.addEventListener('input', applyUIAccent);
+      uiAccentInput.addEventListener('change', applyUIAccent);
+    }
+
+    const uiAccentTextInput = this.app.getElement<HTMLInputElement>('settingUIAccentTextColor');
+    if (uiAccentTextInput) {
+      const applyUIAccentText = () => {
+        this.setUITheme({ accentText: uiAccentTextInput.value }, { persist: true });
+      };
+      uiAccentTextInput.addEventListener('input', applyUIAccentText);
+      uiAccentTextInput.addEventListener('change', applyUIAccentText);
     }
 
     this.initAISettingsUI();
