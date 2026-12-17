@@ -1,5 +1,7 @@
 import { Nullable, Quaternion, TransformNode, Vector3, Mesh, AnimationGroup } from '@babylonjs/core';
 
+export type SceneBackgroundMode = 'solid' | 'linear' | 'radial';
+
 export interface TextureOptimizationInfo {
   name: string;
   originalSize: number;

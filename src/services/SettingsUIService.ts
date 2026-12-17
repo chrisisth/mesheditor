@@ -17,6 +17,7 @@ import type {
   Neural3DBackendId,
   Neural3DProtocol,
   Neural3DProvidersMap,
+  SceneBackgroundMode,
 } from '../types';
 import type { MeshEditorAppHost } from './MeshEditorAppHost';
 
@@ -51,6 +52,9 @@ export interface MeshEditorSettings {
   uiTextColor: string;
   uiAccentColor: string;
   uiAccentTextColor: string;
+  sceneBackgroundMode: SceneBackgroundMode;
+  clearColor: string;
+  clearColorSecondary: string;
 }
 
 export const DEFAULT_MESH_EDITOR_SETTINGS: MeshEditorSettings = {
@@ -71,6 +75,9 @@ export const DEFAULT_MESH_EDITOR_SETTINGS: MeshEditorSettings = {
   uiTextColor: '#f0f6fc',
   uiAccentColor: '#2f81f7',
   uiAccentTextColor: '',
+  sceneBackgroundMode: 'solid',
+  clearColor: '#141820',
+  clearColorSecondary: '#263248',
 };
 
 export class SettingsUIService {
@@ -332,7 +339,31 @@ export class SettingsUIService {
         hexId: 'settingVoxelToolColorHex',
         apply: (val: string) => this.app.service.setVoxelToolColor(val),
       },
+      {
+        key: 'clearColor' as const,
+        inputId: 'settingSceneBgColor',
+        hexId: 'settingSceneBgColorHex',
+        apply: (val: string) => this.app.service.setClearColor(val),
+      },
+      {
+        key: 'clearColorSecondary' as const,
+        inputId: 'settingSceneBgColorSecondary',
+        hexId: 'settingSceneBgColorSecondaryHex',
+        apply: (val: string) => this.app.service.setClearColorSecondary(val),
+      },
     ];
+  }
+
+  private syncSceneBgModeState(): void {
+    const isSolid = this.app.service.sceneParams.sceneBackgroundMode === 'solid';
+    const secondaryItem = this.app.getElement<HTMLElement>('settingSceneBgSecondaryItem');
+    const solidBadge = this.app.getElement<HTMLElement>('settingSceneBgSolidBadge');
+    if (secondaryItem) {
+      secondaryItem.classList.toggle('is-transparent-fill', isSolid);
+    }
+    if (solidBadge) {
+      solidBadge.hidden = !isSolid;
+    }
   }
 
   private syncGridFillTransparencyState(): void {
@@ -373,6 +404,13 @@ export class SettingsUIService {
       }
       if (typeof parsed.gridFillTransparent === 'boolean') {
         this.app.service.setGridFillTransparent(parsed.gridFillTransparent);
+      }
+      if (
+        parsed.sceneBackgroundMode === 'solid' ||
+        parsed.sceneBackgroundMode === 'linear' ||
+        parsed.sceneBackgroundMode === 'radial'
+      ) {
+        this.app.service.setSceneBackgroundMode(parsed.sceneBackgroundMode);
       }
       for (const binding of this.getNumericSettingBindings()) {
         const val = parsed[binding.key];
@@ -449,6 +487,9 @@ export class SettingsUIService {
           ? this.uiAccentColor
           : DEFAULT_MESH_EDITOR_SETTINGS.uiAccentColor,
         uiAccentTextColor: this.hasCustomUIAccentText ? this.uiAccentTextColor : '',
+        sceneBackgroundMode: this.app.service.sceneParams.sceneBackgroundMode,
+        clearColor: this.app.service.sceneParams.clearColor,
+        clearColorSecondary: this.app.service.sceneParams.clearColorSecondary,
       };
       localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(payload));
     } catch (err) {
@@ -467,6 +508,12 @@ export class SettingsUIService {
       gridFillTransparentToggle.checked = !!this.app.service.sceneParams.gridFillTransparent;
     }
     this.syncGridFillTransparencyState();
+
+    const sceneBgModeSelect = this.app.getElement<HTMLSelectElement>('settingSceneBgMode');
+    if (sceneBgModeSelect) {
+      sceneBgModeSelect.value = this.app.service.sceneParams.sceneBackgroundMode;
+    }
+    this.syncSceneBgModeState();
 
     for (const binding of this.getNumericSettingBindings()) {
       const currentVal = this.app.service.sceneParams[binding.key];
@@ -542,6 +589,7 @@ export class SettingsUIService {
     for (const binding of this.getColorSettingBindings()) {
       binding.apply(DEFAULT_MESH_EDITOR_SETTINGS[binding.key]);
     }
+    this.app.service.setSceneBackgroundMode(DEFAULT_MESH_EDITOR_SETTINGS.sceneBackgroundMode);
     this.resetUITheme({ persist: false });
 
     this.syncSettingsUI();
@@ -787,6 +835,12 @@ export class SettingsUIService {
       gridFillTransparentToggle.addEventListener('change', () => {
         this.app.service.setGridFillTransparent(gridFillTransparentToggle.checked);
         this.syncGridFillTransparencyState();
+
+    const sceneBgModeSelect = this.app.getElement<HTMLSelectElement>('settingSceneBgMode');
+    if (sceneBgModeSelect) {
+      sceneBgModeSelect.value = this.app.service.sceneParams.sceneBackgroundMode;
+    }
+    this.syncSceneBgModeState();
         this.saveSettingsToStorage();
       });
     }
@@ -854,6 +908,16 @@ export class SettingsUIService {
 
       colorEl.addEventListener('input', applyAndPersistColor);
       colorEl.addEventListener('change', applyAndPersistColor);
+    }
+
+    const sceneBgModeSelect = this.app.getElement<HTMLSelectElement>('settingSceneBgMode');
+    if (sceneBgModeSelect) {
+      sceneBgModeSelect.addEventListener('change', () => {
+        const val = sceneBgModeSelect.value as SceneBackgroundMode;
+        this.app.service.setSceneBackgroundMode(val);
+        this.syncSceneBgModeState();
+        this.saveSettingsToStorage();
+      });
     }
 
     const uiBgInput = this.app.getElement<HTMLInputElement>('settingUIBackgroundColor');

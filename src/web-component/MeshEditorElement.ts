@@ -5,7 +5,7 @@ import { MeshEditorService } from '../MeshEditorService';
 import { MeshEditorPlugin } from '../plugin';
 import { ensureMeshEditorStyles } from '../styles';
 import { getMeshEditorTemplate } from '../template';
-import { ExportOptions } from '../types';
+import { ExportOptions, SceneBackgroundMode } from '../types';
 
 export interface MeshEditorElementEvents {
   'editor-ready': CustomEvent<{ app: MeshEditorApp; service: MeshEditorService }>;
@@ -41,6 +41,8 @@ export class MeshEditorElement extends HTMLElement {
       'layout',
       'grid',
       'clear-color',
+      'clear-color-secondary',
+      'scene-bg-mode',
       'suppress-download',
       'save-button-label',
       'show-toolbar',
@@ -150,6 +152,16 @@ export class MeshEditorElement extends HTMLElement {
       this.app.service.setClearColor(clearColorAttr);
     }
 
+    const clearColorSecondaryAttr = this.getAttribute('clear-color-secondary');
+    if (clearColorSecondaryAttr) {
+      this.app.service.setClearColorSecondary(clearColorSecondaryAttr);
+    }
+
+    const sceneBgModeAttr = this.getAttribute('scene-bg-mode');
+    if (sceneBgModeAttr === 'solid' || sceneBgModeAttr === 'linear' || sceneBgModeAttr === 'radial') {
+      this.app.service.setSceneBackgroundMode(sceneBgModeAttr);
+    }
+
     // Apply layout element visibility attributes if specified
     if (this.hasAttribute('show-toolbar')) {
       this.setToolbarVisible(this.getAttribute('show-toolbar') !== 'false');
@@ -194,6 +206,16 @@ export class MeshEditorElement extends HTMLElement {
       case 'clear-color':
         if (newValue) {
           this.app.service.setClearColor(newValue);
+        }
+        break;
+      case 'clear-color-secondary':
+        if (newValue) {
+          this.app.service.setClearColorSecondary(newValue);
+        }
+        break;
+      case 'scene-bg-mode':
+        if (newValue === 'solid' || newValue === 'linear' || newValue === 'radial') {
+          this.app.service.setSceneBackgroundMode(newValue as SceneBackgroundMode);
         }
         break;
       case 'suppress-download':

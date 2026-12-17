@@ -215,13 +215,42 @@ export class InspectorGuiService {
     this.guiScene = new dat.GUI({ autoPlace: false, width: 280 });
     containerScene?.appendChild(this.guiScene.domElement);
 
+    let lastSceneBgMode = this.app.service.sceneParams.sceneBackgroundMode;
+    this.sceneControllers['sceneBackgroundMode'] = this.guiScene
+      .add(this.app.service.sceneParams, 'sceneBackgroundMode', {
+        Solid: 'solid',
+        'Linear Gradient': 'linear',
+        'Radial Vignette': 'radial',
+      })
+      .name('Bg Mode')
+      .onChange((v: 'solid' | 'linear' | 'radial') => {
+        const prev = lastSceneBgMode;
+        lastSceneBgMode = v;
+        this.app.service.setSceneBackgroundMode(v);
+        if (prev !== v) {
+          this.app.service.recordAction({
+            name: 'Change Background Mode',
+            undo: () => {
+              lastSceneBgMode = prev;
+              this.app.service.setSceneBackgroundMode(prev);
+              this.sceneControllers['sceneBackgroundMode']?.updateDisplay();
+            },
+            redo: () => {
+              lastSceneBgMode = v;
+              this.app.service.setSceneBackgroundMode(v);
+              this.sceneControllers['sceneBackgroundMode']?.updateDisplay();
+            },
+          });
+        }
+      });
+
     let pendingClearColor: string | null = null;
     this.sceneControllers['clearColor'] = this.guiScene
       .addColor(this.app.service.sceneParams, 'clearColor')
       .name('Background')
       .onChange((v: string) => {
         if (pendingClearColor === null) {
-          pendingClearColor = this.app.service.scene.clearColor.toHexString().slice(0, 7);
+          pendingClearColor = this.app.service.sceneParams.clearColor;
         }
         this.isDraggingGuiSlider = true;
         this.app.service.setClearColor(v);
@@ -233,8 +262,44 @@ export class InspectorGuiService {
         if (prev && prev.toLowerCase() !== v.toLowerCase()) {
           this.app.service.recordAction({
             name: 'Change Background Color',
-            undo: () => this.app.service.setClearColor(prev),
-            redo: () => this.app.service.setClearColor(v),
+            undo: () => {
+              this.app.service.setClearColor(prev);
+              this.sceneControllers['clearColor']?.updateDisplay();
+            },
+            redo: () => {
+              this.app.service.setClearColor(v);
+              this.sceneControllers['clearColor']?.updateDisplay();
+            },
+          });
+        }
+      });
+
+    let pendingClearColorSecondary: string | null = null;
+    this.sceneControllers['clearColorSecondary'] = this.guiScene
+      .addColor(this.app.service.sceneParams, 'clearColorSecondary')
+      .name('Gradient Color 2')
+      .onChange((v: string) => {
+        if (pendingClearColorSecondary === null) {
+          pendingClearColorSecondary = this.app.service.sceneParams.clearColorSecondary;
+        }
+        this.isDraggingGuiSlider = true;
+        this.app.service.setClearColorSecondary(v);
+      })
+      .onFinishChange((v: string) => {
+        this.isDraggingGuiSlider = false;
+        const prev = pendingClearColorSecondary;
+        pendingClearColorSecondary = null;
+        if (prev && prev.toLowerCase() !== v.toLowerCase()) {
+          this.app.service.recordAction({
+            name: 'Change Secondary Background Color',
+            undo: () => {
+              this.app.service.setClearColorSecondary(prev);
+              this.sceneControllers['clearColorSecondary']?.updateDisplay();
+            },
+            redo: () => {
+              this.app.service.setClearColorSecondary(v);
+              this.sceneControllers['clearColorSecondary']?.updateDisplay();
+            },
           });
         }
       });

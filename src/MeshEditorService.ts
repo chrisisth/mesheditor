@@ -13,6 +13,7 @@ import {
   HighlightLayer,
   InitializeCSG2Async,
   IsCSG2Ready,
+  Layer,
   LinesMesh,
   Material,
   Matrix,
@@ -26,6 +27,7 @@ import {
   PointerEventTypes,
   PointerInfo,
   Quaternion,
+  RawTexture,
   Scene,
   SceneLoader,
   SceneSerializer,
@@ -156,6 +158,7 @@ import {
   MeshEditorProjectData,
   MeshEditorServiceEvents,
   PrimitiveConfig,
+  SceneBackgroundMode,
   ScreenshotCaptureResult,
   ScreenshotMode,
   TextureOptimizationInfo,
@@ -177,6 +180,8 @@ export class MeshEditorService {
   public sunLight: DirectionalLight;
   public gridMesh: Mesh;
   public gridMaterial: GridMaterial;
+  public backgroundGradientLayer: Layer | null = null;
+  public backgroundGradientTexture: RawTexture | null = null;
   public highlightLayer: HighlightLayer;
   public gizmoManager: GizmoManager;
   public aiAgent: AIAgentService;
@@ -318,6 +323,8 @@ export class MeshEditorService {
   // Parameters
   public sceneParams = {
     clearColor: '#141820',
+    clearColorSecondary: '#263248',
+    sceneBackgroundMode: 'solid' as SceneBackgroundMode,
     grid: true,
     gridSize: 20,
     gridLineColor: '#3299fd',
@@ -698,6 +705,14 @@ export class MeshEditorService {
     this.decalController?.setActive(false);
     this.texturePaintController?.dispose();
     this.textMeshController?.setSurfacePlacementActive(false);
+    if (this.backgroundGradientLayer) {
+      this.backgroundGradientLayer.dispose();
+      this.backgroundGradientLayer = null;
+    }
+    if (this.backgroundGradientTexture) {
+      this.backgroundGradientTexture.dispose();
+      this.backgroundGradientTexture = null;
+    }
     this.miniCadController?.dispose();
     if (this.engine) {
       this.engine.stopRenderLoop();
@@ -10579,8 +10594,107 @@ export class MeshEditorService {
   }
 
   public setClearColor(hex: string): void {
-    this.sceneParams.clearColor = hex;
-    this.scene.clearColor = Color4.FromHexString(hex + 'ff');
+    this.sceneParams.clearColor = this.normalizeHexColor(hex, '#141820');
+    this.applySceneBackground();
+  }
+
+  public setClearColorSecondary(hex: string): void {
+    this.sceneParams.clearColorSecondary = this.normalizeHexColor(hex, '#263248');
+    this.applySceneBackground();
+  }
+
+  public setSceneBackgroundMode(mode: SceneBackgroundMode): void {
+    const valid: SceneBackgroundMode =
+      mode === 'linear' || mode === 'radial' || mode === 'solid' ? mode : 'solid';
+    this.sceneParams.sceneBackgroundMode = valid;
+    this.applySceneBackground();
+  }
+
+  public applySceneBackground(): void {
+    const primaryHex = this.normalizeHexColor(this.sceneParams.clearColor, '#141820');
+    const secondaryHex = this.normalizeHexColor(this.sceneParams.clearColorSecondary, '#263248');
+    this.sceneParams.clearColor = primaryHex;
+    this.sceneParams.clearColorSecondary = secondaryHex;
+    this.scene.clearColor = Color4.FromHexString(primaryHex + 'ff');
+
+    const mode = this.sceneParams.sceneBackgroundMode;
+    if (mode === 'solid') {
+      if (this.backgroundGradientLayer) {
+        this.backgroundGradientLayer.dispose();
+        this.backgroundGradientLayer = null;
+      }
+      if (this.backgroundGradientTexture) {
+        this.backgroundGradientTexture.dispose();
+        this.backgroundGradientTexture = null;
+      }
+      return;
+    }
+
+    const c1 = Color3.FromHexString(primaryHex);
+    const c2 = Color3.FromHexString(secondaryHex);
+    const r1 = Math.round(c1.r * 255);
+    const g1 = Math.round(c1.g * 255);
+    const b1 = Math.round(c1.b * 255);
+    const r2 = Math.round(c2.r * 255);
+    const g2 = Math.round(c2.g * 255);
+    const b2 = Math.round(c2.b * 255);
+
+    let width = 1;
+    let height = 256;
+    let pixels: Uint8Array;
+
+    if (mode === 'linear') {
+      pixels = new Uint8Array(width * height * 4);
+      for (let y = 0; y < height; y++) {
+        // invertY=false: y=0 is bottom (v=0), y=height-1 is top (v=1); primary at top, secondary at bottom
+        const t = 1 - y / (height - 1);
+        const offset = y * 4;
+        pixels[offset] = Math.round(r1 + (r2 - r1) * t);
+        pixels[offset + 1] = Math.round(g1 + (g2 - g1) * t);
+        pixels[offset + 2] = Math.round(b1 + (b2 - b1) * t);
+        pixels[offset + 3] = 255;
+      }
+    } else {
+      width = 128;
+      height = 128;
+      pixels = new Uint8Array(width * height * 4);
+      const maxDist = Math.SQRT1_2;
+      for (let y = 0; y < height; y++) {
+        const dy = y / (height - 1) - 0.5;
+        for (let x = 0; x < width; x++) {
+          const dx = x / (width - 1) - 0.5;
+          const dist = Math.min(1, Math.hypot(dx, dy) / maxDist);
+          const t = dist * dist * (3 - 2 * dist);
+          const offset = (y * width + x) * 4;
+          pixels[offset] = Math.round(r1 + (r2 - r1) * t);
+          pixels[offset + 1] = Math.round(g1 + (g2 - g1) * t);
+          pixels[offset + 2] = Math.round(b1 + (b2 - b1) * t);
+          pixels[offset + 3] = 255;
+        }
+      }
+    }
+
+    if (this.backgroundGradientTexture) {
+      this.backgroundGradientTexture.dispose();
+    }
+    const tex = RawTexture.CreateRGBATexture(
+      pixels,
+      width,
+      height,
+      this.scene,
+      false,
+      false,
+      Texture.BILINEAR_SAMPLINGMODE
+    );
+    tex.name = 'editor_background_gradient_tex';
+    tex.wrapU = Texture.CLAMP_ADDRESSMODE;
+    tex.wrapV = Texture.CLAMP_ADDRESSMODE;
+    this.backgroundGradientTexture = tex;
+
+    if (!this.backgroundGradientLayer) {
+      this.backgroundGradientLayer = new Layer('editor_background_gradient', null, this.scene, true);
+    }
+    this.backgroundGradientLayer.texture = tex;
   }
 
   public setGridVisible(visible: boolean): void {

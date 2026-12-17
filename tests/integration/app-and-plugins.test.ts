@@ -1912,4 +1912,80 @@ describe('MeshEditorApp, PluginManager & HostAppAdapter Integration Tests', () =
     expect(app.rootContainer.style.getPropertyValue('--accent-text')).toBe('');
     expect(app.rootContainer.style.getPropertyValue('color-scheme')).toBe('');
   });
+
+  it('configures default scene background color and linear/radial gradients in Settings and <mesh-editor>', () => {
+    app = new MeshEditorApp({
+      container,
+      engine,
+    });
+
+    const modeSelect = container.querySelector('#settingSceneBgMode') as HTMLSelectElement;
+    const primaryInput = container.querySelector('#settingSceneBgColor') as HTMLInputElement;
+    const secondaryInput = container.querySelector('#settingSceneBgColorSecondary') as HTMLInputElement;
+    const solidBadge = container.querySelector('#settingSceneBgSolidBadge') as HTMLElement;
+
+    expect(modeSelect.value).toBe('solid');
+    expect(primaryInput.value.toLowerCase()).toBe('#141820');
+    expect(secondaryInput.value.toLowerCase()).toBe('#263248');
+    expect(solidBadge.hidden).toBe(false);
+    expect(app.service.backgroundGradientLayer).toBeNull();
+
+    // Switch to linear gradient and update colors via Settings
+    modeSelect.value = 'linear';
+    modeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    primaryInput.value = '#1a1f2e';
+    primaryInput.dispatchEvent(new Event('input', { bubbles: true }));
+    secondaryInput.value = '#3a4a6b';
+    secondaryInput.dispatchEvent(new Event('input', { bubbles: true }));
+
+    expect(solidBadge.hidden).toBe(true);
+    expect(app.service.sceneParams.sceneBackgroundMode).toBe('linear');
+    expect(app.service.sceneParams.clearColor).toBe('#1a1f2e');
+    expect(app.service.sceneParams.clearColorSecondary).toBe('#3a4a6b');
+    expect(app.service.backgroundGradientLayer).not.toBeNull();
+    expect(app.service.backgroundGradientTexture).not.toBeNull();
+
+    // Switch to radial studio vignette
+    modeSelect.value = 'radial';
+    modeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(app.service.sceneParams.sceneBackgroundMode).toBe('radial');
+    expect(app.service.backgroundGradientLayer).not.toBeNull();
+    expect(app.service.backgroundGradientTexture?.getSize().width).toBe(128);
+
+    // Persisted in localStorage
+    const stored = JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY) || '{}');
+    expect(stored.sceneBackgroundMode).toBe('radial');
+    expect(stored.clearColor).toBe('#1a1f2e');
+    expect(stored.clearColorSecondary).toBe('#3a4a6b');
+
+    // Web Component attributes configure scene background gradient cleanly
+    registerMeshEditorElement();
+    const wc = document.createElement('mesh-editor') as MeshEditorElement;
+    wc.customEngine = new NullEngine();
+    wc.setAttribute('scene-bg-mode', 'linear');
+    wc.setAttribute('clear-color', '#202634');
+    wc.setAttribute('clear-color-secondary', '#0b0e14');
+    document.body.appendChild(wc);
+
+    try {
+      expect(wc.service?.sceneParams.sceneBackgroundMode).toBe('linear');
+      expect(wc.service?.sceneParams.clearColor).toBe('#202634');
+      expect(wc.service?.sceneParams.clearColorSecondary).toBe('#0b0e14');
+      expect(wc.service?.backgroundGradientLayer).not.toBeNull();
+
+      wc.setAttribute('scene-bg-mode', 'solid');
+      expect(wc.service?.backgroundGradientLayer).toBeNull();
+    } finally {
+      wc.remove();
+    }
+
+    // Reset Defaults restores solid #141820 and disposes gradient layer
+    const btnReset = container.querySelector('#btnResetSettings') as HTMLButtonElement;
+    btnReset.click();
+    expect(app.service.sceneParams.sceneBackgroundMode).toBe('solid');
+    expect(app.service.sceneParams.clearColor).toBe('#141820');
+    expect(app.service.sceneParams.clearColorSecondary).toBe('#263248');
+    expect(app.service.backgroundGradientLayer).toBeNull();
+    expect(solidBadge.hidden).toBe(false);
+  });
 });

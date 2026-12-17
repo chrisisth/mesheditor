@@ -1069,6 +1069,49 @@
               </div>
 
               <div class="settings-section">
+                <h4 class="settings-section-title"><i class="app-icon" data-lucide="image"></i> Default Scene Background</h4>
+
+                <div class="setting-item">
+                  <div class="setting-header">
+                    <div class="setting-info">
+                      <label class="setting-label" for="settingSceneBgMode">Background Mode</label>
+                      <span class="setting-desc">Choose a solid color, vertical linear gradient, or radial studio vignette for the 3D viewport</span>
+                    </div>
+                    <div class="setting-value-group">
+                      <select id="settingSceneBgMode" class="tool-select" aria-label="Scene Background Mode" style="min-width: 150px;">
+                        <option value="solid" selected>Solid Color</option>
+                        <option value="linear">Linear Gradient</option>
+                        <option value="radial">Radial Vignette</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="setting-item setting-item-color">
+                  <div class="setting-info">
+                    <label class="setting-label" for="settingSceneBgColor">Primary Background Color</label>
+                    <span class="setting-desc">Solid background color, or top / center color when a gradient is active</span>
+                  </div>
+                  <div class="setting-color-control">
+                    <span class="setting-color-hex" id="settingSceneBgColorHex">#141820</span>
+                    <input type="color" id="settingSceneBgColor" class="setting-color-input" value="#141820" />
+                  </div>
+                </div>
+
+                <div class="setting-item setting-item-color is-transparent-fill" id="settingSceneBgSecondaryItem">
+                  <div class="setting-info">
+                    <label class="setting-label" for="settingSceneBgColorSecondary">Secondary Gradient Color</label>
+                    <span class="setting-desc">Bottom (linear) or outer edge (radial) color for the 3D scene gradient</span>
+                  </div>
+                  <div class="setting-color-control">
+                    <span class="setting-color-badge" id="settingSceneBgSolidBadge">Solid</span>
+                    <span class="setting-color-hex" id="settingSceneBgColorSecondaryHex">#263248</span>
+                    <input type="color" id="settingSceneBgColorSecondary" class="setting-color-input" value="#263248" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="settings-section">
                 <h4 class="settings-section-title"><i class="app-icon" data-lucide="paintbrush"></i> UI Theme</h4>
 
                 <div class="setting-item setting-item-color">
