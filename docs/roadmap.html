@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Development Roadmap — Mesh Editor</title>
+  <meta name="description" content="Explore the Mesh Editor development roadmap: core geometric stabilization, next-generation AI modeling pipelines, and upcoming skeletal animation authoring.">
+  <link rel="canonical" href="https://peer2p.github.io/mesheditor/roadmap.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Mesh Editor">
+  <meta property="og:url" content="https://peer2p.github.io/mesheditor/roadmap.html">
+  <meta property="og:title" content="Development Roadmap — Mesh Editor">
+  <meta property="og:description" content="Explore the Mesh Editor development roadmap: core geometric stabilization, next-generation AI modeling pipelines, and upcoming skeletal animation authoring.">
+  <meta property="og:image" content="https://peer2p.github.io/mesheditor/cover.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Development Roadmap — Mesh Editor">
+  <meta name="twitter:description" content="Explore the Mesh Editor development roadmap: core geometric stabilization, next-generation AI modeling pipelines, and upcoming skeletal animation authoring.">
+  <meta name="twitter:image" content="https://peer2p.github.io/mesheditor/cover.jpg">
+  <link rel="icon" type="image/svg+xml" href="app-icon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- =========================================================================
+       NAVIGATION BAR
+       ========================================================================= -->
+  <header class="site-header">
+    <div class="container nav-container">
+      <a href="index.html" class="brand">
+        <img src="app-icon.svg" alt="Mesh Editor Logo" class="brand-icon">
+        <span>Mesh Editor</span>
+      </a>
+
+      <nav aria-label="Primary navigation">
+        <ul class="nav-links">
+          <li><a href="index.html" class="nav-link">Overview</a></li>
+          <li><a href="features.html" class="nav-link">Studio &amp; Formats</a></li>
+          <li><a href="ai-mcp.html" class="nav-link">AI &amp; MCP</a></li>
+          <li><a href="deploy.html" class="nav-link">Deploy</a></li>
+          <li><a href="docs.html" class="nav-link">Docs</a></li>
+          <li><a href="roadmap.html" class="nav-link active" aria-current="page">Roadmap</a></li>
+        </ul>
+      </nav>
+
+      <div class="nav-actions">
+        <a href="https://github.com/peer2p/mesheditor" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-nav btn-nav-hide-sm">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"></path><path d="M9 18c-4.51 2-5-2-7-2"></path></svg>
+          <span>GitHub</span>
+        </a>
+        <a href="./app.html" class="btn btn-primary btn-nav">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+          <span>Launch Editor</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-hero">
+      <div class="container">
+        <div class="page-breadcrumb">
+          <a href="index.html">Home</a>
+          <span>/</span>
+          <span>Roadmap</span>
+        </div>
+        <h1 class="page-hero-title">Development <span class="text-gradient">Roadmap</span></h1>
+        <p class="page-hero-desc">
+          Mesh Editor is actively expanded into a complete end-to-end character, CAD, and game-asset creation suite. Here are our current and upcoming milestones.
+        </p>
+      </div>
+    </section>
+
+    <!-- =========================================================================
+         ROADMAP: NEXT STEPS
+         ========================================================================= -->
+    <section id="roadmap" class="section" style="background: rgba(16, 21, 30, 0.4);">
+      <div class="container">
+        <div class="roadmap-grid">
+          <!-- Step 1 -->
+          <div class="roadmap-card">
+            <span class="roadmap-badge badge-in-progress">In Progress</span>
+            <div class="roadmap-step-num">Milestone 01</div>
+            <h3 class="roadmap-title">1. Bugfixing &amp; Stabilization</h3>
+            <p class="roadmap-desc">
+              Continuous stabilization of core geometric operations, refinement and enhancement of tools and UX and hardening scene management.
+            </p>
+          </div>
+
+          <!-- Step 2 -->
+          <div class="roadmap-card">
+            <span class="roadmap-badge badge-in-progress">In Progress</span>
+            <div class="roadmap-step-num">Milestone 02</div>
+            <h3 class="roadmap-title">2. Enhancing AI Generation</h3>
+            <p class="roadmap-desc">
+              Continuous improvement of AI pipelines and LLM Helper API's for better AI generated meshes. Continue refining multi-turn visual self-correction so AI-generated figures and props require even less manual cleanup.
+            </p>
+          </div>
+
+          <!-- Step 3 -->
+          <div class="roadmap-card">
+            <span class="roadmap-badge badge-upcoming">Upcoming</span>
+            <div class="roadmap-step-num">Milestone 03</div>
+            <h3 class="roadmap-title">3. Animation Editing</h3>
+            <p class="roadmap-desc">
+              Full-featured skeletal and transform animation authoring environment. Keyframe timeline, dope sheet, curve interpolation (B&eacute;zier, linear, step), pose library, and multi-track clip sequencing for GLB export.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="subpage-next-cta">
+      <div class="container">
+        <div class="subpage-next-box">
+          <div>
+            <h2>Want to shape what comes next?</h2>
+            <p>Mesh Editor is open source under Apache 2.0. Open a feature request, follow releases on GitHub, or jump straight into the studio.</p>
+          </div>
+          <div class="subpage-next-actions">
+            <a href="./app.html" class="btn btn-primary">Launch Mesh Editor</a>
+            <a href="https://github.com/peer2p/mesheditor/issues" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">GitHub Issues &nearr;</a>
+            <a href="features.html" class="btn btn-secondary">Studio &amp; Formats &rarr;</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =========================================================================
+       FOOTER
+       ========================================================================= -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <img src="app-icon.svg" alt="Mesh Editor Icon" style="width: 28px; height: 28px;">
+          <span style="font-size: 16px; font-weight: 700; color: var(--text-primary);">Mesh Editor</span>
+        </div>
+        <div class="footer-links">
+          <a href="index.html" class="nav-link">Overview</a>
+          <a href="features.html" class="nav-link">Studio &amp; Formats</a>
+          <a href="ai-mcp.html" class="nav-link">AI &amp; MCP</a>
+          <a href="deploy.html" class="nav-link">Deploy</a>
+          <a href="docs.html" class="nav-link">Docs</a>
+          <a href="roadmap.html" class="nav-link">Roadmap</a>
+          <a href="https://www.youtube.com/@mesh-editor" target="_blank" rel="noopener noreferrer" class="nav-link">YouTube</a>
+          <a href="https://peer2p.itch.io/mesh-editor" target="_blank" rel="noopener noreferrer" class="nav-link">itch.io</a>
+          <a href="https://gamejolt.com/games/mesh-editor/1122865" target="_blank" rel="noopener noreferrer" class="nav-link">Game Jolt</a>
+          <a href="https://www.producthunt.com/products/mesh-editor?embed=true&amp;utm_source=embed&amp;utm_medium=post_embed" target="_blank" rel="noopener noreferrer" class="nav-link">Product Hunt</a>
+          <a href="https://devhunt.org/tool/mesh-editor" target="_blank" rel="noopener noreferrer" class="nav-link">DevHunt</a>
+          <a href="https://www.webcomponents.org/element/mesheditor" target="_blank" rel="noopener noreferrer" class="nav-link">webcomponents.org</a>
+          <a href="https://origintech.live/products/mesh-editor" target="_blank" rel="noopener noreferrer" class="nav-link">Origin Tech</a>
+          <a href="https://github.com/peer2p/mesheditor" target="_blank" rel="noopener noreferrer" class="nav-link">GitHub</a>
+        </div>
+      </div>
+      <div class="footer-copy">
+        <span>&copy; 2026 Daniel Peer. Released under Apache 2.0 License.</span>
+        <span>Made with ❤️ and <a href="https://www.babylonjs.com/" target="_blank" rel="noopener noreferrer">Babylon.js</a></span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1881,9 +1881,12 @@ function startStandaloneBridgeServer(
     console.warn('[Local AI Bridge] Server error:', err);
   });
 
-  server.listen(port, '127.0.0.1', () => {
+  const host = options.host || process.env.LOCAL_AI_BRIDGE_HOST || '127.0.0.1';
+
+  server.listen(port, host, () => {
     if (!options.silent) {
-      console.log(`[Local AI Bridge] OpenAI-compatible server listening on http://localhost:${port}`);
+      const displayHost = host === '0.0.0.0' ? 'localhost' : host;
+      console.log(`[Local AI Bridge] OpenAI-compatible server listening on http://${displayHost}:${port} (bound to ${host})`);
       console.log(`[Local AI Bridge] Active routes: /api/copilot/v1, /api/antigravity/v1, /api/cli/v1, /api/mcp, /sdapi`);
     }
   });

@@ -1731,9 +1731,10 @@ describe('MeshEditorService Integration Tests (Babylon NullEngine)', () => {
       service.selectMesh(box);
 
       service.focusOnSelected();
+      expect(service.camera.position.z).toBeGreaterThan(box.position.z);
       service.focusOnAll();
       service.resetCamera();
-      expect(service.camera.position).toEqual(new Vector3(0, 2.5, -6));
+      expect(service.camera.position).toEqual(new Vector3(0, 2.5, 6));
     });
   });
 

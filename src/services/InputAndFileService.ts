@@ -241,6 +241,50 @@ export class InputAndFileService {
       );
     };
 
+    const stopViewportRotation = () => {
+      if (this.app.service.isViewportRotationActive()) {
+        (this.app.service.camera as any).useAutoRotationBehavior = false;
+      }
+    };
+
+    const handlePointerOrMouseDown = (e: Event) => {
+      if (!this.app.service.isViewportRotationActive()) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.('#btnViewportRotation')) return;
+      stopViewportRotation();
+    };
+
+    // Stop Viewport Rotation immediately on any mouse/touch or keyboard user input
+    this.app.addGlobalListener(window, 'pointerdown', handlePointerOrMouseDown, { capture: true });
+    this.app.addGlobalListener(window, 'mousedown', handlePointerOrMouseDown, { capture: true });
+
+    this.app.addGlobalListener(
+      window,
+      'wheel',
+      () => {
+        stopViewportRotation();
+      },
+      { capture: true, passive: true }
+    );
+
+    this.app.addGlobalListener(
+      window,
+      'keydown',
+      (e: KeyboardEvent) => {
+        if (forwardedNavigationEvents.has(e)) return;
+        if (!this.app.service.isViewportRotationActive()) return;
+        if (e.key === 'Meta' || e.key === 'Control' || e.key === 'Shift' || e.key === 'Alt') {
+          return;
+        }
+        const lower = e.key.toLowerCase();
+        if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && lower === 'k') {
+          return;
+        }
+        stopViewportRotation();
+      },
+      { capture: true }
+    );
+
     this.app.addGlobalListener(window, 'keydown', (e: KeyboardEvent) => {
       if (forwardedNavigationEvents.has(e)) return;
       const settingsModal = this.app.getElement<HTMLDialogElement>('settingsModal');
@@ -346,9 +390,17 @@ export class InputAndFileService {
           this.app.closeExportDialog();
           this.app.closeScreenshotDialog();
           this.app.closeAboutModal();
+        } else if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && key === 's') {
+          e.preventDefault();
         } else if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && key === 'p') {
           e.preventDefault();
           this.app.openScreenshotDialog();
+        } else if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && key === 'k') {
+          e.preventDefault();
+          const nextActive = !this.app.service.isViewportRotationActive();
+          (this.app.service.camera as any).useAutoRotationBehavior = nextActive;
+          this.app.updatePanelButtonStates();
+          this.app.showToast(`Auto-rotate camera ${nextActive ? 'enabled' : 'disabled'}`, 'info');
         } else if (key === 'f' && !e.ctrlKey && !e.metaKey && !e.altKey) {
           this.app.service.focusOnSelected();
         } else if ((e.metaKey || e.ctrlKey) && key === 'z') {
@@ -382,12 +434,21 @@ export class InputAndFileService {
       } else if ((e.metaKey || e.ctrlKey) && key === 'd') {
         e.preventDefault();
         this.app.service.duplicateSelectedMesh();
+      } else if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && key === 's') {
+        e.preventDefault();
+        void this.app.saveBabylonScene();
       } else if ((e.metaKey || e.ctrlKey) && key === 'e') {
         e.preventDefault();
         this.app.openExportDialog();
       } else if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && key === 'p') {
         e.preventDefault();
         this.app.openScreenshotDialog();
+      } else if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && key === 'k') {
+        e.preventDefault();
+        const nextActive = !this.app.service.isViewportRotationActive();
+        (this.app.service.camera as any).useAutoRotationBehavior = nextActive;
+        this.app.updatePanelButtonStates();
+        this.app.showToast(`Auto-rotate camera ${nextActive ? 'enabled' : 'disabled'}`, 'info');
       } else if (this.app.service.facetEditorActive && this.app.service.selectedFaceId !== null && !e.ctrlKey && !e.metaKey && !e.altKey) {
         if (!e.shiftKey && key === 'x') {
           e.preventDefault();
@@ -453,6 +514,7 @@ export class InputAndFileService {
         const hadOpenOverlay =
           inDropdownMenu ||
           Boolean(this.app.getElement('exportModal')?.classList.contains('active')) ||
+          Boolean(this.app.getElement('optimizeActionModal')?.classList.contains('active')) ||
           Boolean((this.app.getElement('aboutModal') || document.getElementById('aboutModal'))?.classList.contains('active')) ||
           this.app.isHelpModalOpen() ||
           this.app.helpModals.wasRecentlyClosedByEscape() ||
@@ -463,6 +525,7 @@ export class InputAndFileService {
 
         this.app.closeAllDropdowns();
         this.app.closeExportDialog();
+        this.app.closeOptimizeActionDialog();
         this.app.closeAboutModal();
         this.app.closeHelpModal();
         this.app.closeGuidedTour(true);

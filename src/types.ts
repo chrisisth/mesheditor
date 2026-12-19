@@ -1,5 +1,7 @@
 import { Nullable, Quaternion, TransformNode, Vector3, Mesh, AnimationGroup } from '@babylonjs/core';
 
+export type SceneBackgroundMode = 'solid' | 'linear' | 'radial';
+
 export interface TextureOptimizationInfo {
   name: string;
   originalSize: number;
@@ -53,10 +55,29 @@ export interface PrimitiveConfig {
 
 export type CSGOperationType = 'subtract' | 'union' | 'intersect' | 'slice';
 
+export type ExportCompressionPreset = 'none' | 'lossless' | 'draco_balanced' | 'draco_ultra' | 'decimate_50' | 'custom';
+
+export interface ExportCompressionOptions {
+  preset: ExportCompressionPreset;
+  weldVertices?: boolean;
+  removeDegenerateFaces?: boolean;
+  removeUnusedVertices?: boolean;
+  dracoCompression?: boolean;
+  decimatePercent?: number;
+}
+
+export interface ExportTextureOptimizationOptions {
+  enabled: boolean;
+  quality?: number;
+  maxResolution?: number;
+}
+
 export interface ExportOptions {
   format: 'glb' | 'gltf' | 'obj' | 'stl' | 'babylon' | 'splat' | 'ply';
   filename: string;
   selectedOnly?: boolean;
+  compression?: ExportCompressionOptions;
+  textureOptimization?: ExportTextureOptimizationOptions;
 }
 
 export type ScreenshotMode = 'current' | '4-directions' | '8-directions';
@@ -72,6 +93,7 @@ export interface MeshEditorServiceEvents {
   onSelectionChanged?: (nodes: TransformNode[], activeMesh: Mesh | null, subMeshId: number | null) => void;
   onSceneModified?: () => void;
   onHistoryChanged?: (canUndo: boolean, canRedo: boolean) => void;
+  onDocumentStateChanged?: (sceneName: string, isDirty: boolean) => void;
   onStatusChanged?: (text: string, isBusy?: boolean) => void;
   onToast?: (message: string, type: 'info' | 'success' | 'warning' | 'error') => void;
   onModelLoaded?: (filename: string) => void;
@@ -83,6 +105,7 @@ export interface MeshEditorServiceEvents {
   onFacetEditorStateChanged?: (active: boolean) => void;
   onAnimationsLoaded?: (names: string[], currentGroup: AnimationGroup | null) => void;
   onAnimProgress?: (currentFrame: number) => void;
+  onViewportRotationChanged?: (active: boolean) => void;
   onExportModel?: (blob: Blob, filename: string, format: ExportOptions['format']) => Promise<boolean> | boolean;
 }
 
@@ -103,6 +126,8 @@ export interface Neural3DProviderConfig {
   endpointUrl: string;
   apiKey?: string;
   modelId?: string;
+  /** Whether the remote generator supports server-side PBR texture synthesis (uncheck for --disable_tex to skip wasted texture passes). */
+  supportsTextures?: boolean;
 }
 
 export type Neural3DProvidersMap = Record<Neural3DBackendId, Neural3DProviderConfig>;
@@ -168,19 +193,29 @@ export type AIAgentProtocol =
 
 export type AIAgentReasoningEffort = '' | 'low' | 'medium' | 'high';
 
+export type AI3DPipelineId = 'fast' | 'standard' | 'neural' | 'full' | 'custom';
+
+export interface AIAgentTokenUsage {
+  inputTokens: number;
+  outputTokens: number;
+}
+
 export interface AIAgentEndpointConfig {
   protocol?: AIAgentProtocol;
+  pipeline?: AI3DPipelineId;
   baseUrl: string;
   apiKey: string;
   model: string;
   temperature?: number;
+  sendTemperature?: boolean;
   maxTokens?: number;
   promptCaching?: boolean;
   ollamaNumCtx?: number;
   azureApiVersion?: string;
   reasoningEffort?: AIAgentReasoningEffort;
+  inputTokenPricePerMillion?: number;
+  outputTokenPricePerMillion?: number;
   maxIterations?: number;
-  minPolygons?: number;
   maxPolygons?: number;
   createTextures?: boolean;
   createNormalMaps?: boolean;
@@ -218,6 +253,7 @@ export interface AIAgentChatMessage {
   content: string;
   images?: string[];
   toolSteps?: AIAgentToolExecutionStep[];
+  usage?: AIAgentTokenUsage;
   timestamp: number;
 }
 
@@ -225,12 +261,14 @@ export interface AIAgentRequestOptions {
   prompt: string;
   images?: string[];
   mode?: 'create_or_update' | 'replace_scene';
+  pipeline?: AI3DPipelineId;
   includeViewportSnapshot?: boolean;
   visualCritique?: boolean;
   checkZFighting?: boolean;
   signal?: AbortSignal;
   onStep?: (step: AIAgentToolExecutionStep) => void;
   onStatus?: (statusText: string) => void;
+  onUsage?: (usage: { generation: AIAgentTokenUsage; session: AIAgentTokenUsage }) => void;
 }
 
 export interface MeshEditorVoxelProjectState {

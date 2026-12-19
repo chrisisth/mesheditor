@@ -70,7 +70,6 @@ test.describe('Mesh Editor E2E Tests', () => {
     await expect(page.locator('#dialog-mesh')).toBeVisible();
     await expect(page.locator('#dialog-material')).toBeVisible();
     await expect(page.locator('#dialog-anim')).toBeVisible();
-    await expect(page.locator('#dialog-textures')).toBeVisible();
 
     // Verify startup and Babylon scene 3D mesh loaders are present in DOM
     await expect(page.locator('#appStartupLoader')).toBeAttached();

@@ -454,7 +454,15 @@ export class MiniCadUIService {
         overlayContainer.innerHTML = '';
         return;
       }
-      const viewport = camera.viewport.toGlobal(engine.getRenderWidth(), engine.getRenderHeight());
+      const hwScale =
+        typeof engine.getHardwareScalingLevel === 'function' ? engine.getHardwareScalingLevel() : 1;
+      const viewport = camera.viewport.toGlobal(
+        engine.getRenderWidth() * hwScale,
+        engine.getRenderHeight() * hwScale
+      );
+      const canvasRect = this.app.service.canvas?.getBoundingClientRect();
+      const offsetLeft = canvasRect?.left ?? 0;
+      const offsetTop = canvasRect?.top ?? 0;
       const transform = scene.getTransformMatrix();
       const pills: string[] = [];
       for (const g of ctrl.activeGuides) {
@@ -467,7 +475,7 @@ export class MiniCadUIService {
         if (projected.z >= 0 && projected.z <= 1) {
           const cls = g.kind === 'center' ? 'minicad-guide-pill is-center' : 'minicad-guide-pill';
           pills.push(
-            `<div class="${cls}" style="left:${Math.round(projected.x)}px;top:${Math.round(projected.y)}px;">${g.label}</div>`
+            `<div class="${cls}" style="left:${Math.round(offsetLeft + projected.x)}px;top:${Math.round(offsetTop + projected.y)}px;">${g.label}</div>`
           );
         }
       }

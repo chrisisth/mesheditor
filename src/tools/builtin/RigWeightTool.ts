@@ -26,7 +26,7 @@ export class RigWeightTool extends AbstractTool {
         description: 'Skeleton hierarchy preset when action is "auto_rig" (default "humanoid").',
       },
       boneNameOrIndex: {
-        type: ['string', 'integer'],
+        anyOf: [{ type: 'string' }, { type: 'integer' }],
         description: 'Bone name (e.g. "UpperArm_L") or bone index for weight painting or posing.',
       },
       brushMode: {

@@ -990,22 +990,48 @@ export class ModelCompressor {
   }
 
   /**
+   * Safely reads the byte size of a single vertex buffer attribute without throwing
+   * RangeError when an attribute's underlying ArrayBuffer length does not match
+   * the mesh's current total vertex count (e.g. after partial AI/procedural edits).
+   */
+  private static getSafeVertexBufferBytes(mesh: Mesh, kind: string): number {
+    try {
+      const vb = mesh.getVertexBuffer?.(kind);
+      if (vb) {
+        const raw = vb.getData?.();
+        if (raw) {
+          if (ArrayBuffer.isView(raw)) {
+            return raw.byteLength;
+          }
+          if (Array.isArray(raw)) {
+            return raw.length * 4;
+          }
+        }
+      }
+      const data = mesh.getVerticesData(kind);
+      return data ? data.length * 4 : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  /**
    * Calculates the approximate raw vertex geometry memory buffer footprint in bytes.
    */
   public static calculateMeshesBufferBytes(meshes: Mesh[]): number {
     let bytes = 0;
     for (const mesh of meshes) {
       if (!mesh || mesh.isDisposed()) continue;
-      const pos = mesh.getVerticesData(VertexBuffer.PositionKind);
-      if (pos) bytes += pos.length * 4;
-      const nrm = mesh.getVerticesData(VertexBuffer.NormalKind);
-      if (nrm) bytes += nrm.length * 4;
-      const uvs = mesh.getVerticesData(VertexBuffer.UVKind);
-      if (uvs) bytes += uvs.length * 4;
-      const col = mesh.getVerticesData(VertexBuffer.ColorKind);
-      if (col) bytes += col.length * 4;
-      const ind = mesh.getIndices();
-      if (ind) bytes += ind.length * (mesh.getTotalVertices() > 65535 ? 4 : 2);
+      bytes += this.getSafeVertexBufferBytes(mesh, VertexBuffer.PositionKind);
+      bytes += this.getSafeVertexBufferBytes(mesh, VertexBuffer.NormalKind);
+      bytes += this.getSafeVertexBufferBytes(mesh, VertexBuffer.UVKind);
+      bytes += this.getSafeVertexBufferBytes(mesh, VertexBuffer.ColorKind);
+      try {
+        const ind = mesh.getIndices();
+        if (ind) bytes += ind.length * (mesh.getTotalVertices() > 65535 ? 4 : 2);
+      } catch {
+        // Ignore malformed index buffers during UI stats calculation
+      }
     }
     return bytes;
   }

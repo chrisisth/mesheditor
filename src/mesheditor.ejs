@@ -49,10 +49,11 @@
             <button
               class="dropdown-item"
               id="btnSaveBabylonScene"
-              title="Save full scene and editor state (.babylon)"
+              title="Save full scene and editor state (.babylon) (Cmd+S / Ctrl+S)"
             >
               <span class="btn-icon"><i class="app-icon" data-lucide="save"></i></span>
               <span class="btn-label">Save Scene</span>
+              <span class="shortcut-tag">⌘S</span>
             </button>
             <button class="dropdown-item" id="btnExportMenu" title="Export 3D Model">
               <span class="btn-icon"><i class="app-icon" data-lucide="download"></i></span>
@@ -88,6 +89,10 @@
             <button class="dropdown-item" id="btnMergeMeshes" title="Merge selected meshes into a single combined mesh">
               <span class="btn-icon"><i class="app-icon" data-lucide="combine"></i></span>
               <span class="btn-label">Merge Meshes</span>
+            </button>
+            <button class="dropdown-item" id="btnOptimizeModelAction" title="Clean up geometry, decimate polygons, or optimize textures in the current scene">
+              <span class="btn-icon"><i class="app-icon" data-lucide="file-archive"></i></span>
+              <span class="btn-label">Optimize Mesh &amp; Textures...</span>
             </button>
             <div class="dropdown-divider"></div>
             <button class="dropdown-item" id="btnGroup" title="Group selected meshes (Cmd+G / Ctrl+G)">
@@ -127,6 +132,15 @@
             <button class="dropdown-item active" id="btnToggleGrid" title="Toggle ground grid">
               <span class="btn-icon"><i class="app-icon" data-lucide="grid-3x3"></i></span>
               <span class="btn-label">Ground Grid</span>
+            </button>
+            <button
+              class="dropdown-item"
+              id="btnViewportRotation"
+              title="Toggle camera auto-rotation (Cmd+K / Ctrl+K)"
+            >
+              <span class="btn-icon"><i class="app-icon" data-lucide="rotate-3d"></i></span>
+              <span class="btn-label">Auto-Rotate Camera</span>
+              <span class="shortcut-tag">⌘K</span>
             </button>
             <button
               class="dropdown-item"
@@ -227,6 +241,32 @@
           <button class="tool-btn gizmo-btn" id="btnGizmoBounds" title="Bounds (Key: B)">
             <span class="btn-icon"><i class="app-icon" data-lucide="box-select"></i></span><span class="btn-badge">B</span>
           </button>
+        </div>
+
+        <!-- Document / Scene Name (inline editable) -->
+        <div class="toolbar-doc-title" id="toolbarDocTitle">
+          <button
+            type="button"
+            class="toolbar-doc-display"
+            id="btnSceneNameDisplay"
+            aria-label="Scene name — click to rename"
+            title="Click to rename scene"
+          >
+            <span class="toolbar-doc-icon" aria-hidden="true"><i class="app-icon" data-lucide="file-box"></i></span>
+            <span class="toolbar-doc-dirty" id="sceneDirtyDot" aria-hidden="true" title="Unsaved changes"></span>
+            <span class="toolbar-doc-name" id="sceneNameText">untitled_scene</span>
+            <span class="toolbar-doc-edit-icon" aria-hidden="true"><i class="app-icon" data-lucide="pencil"></i></span>
+          </button>
+          <input
+            type="text"
+            class="toolbar-doc-input"
+            id="sceneNameInput"
+            aria-label="Scene filename without extension"
+            placeholder="untitled_scene"
+            spellcheck="false"
+            autocomplete="off"
+            style="display: none"
+          />
         </div>
 
         <div class="btn-group panel-group">
@@ -442,8 +482,6 @@
         <%- include('./tools/editor/MaterialEditorTool.ejs') %>
         <%- include('./tools/editor/UVUnwrapEditorTool.ejs') %>
         <%- include('./tools/editor/BakingEditorTool.ejs') %>
-        <%- include('./tools/editor/TextureOptimizerEditorTool.ejs') %>
-        <%- include('./tools/editor/CompressModelEditorTool.ejs') %>
         <%- include('./tools/editor/SceneEnvironmentEditorTool.ejs') %>
         <%- include('./tools/editor/AnimationPlayerEditorTool.ejs') %>
         <%- include('./tools/editor/RiggingEditorTool.ejs') %>
@@ -454,6 +492,8 @@
         <%- include('./tools/editor/HeightmapEditorTool.ejs') %>
         <%- include('./tools/editor/GaussianSplatEditorTool.ejs') %>
         <%- include('./tools/editor/NodeGraphEditorTool.ejs') %>
+        <%- include('./tools/editor/PhotogrammetryEditorTool.ejs') %>
+        <%- include('./tools/editor/ShaderStudioEditorTool.ejs') %>
         </div>
       </div>
 
@@ -1027,6 +1067,97 @@
                   </div>
                 </div>
               </div>
+
+              <div class="settings-section">
+                <h4 class="settings-section-title"><i class="app-icon" data-lucide="image"></i> Default Scene Background</h4>
+
+                <div class="setting-item">
+                  <div class="setting-header">
+                    <div class="setting-info">
+                      <label class="setting-label" for="settingSceneBgMode">Background Mode</label>
+                      <span class="setting-desc">Choose a solid color, vertical linear gradient, or radial studio vignette for the 3D viewport</span>
+                    </div>
+                    <div class="setting-value-group">
+                      <select id="settingSceneBgMode" class="tool-select" aria-label="Scene Background Mode" style="min-width: 150px;">
+                        <option value="solid" selected>Solid Color</option>
+                        <option value="linear">Linear Gradient</option>
+                        <option value="radial">Radial Vignette</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="setting-item setting-item-color">
+                  <div class="setting-info">
+                    <label class="setting-label" for="settingSceneBgColor">Primary Background Color</label>
+                    <span class="setting-desc">Solid background color, or top / center color when a gradient is active</span>
+                  </div>
+                  <div class="setting-color-control">
+                    <span class="setting-color-hex" id="settingSceneBgColorHex">#141820</span>
+                    <input type="color" id="settingSceneBgColor" class="setting-color-input" value="#141820" />
+                  </div>
+                </div>
+
+                <div class="setting-item setting-item-color is-transparent-fill" id="settingSceneBgSecondaryItem">
+                  <div class="setting-info">
+                    <label class="setting-label" for="settingSceneBgColorSecondary">Secondary Gradient Color</label>
+                    <span class="setting-desc">Bottom (linear) or outer edge (radial) color for the 3D scene gradient</span>
+                  </div>
+                  <div class="setting-color-control">
+                    <span class="setting-color-badge" id="settingSceneBgSolidBadge">Solid</span>
+                    <span class="setting-color-hex" id="settingSceneBgColorSecondaryHex">#263248</span>
+                    <input type="color" id="settingSceneBgColorSecondary" class="setting-color-input" value="#263248" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="settings-section">
+                <h4 class="settings-section-title"><i class="app-icon" data-lucide="paintbrush"></i> UI Theme</h4>
+
+                <div class="setting-item setting-item-color">
+                  <div class="setting-info">
+                    <label class="setting-label" for="settingUIBackgroundColor">UI Background Color</label>
+                    <span class="setting-desc">Base background for toolbars, panels, and dialogs (surfaces are derived automatically; 3D canvas unaffected)</span>
+                  </div>
+                  <div class="setting-color-control">
+                    <span class="setting-color-hex" id="settingUIBackgroundColorHex">#0B0E14</span>
+                    <input type="color" id="settingUIBackgroundColor" class="setting-color-input" value="#0b0e14" />
+                  </div>
+                </div>
+
+                <div class="setting-item setting-item-color">
+                  <div class="setting-info">
+                    <label class="setting-label" for="settingUITextColor">UI Text Color</label>
+                    <span class="setting-desc">Primary text color for labels, menus, and panels (secondary text and borders are derived automatically)</span>
+                  </div>
+                  <div class="setting-color-control">
+                    <span class="setting-color-hex" id="settingUITextColorHex">#F0F6FC</span>
+                    <input type="color" id="settingUITextColor" class="setting-color-input" value="#f0f6fc" />
+                  </div>
+                </div>
+
+                <div class="setting-item setting-item-color">
+                  <div class="setting-info">
+                    <label class="setting-label" for="settingUIAccentColor">UI Accent Color</label>
+                    <span class="setting-desc">Primary accent for active buttons, highlights, focus rings, and interactive states</span>
+                  </div>
+                  <div class="setting-color-control">
+                    <span class="setting-color-hex" id="settingUIAccentColorHex">#2F81F7</span>
+                    <input type="color" id="settingUIAccentColor" class="setting-color-input" value="#2f81f7" />
+                  </div>
+                </div>
+
+                <div class="setting-item setting-item-color">
+                  <div class="setting-info">
+                    <label class="setting-label" for="settingUIAccentTextColor">UI Accent Text Color</label>
+                    <span class="setting-desc">Color for accent headings, badges, and links (auto-derived from accent &amp; text until customized)</span>
+                  </div>
+                  <div class="setting-color-control">
+                    <span class="setting-color-hex" id="settingUIAccentTextColorHex">AUTO</span>
+                    <input type="color" id="settingUIAccentTextColor" class="setting-color-input" value="#4a92f8" />
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -1204,6 +1335,61 @@
                     </div>
                   </div>
 
+                  <!-- Temperature Controls -->
+                  <div class="settings-ai-grid">
+                    <div class="ai-form-group">
+                      <label class="ai-inline-check-label" for="aiSendTemperatureCheck">
+                        <input type="checkbox" id="aiSendTemperatureCheck" checked />
+                        <span>Send Temperature</span>
+                      </label>
+                      <span class="ai-field-hint">Uncheck to omit <code>temperature</code> and use the model's default (for reasoning or fixed-temperature models).</span>
+                    </div>
+                    <div class="ai-form-group">
+                      <label for="aiTemperatureInput">Temperature</label>
+                      <input
+                        type="number"
+                        id="aiTemperatureInput"
+                        class="ai-input"
+                        min="0"
+                        max="2"
+                        step="0.05"
+                        value="0.2"
+                      />
+                      <span class="ai-field-hint">Range 0.0 (deterministic) to 2.0 (creative). Default: 0.2.</span>
+                    </div>
+                  </div>
+
+                  <!-- Optional Token Cost Estimation -->
+                  <div class="settings-ai-grid">
+                    <div class="ai-form-group">
+                      <label for="aiInputTokenPriceInput">Input Token Price ($ / 1M)</label>
+                      <input
+                        type="number"
+                        id="aiInputTokenPriceInput"
+                        class="ai-input"
+                        min="0"
+                        step="any"
+                        placeholder="Optional (e.g. 3.00)"
+                      />
+                    </div>
+                    <div class="ai-form-group">
+                      <label for="aiOutputTokenPriceInput">Output Token Price ($ / 1M)</label>
+                      <input
+                        type="number"
+                        id="aiOutputTokenPriceInput"
+                        class="ai-input"
+                        min="0"
+                        step="any"
+                        placeholder="Optional (e.g. 15.00)"
+                      />
+                    </div>
+                  </div>
+                  <div class="ai-form-group" style="margin-top: -4px;">
+                    <span class="ai-field-hint">
+                      Optional. When set, hovering over token counts in the AI Agent shows a cost estimate popup. Token caching, reasoning tiers, and provider-specific discounts are not accounted for — reported input and output tokens are simply multiplied by the prices you enter. Leave both empty to disable the popup.
+                    </span>
+                  </div>
+
                   <!-- Contextual Protocol-Specific Options (shown only when relevant to active protocol) -->
                   <div id="aiProtocolOptionsContainer" class="ai-protocol-options-box" style="display: none;">
                     <!-- Anthropic Options -->
@@ -1297,9 +1483,101 @@
                 </div>
               </div>
 
+              <!-- Section 1b: 3D Generation Pipeline -->
+              <div class="settings-section">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+                  <h4 class="settings-section-title" style="margin: 0;">
+                    <i class="app-icon" data-lucide="workflow"></i> Default 3D Pipeline
+                  </h4>
+                  <span id="aiPipelineCustomBadge" class="ai-pipeline-custom-badge" style="display: none;">
+                    Custom Pipeline
+                  </span>
+                </div>
+                <div class="ai-slider-subtext" style="margin-bottom: 8px;">
+                  Selected automatically on startup. You can override the pipeline per request in the AI Mesh Agent panel.
+                </div>
+                <div id="aiPipelineCards" class="ai-pipeline-cards-grid" role="group" aria-label="3D Pipeline Presets">
+                  <button type="button" class="ai-pipeline-card active" id="btnAIPipeline_fast" data-pipeline="fast" aria-pressed="true">
+                    <div class="ai-pipeline-card-top">
+                      <span class="ai-pipeline-card-icon"><i class="app-icon" data-lucide="zap"></i></span>
+                      <span class="ai-pipeline-card-heading">
+                        <span class="ai-pipeline-card-title">Script-First</span>
+                        <span class="ai-pipeline-card-tag">Default</span>
+                      </span>
+                      <span class="ai-pipeline-active-pill"><i class="app-icon" data-lucide="check"></i> Active</span>
+                    </div>
+                    <div class="ai-pipeline-card-desc">
+                      Builds complete PBR models in a single Babylon.js script using high-level helpers. <br/><br/><strong>Best for:</strong> frontier LLMs (Gemini 4, Claude, GPT), buildings, props, vehicles &amp; fast iteration.
+                    </div>
+                    <div class="ai-pipeline-card-meta">
+                      <span>5 Skills</span>
+                      <span>5 Tools</span>
+                      <span>4 Steps</span>
+                    </div>
+                  </button>
+
+                  <button type="button" class="ai-pipeline-card" id="btnAIPipeline_standard" data-pipeline="standard" aria-pressed="false">
+                    <div class="ai-pipeline-card-top">
+                      <span class="ai-pipeline-card-icon"><i class="app-icon" data-lucide="layers"></i></span>
+                      <span class="ai-pipeline-card-heading">
+                        <span class="ai-pipeline-card-title">Core Tools</span>
+                        <span class="ai-pipeline-card-tag">Balanced</span>
+                      </span>
+                      <span class="ai-pipeline-active-pill"><i class="app-icon" data-lucide="check"></i> Active</span>
+                    </div>
+                    <div class="ai-pipeline-card-desc">
+                      Step-by-step modeling with 20 structured JSON tools (SDF, Lathe, Tube, CAD, Splats). <br/><br/><strong>Best for:</strong> smaller/local LLMs (Ollama), precision MiniCAD, or Gaussian Splats.
+                    </div>
+                    <div class="ai-pipeline-card-meta">
+                      <span>6 Skills</span>
+                      <span>20 Tools</span>
+                      <span>6 Steps</span>
+                    </div>
+                  </button>
+
+                  <button type="button" class="ai-pipeline-card" id="btnAIPipeline_neural" data-pipeline="neural" aria-pressed="false">
+                    <div class="ai-pipeline-card-top">
+                      <span class="ai-pipeline-card-icon"><i class="app-icon" data-lucide="cpu"></i></span>
+                      <span class="ai-pipeline-card-heading">
+                        <span class="ai-pipeline-card-title">Neural 3D</span>
+                        <span class="ai-pipeline-card-tag">Hunyuan / TRELLIS</span>
+                      </span>
+                      <span class="ai-pipeline-active-pill"><i class="app-icon" data-lucide="check"></i> Active</span>
+                    </div>
+                    <div class="ai-pipeline-card-desc">
+                      Routes photo-to-3D &amp; organic prompts directly to Hunyuan3D, TRELLIS 2 or Hi3D, with script post-editing. <br/><br/><strong>Best for:</strong> photorealistic organic meshes when a Neural 3D server is enabled.
+                    </div>
+                    <div class="ai-pipeline-card-meta">
+                      <span>2 Skills</span>
+                      <span>7 Tools + Code</span>
+                      <span>4 Steps</span>
+                    </div>
+                  </button>
+
+                  <button type="button" class="ai-pipeline-card" id="btnAIPipeline_full" data-pipeline="full" aria-pressed="false">
+                    <div class="ai-pipeline-card-top">
+                      <span class="ai-pipeline-card-icon"><i class="app-icon" data-lucide="sparkles"></i></span>
+                      <span class="ai-pipeline-card-heading">
+                        <span class="ai-pipeline-card-title">Full Studio</span>
+                        <span class="ai-pipeline-card-tag">Maximum</span>
+                      </span>
+                      <span class="ai-pipeline-active-pill"><i class="app-icon" data-lucide="check"></i> Active</span>
+                    </div>
+                    <div class="ai-pipeline-card-desc">
+                      Enables every skill, all 50+ tools (Sculpt, Retopo, UV, Bake, Rig), Visual Critique &amp; Z-Fighting checks. <br/><br/><strong>Best for:</strong> complex game-asset pipelines &amp; maximum automated quality checks.
+                    </div>
+                    <div class="ai-pipeline-card-meta">
+                      <span>All Skills</span>
+                      <span>All Tools</span>
+                      <span>Visual + Z-Fight</span>
+                    </div>
+                  </button>
+                </div>
+              </div>
+
               <!-- Section 2: Built-in Agent Skills -->
               <div class="settings-section">
-                <h4 class="settings-section-title"><i class="app-icon" data-lucide="sparkles"></i> Built-in Agent Skills</h4>
+                <h4 class="settings-section-title"><i class="app-icon" data-lucide="sparkles"></i> Agent Skills</h4>
                 <div id="aiSkillsList" class="ai-skills-list settings-ai-skills-grid"></div>
               </div>
 
@@ -1343,23 +1621,6 @@
                 <h4 class="settings-section-title"><i class="app-icon" data-lucide="box"></i> Mesh Generation &amp; Asset Budget</h4>
 
                 <div class="settings-ai-grid">
-                  <div class="setting-item">
-                    <div class="ai-slider-header">
-                      <label class="setting-label" for="aiMinPolyInput">Minimum Polygons</label>
-                      <span class="ai-slider-value" id="aiMinPolyVal">200</span>
-                    </div>
-                    <input
-                      type="range"
-                      id="aiMinPolyInput"
-                      class="ai-slider setting-range"
-                      min="50"
-                      max="5000"
-                      step="50"
-                      value="200"
-                    />
-                    <div class="ai-slider-subtext">Ensures sufficient geometric definition for game models.</div>
-                  </div>
-
                   <div class="setting-item">
                     <div class="ai-slider-header">
                       <label class="setting-label" for="aiMaxPolyInput">Maximum Polygons</label>
@@ -1447,9 +1708,9 @@
 
               <!-- Section 4: Neural 3D Generators (Optional BYO 3D) -->
               <div class="settings-section">
-                <h4 class="settings-section-title"><i class="app-icon" data-lucide="boxes"></i> Neural 3D Generators (Optional BYO 3D)</h4>
+                <h4 class="settings-section-title"><i class="app-icon" data-lucide="boxes"></i> External Neural 3D Generators (Optional BYO 3D)</h4>
                 <div class="ai-slider-subtext">
-                  Enable one or more external 3D generators (via local oMLX / Gradio / FastAPI or cloud API) so the AI Agent can delegate complex organic assets or subtasks.
+                  Connect one or more external 3D generators (via local oMLX / Gradio / FastAPI or cloud API) so the AI Agent can delegate complex organic assets or subtasks.
                 </div>
 
                 <div id="aiNeural3DProvidersList" class="ai-skills-list settings-ai-neural-grid">
@@ -1477,6 +1738,10 @@
                       </div>
                       <input type="text" id="aiNeuralUrl_trellis" class="ai-input" placeholder="http://localhost:8000/v1/3d/generations" />
                       <input type="text" id="aiNeuralKey_trellis" class="ai-input api-key-masked" aria-label="TRELLIS API Key" placeholder="API Key (optional for local oMLX / Gradio)" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore="true" data-form-type="other" />
+                      <label class="ai-checkbox-label" for="aiNeuralSupportsTex_trellis" style="cursor: pointer; display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 11px;">
+                        <input type="checkbox" id="aiNeuralSupportsTex_trellis" checked />
+                        <span>Server supports texturing (uncheck to skip texture pass &amp; project locally)</span>
+                      </label>
                     </div>
                   </div>
 
@@ -1504,6 +1769,10 @@
                       </div>
                       <input type="text" id="aiNeuralUrl_hunyuan3d" class="ai-input" placeholder="http://localhost:8000/v1/3d/generations" />
                       <input type="text" id="aiNeuralKey_hunyuan3d" class="ai-input api-key-masked" aria-label="Hunyuan3D API Key" placeholder="API Key (optional for local oMLX / Gradio)" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore="true" data-form-type="other" />
+                      <label class="ai-checkbox-label" for="aiNeuralSupportsTex_hunyuan3d" style="cursor: pointer; display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 11px;">
+                        <input type="checkbox" id="aiNeuralSupportsTex_hunyuan3d" checked />
+                        <span>Server supports texturing (uncheck for <code>--disable_tex</code> to skip 70s retry)</span>
+                      </label>
                     </div>
                   </div>
 
@@ -1531,6 +1800,10 @@
                       </div>
                       <input type="text" id="aiNeuralUrl_hi3d" class="ai-input" placeholder="http://localhost:8000/v1/3d/generations" />
                       <input type="text" id="aiNeuralKey_hi3d" class="ai-input api-key-masked" aria-label="Hi3D API Key" placeholder="API Key (optional for local oMLX / Gradio)" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore="true" data-form-type="other" />
+                      <label class="ai-checkbox-label" for="aiNeuralSupportsTex_hi3d" style="cursor: pointer; display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 11px;">
+                        <input type="checkbox" id="aiNeuralSupportsTex_hi3d" />
+                        <span>Server supports texturing</span>
+                      </label>
                     </div>
                   </div>
                 </div>
@@ -1656,12 +1929,194 @@
                 </div>
               </div>
             </div>
+
+            <div class="export-form-group">
+              <label class="export-form-label" for="exportCompressionPreset">Optimization &amp; Compression</label>
+              <div class="export-opt-box">
+                <div class="export-opt-row">
+                  <label class="export-opt-sublabel" for="exportCompressionPreset">Geometry</label>
+                  <select id="exportCompressionPreset" class="tool-select export-opt-select">
+                    <option value="none" selected>None (Original Geometry)</option>
+                    <option value="lossless">Lossless Cleanup (Weld &amp; Clean)</option>
+                    <option value="draco_balanced">Draco Compression (High - GLB / glTF)</option>
+                    <option value="draco_ultra">Draco Compression (Ultra - Smallest Size)</option>
+                    <option value="decimate_50">Balanced Decimation (50% Poly Reduction)</option>
+                    <option value="custom">Custom Configuration...</option>
+                  </select>
+                </div>
+                <div id="exportCompressionDesc" class="export-opt-hint">
+                  Exports original scene geometry without modification.
+                </div>
+
+                <div id="exportCompressionAdvanced" class="export-opt-advanced" style="display: none">
+                  <label class="export-checkbox-container">
+                    <input type="checkbox" id="chkExportWeld" class="export-checkbox" checked />
+                    <span class="export-checkbox-title">Weld duplicate vertices</span>
+                  </label>
+                  <label class="export-checkbox-container">
+                    <input type="checkbox" id="chkExportDegenerate" class="export-checkbox" checked />
+                    <span class="export-checkbox-title">Remove degenerate / zero-area faces</span>
+                  </label>
+                  <label class="export-checkbox-container">
+                    <input type="checkbox" id="chkExportUnused" class="export-checkbox" checked />
+                    <span class="export-checkbox-title">Purge unreferenced vertex buffers</span>
+                  </label>
+                  <label class="export-checkbox-container" id="exportDracoRow">
+                    <input type="checkbox" id="chkExportDraco" class="export-checkbox" />
+                    <span class="export-checkbox-title">Draco geometry encoding (GLB / glTF)</span>
+                  </label>
+                  <div class="export-slider-row">
+                    <div class="tool-row">
+                      <span class="export-opt-sublabel">Polygon Decimation</span>
+                      <span id="exportDecimateValue" class="compress-slider-val">0% (Lossless)</span>
+                    </div>
+                    <input type="range" id="sliderExportDecimate" min="0" max="80" step="5" value="0" class="tool-range" />
+                  </div>
+                </div>
+
+                <div id="exportTextureOptSection" class="export-opt-divider-group">
+                  <label class="export-checkbox-container">
+                    <input type="checkbox" id="chkExportOptimizeTextures" class="export-checkbox" />
+                    <span class="export-checkbox-title">Optimize textures to WebP</span>
+                  </label>
+                  <div id="exportTextureOptControls" class="export-tex-controls" style="display: none">
+                    <div class="export-tex-grid">
+                      <div class="export-tex-field">
+                        <label class="export-opt-sublabel" for="exportTextureMaxRes">Max Resolution</label>
+                        <select id="exportTextureMaxRes" class="tool-select">
+                          <option value="0">Original</option>
+                          <option value="2048">2048 px</option>
+                          <option value="1024" selected>1024 px</option>
+                          <option value="512">512 px</option>
+                          <option value="256">256 px</option>
+                        </select>
+                      </div>
+                      <div class="export-tex-field">
+                        <div class="tool-row">
+                          <label class="export-opt-sublabel" for="exportTextureQuality">WebP Quality</label>
+                          <span id="exportTextureQualityVal" class="compress-slider-val">80%</span>
+                        </div>
+                        <input type="range" id="exportTextureQuality" min="10" max="100" step="5" value="80" class="tool-range" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
           <div class="modal-footer export-modal-footer">
             <button class="tool-btn" id="btnCancelExport">Cancel</button>
             <button class="tool-btn btn-export" id="btnConfirmExport">
               <span class="btn-icon"><i class="app-icon" data-lucide="download"></i></span>
               <span class="btn-label">Export</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Optimize Mesh & Textures Action Modal -->
+      <div id="optimizeActionModal">
+        <div class="modal-content export-modal-content">
+          <div class="modal-header">
+            <h3><i class="app-icon" data-lucide="file-archive"></i> Optimize Mesh &amp; Textures</h3>
+            <button class="dialog-btn btn-close" id="btnCloseOptimizeAction" title="Close"><i class="app-icon" data-lucide="x"></i></button>
+          </div>
+          <div class="modal-body export-modal-body">
+            <div class="compress-stats-card" id="optimizeActionStatsCard">
+              <div class="compress-stats-header">
+                <span class="compress-stats-title"><i class="app-icon" data-lucide="bar-chart-2"></i> Current Target</span>
+                <span id="optimizeActionTargetBadge" class="format-option-tag">Scene</span>
+              </div>
+              <div class="compress-metrics-grid">
+                <div class="compress-metric-item">
+                  <div class="compress-metric-label">Vertices</div>
+                  <div id="optimizeActionVerts" class="compress-metric-val">--</div>
+                </div>
+                <div class="compress-metric-item">
+                  <div class="compress-metric-label">Polygons</div>
+                  <div id="optimizeActionFaces" class="compress-metric-val">--</div>
+                </div>
+                <div class="compress-metric-item">
+                  <div class="compress-metric-label">Textures</div>
+                  <div id="optimizeActionTextures" class="compress-metric-val">--</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="export-form-group">
+              <label class="export-form-label" for="optimizeActionPreset">Geometry Cleanup &amp; Decimation</label>
+              <div class="export-opt-box">
+                <select id="optimizeActionPreset" class="tool-select">
+                  <option value="lossless" selected>Lossless Cleanup (Weld &amp; Remove Degenerate Faces)</option>
+                  <option value="decimate_25">Light Decimation (25% Polygon Reduction)</option>
+                  <option value="decimate_50">Balanced Decimation (50% Polygon Reduction)</option>
+                  <option value="custom">Custom Configuration...</option>
+                  <option value="none">Skip Geometry Optimization</option>
+                </select>
+                <div id="optimizeActionPresetDesc" class="export-opt-hint">
+                  Welds duplicate vertices and strips zero-area faces without changing silhouettes.
+                </div>
+
+                <div id="optimizeActionAdvanced" class="export-opt-advanced" style="display: none">
+                  <label class="export-checkbox-container">
+                    <input type="checkbox" id="chkOptimizeActionWeld" class="export-checkbox" checked />
+                    <span class="export-checkbox-title">Weld duplicate vertices</span>
+                  </label>
+                  <label class="export-checkbox-container">
+                    <input type="checkbox" id="chkOptimizeActionDegenerate" class="export-checkbox" checked />
+                    <span class="export-checkbox-title">Remove degenerate / zero-area faces</span>
+                  </label>
+                  <label class="export-checkbox-container">
+                    <input type="checkbox" id="chkOptimizeActionUnused" class="export-checkbox" checked />
+                    <span class="export-checkbox-title">Purge unreferenced vertex buffers</span>
+                  </label>
+                  <div class="export-slider-row">
+                    <div class="tool-row">
+                      <span class="export-opt-sublabel">Polygon Decimation</span>
+                      <span id="optimizeActionDecimateVal" class="compress-slider-val">0% (Lossless)</span>
+                    </div>
+                    <input type="range" id="sliderOptimizeActionDecimate" min="0" max="80" step="5" value="0" class="tool-range" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="export-form-group">
+              <label class="export-form-label">Texture Optimization</label>
+              <div class="export-opt-box">
+                <label class="export-checkbox-container">
+                  <input type="checkbox" id="chkOptimizeActionTextures" class="export-checkbox" />
+                  <span class="export-checkbox-title">Convert scene textures to WebP &amp; resize</span>
+                </label>
+                <div id="optimizeActionTextureControls" class="export-tex-controls" style="display: none">
+                  <div class="export-tex-grid">
+                    <div class="export-tex-field">
+                      <label class="export-opt-sublabel" for="optimizeActionTexMaxRes">Max Resolution</label>
+                      <select id="optimizeActionTexMaxRes" class="tool-select">
+                        <option value="0">Original</option>
+                        <option value="2048">2048 px</option>
+                        <option value="1024" selected>1024 px</option>
+                        <option value="512">512 px</option>
+                        <option value="256">256 px</option>
+                      </select>
+                    </div>
+                    <div class="export-tex-field">
+                      <div class="tool-row">
+                        <label class="export-opt-sublabel" for="optimizeActionTexQuality">WebP Quality</label>
+                        <span id="optimizeActionTexQualityVal" class="compress-slider-val">85%</span>
+                      </div>
+                      <input type="range" id="optimizeActionTexQuality" min="10" max="100" step="5" value="85" class="tool-range" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer export-modal-footer">
+            <button class="tool-btn" id="btnCancelOptimizeAction">Cancel</button>
+            <button class="tool-btn btn-export" id="btnConfirmOptimizeAction">
+              <span class="btn-icon"><i class="app-icon" data-lucide="check"></i></span>
+              <span class="btn-label">Apply to Scene</span>
             </button>
           </div>
         </div>

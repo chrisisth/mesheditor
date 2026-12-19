@@ -17,10 +17,22 @@ import type {
   Neural3DBackendId,
   Neural3DProtocol,
   Neural3DProvidersMap,
+  SceneBackgroundMode,
 } from '../types';
 import type { MeshEditorAppHost } from './MeshEditorAppHost';
 
 export const SETTINGS_STORAGE_KEY = 'mesheditor_settings';
+
+export interface MeshEditorUITheme {
+  /** Base UI background color (hex, e.g. '#0f1218'). Panel, header, and input surfaces are derived automatically. Does not affect the 3D canvas. */
+  background?: string;
+  /** Primary UI text color (hex, e.g. '#f0f6fc'). Secondary text, muted labels, borders, and hover contrast are derived automatically. */
+  text?: string;
+  /** Primary UI accent color (hex, e.g. '#58a6ff'). Hover, active, focus, and highlight tints are derived automatically. */
+  accent?: string;
+  /** Optional accent text color (hex, e.g. '#1d4ed8') for accent headings, badges, and links. When omitted, derived automatically from accent + text. */
+  accentText?: string;
+}
 
 export interface MeshEditorSettings {
   grid: boolean;
@@ -36,6 +48,13 @@ export interface MeshEditorSettings {
   vertexColor: string;
   vertexSelectionColor: string;
   voxelToolColor: string;
+  uiBackgroundColor: string;
+  uiTextColor: string;
+  uiAccentColor: string;
+  uiAccentTextColor: string;
+  sceneBackgroundMode: SceneBackgroundMode;
+  clearColor: string;
+  clearColorSecondary: string;
 }
 
 export const DEFAULT_MESH_EDITOR_SETTINGS: MeshEditorSettings = {
@@ -52,13 +71,184 @@ export const DEFAULT_MESH_EDITOR_SETTINGS: MeshEditorSettings = {
   vertexColor: '#00d9ff',
   vertexSelectionColor: '#ffa61a',
   voxelToolColor: '#ffd91a',
+  uiBackgroundColor: '#0b0e14',
+  uiTextColor: '#f0f6fc',
+  uiAccentColor: '#2f81f7',
+  uiAccentTextColor: '',
+  sceneBackgroundMode: 'solid',
+  clearColor: '#141820',
+  clearColorSecondary: '#263248',
 };
 
 export class SettingsUIService {
   public activeSettingsTab: 'editing' | 'ai' = 'editing';
   public syncAISettingsControlsUI: (() => void) | null = null;
+  private uiBackgroundColor: string = DEFAULT_MESH_EDITOR_SETTINGS.uiBackgroundColor;
+  private uiTextColor: string = DEFAULT_MESH_EDITOR_SETTINGS.uiTextColor;
+  private uiAccentColor: string = DEFAULT_MESH_EDITOR_SETTINGS.uiAccentColor;
+  private uiAccentTextColor: string = DEFAULT_MESH_EDITOR_SETTINGS.uiAccentTextColor;
+  private hasCustomUIBackground: boolean = false;
+  private hasCustomUIText: boolean = false;
+  private hasCustomUIAccent: boolean = false;
+  private hasCustomUIAccentText: boolean = false;
 
   constructor(private readonly app: MeshEditorAppHost) {}
+
+  private normalizeHexColor(value: string, fallback: string): string {
+    const trimmed = value.trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) {
+      return trimmed.toLowerCase();
+    }
+    if (/^#[0-9a-fA-F]{3}$/.test(trimmed)) {
+      const r = trimmed[1];
+      const g = trimmed[2];
+      const b = trimmed[3];
+      return `#${r}${r}${g}${g}${b}${b}`.toLowerCase();
+    }
+    return fallback;
+  }
+
+  private isStandaloneDocumentRoot(): boolean {
+    const root = this.app.rootContainer;
+    if (!root || typeof document === 'undefined') return false;
+    return (
+      root.getRootNode?.() === document &&
+      !root.closest('mesh-editor') &&
+      (root === document.body || root.parentElement === document.body)
+    );
+  }
+
+  private isLightHexColor(hex: string): boolean {
+    const clean = hex.replace('#', '');
+    if (clean.length !== 6) return false;
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    // Perceived luminance (Rec. 709)
+    return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.55;
+  }
+
+  private computeDerivedAccentText(): string {
+    const parse = (hex: string): [number, number, number] => [
+      parseInt(hex.slice(1, 3), 16),
+      parseInt(hex.slice(3, 5), 16),
+      parseInt(hex.slice(5, 7), 16),
+    ];
+    const [ar, ag, ab] = parse(this.uiAccentColor);
+    const [tr, tg, tb] = parse(this.uiTextColor);
+    const mix = (a: number, t: number) => Math.round(a * 0.86 + t * 0.14).toString(16).padStart(2, '0');
+    return `#${mix(ar, tr)}${mix(ag, tg)}${mix(ab, tb)}`;
+  }
+
+  private applyCSSThemeVariable(
+    varName: '--bg-primary' | '--text-primary' | '--accent-color' | '--accent-text' | 'color-scheme',
+    value: string | null
+  ): void {
+    const root = this.app.rootContainer;
+    if (root) {
+      if (value) root.style.setProperty(varName, value);
+      else root.style.removeProperty(varName);
+    }
+    if (this.isStandaloneDocumentRoot() && typeof document !== 'undefined') {
+      if (value) document.documentElement.style.setProperty(varName, value);
+      else document.documentElement.style.removeProperty(varName);
+    }
+  }
+
+  public getUITheme(): Required<MeshEditorUITheme> {
+    return {
+      background: this.uiBackgroundColor,
+      text: this.uiTextColor,
+      accent: this.uiAccentColor,
+      accentText: this.hasCustomUIAccentText ? this.uiAccentTextColor : this.computeDerivedAccentText(),
+    };
+  }
+
+  public setUITheme(theme: MeshEditorUITheme, options: { persist?: boolean } = {}): void {
+    if (typeof theme.background === 'string' && theme.background.trim()) {
+      const normalizedBg = this.normalizeHexColor(theme.background, this.uiBackgroundColor);
+      this.uiBackgroundColor = normalizedBg;
+      this.hasCustomUIBackground = normalizedBg !== DEFAULT_MESH_EDITOR_SETTINGS.uiBackgroundColor;
+      this.applyCSSThemeVariable('--bg-primary', normalizedBg);
+      this.applyCSSThemeVariable('color-scheme', this.isLightHexColor(normalizedBg) ? 'light' : 'dark');
+    }
+    if (typeof theme.text === 'string' && theme.text.trim()) {
+      const normalizedText = this.normalizeHexColor(theme.text, this.uiTextColor);
+      this.uiTextColor = normalizedText;
+      this.hasCustomUIText = normalizedText !== DEFAULT_MESH_EDITOR_SETTINGS.uiTextColor;
+      this.applyCSSThemeVariable('--text-primary', normalizedText);
+    }
+    if (typeof theme.accent === 'string' && theme.accent.trim()) {
+      const normalizedAccent = this.normalizeHexColor(theme.accent, this.uiAccentColor);
+      this.uiAccentColor = normalizedAccent;
+      this.hasCustomUIAccent = normalizedAccent !== DEFAULT_MESH_EDITOR_SETTINGS.uiAccentColor;
+      this.applyCSSThemeVariable('--accent-color', normalizedAccent);
+    }
+    if (typeof theme.accentText === 'string') {
+      const trimmed = theme.accentText.trim();
+      if (trimmed) {
+        const normalizedAccentText = this.normalizeHexColor(trimmed, this.computeDerivedAccentText());
+        this.uiAccentTextColor = normalizedAccentText;
+        this.hasCustomUIAccentText = true;
+        this.applyCSSThemeVariable('--accent-text', normalizedAccentText);
+      } else {
+        this.uiAccentTextColor = '';
+        this.hasCustomUIAccentText = false;
+        this.applyCSSThemeVariable('--accent-text', null);
+      }
+    }
+    this.syncUIThemeControls();
+    if (options.persist) {
+      this.saveSettingsToStorage();
+    }
+  }
+
+  public resetUITheme(options: { persist?: boolean } = {}): void {
+    this.uiBackgroundColor = DEFAULT_MESH_EDITOR_SETTINGS.uiBackgroundColor;
+    this.uiTextColor = DEFAULT_MESH_EDITOR_SETTINGS.uiTextColor;
+    this.uiAccentColor = DEFAULT_MESH_EDITOR_SETTINGS.uiAccentColor;
+    this.uiAccentTextColor = DEFAULT_MESH_EDITOR_SETTINGS.uiAccentTextColor;
+    this.hasCustomUIBackground = false;
+    this.hasCustomUIText = false;
+    this.hasCustomUIAccent = false;
+    this.hasCustomUIAccentText = false;
+    this.applyCSSThemeVariable('--bg-primary', null);
+    this.applyCSSThemeVariable('--text-primary', null);
+    this.applyCSSThemeVariable('--accent-color', null);
+    this.applyCSSThemeVariable('--accent-text', null);
+    this.applyCSSThemeVariable('color-scheme', null);
+    this.syncUIThemeControls();
+    if (options.persist) {
+      this.saveSettingsToStorage();
+    }
+  }
+
+  private syncUIThemeControls(): void {
+    const bgInput = this.app.getElement<HTMLInputElement>('settingUIBackgroundColor');
+    const bgHex = this.app.getElement<HTMLElement>('settingUIBackgroundColorHex');
+    if (bgInput) bgInput.value = this.uiBackgroundColor;
+    if (bgHex) bgHex.textContent = this.uiBackgroundColor.toUpperCase();
+
+    const textInput = this.app.getElement<HTMLInputElement>('settingUITextColor');
+    const textHex = this.app.getElement<HTMLElement>('settingUITextColorHex');
+    if (textInput) textInput.value = this.uiTextColor;
+    if (textHex) textHex.textContent = this.uiTextColor.toUpperCase();
+
+    const accentInput = this.app.getElement<HTMLInputElement>('settingUIAccentColor');
+    const accentHex = this.app.getElement<HTMLElement>('settingUIAccentColorHex');
+    if (accentInput) accentInput.value = this.uiAccentColor;
+    if (accentHex) accentHex.textContent = this.uiAccentColor.toUpperCase();
+
+    const accentTextInput = this.app.getElement<HTMLInputElement>('settingUIAccentTextColor');
+    const accentTextHex = this.app.getElement<HTMLElement>('settingUIAccentTextColorHex');
+    const resolvedAccentText = this.hasCustomUIAccentText
+      ? this.uiAccentTextColor
+      : this.computeDerivedAccentText();
+    if (accentTextInput) accentTextInput.value = resolvedAccentText;
+    if (accentTextHex) {
+      accentTextHex.textContent = this.hasCustomUIAccentText ? this.uiAccentTextColor.toUpperCase() : 'AUTO';
+    }
+  }
 
   private getNumericSettingBindings() {
     return [
@@ -149,7 +339,31 @@ export class SettingsUIService {
         hexId: 'settingVoxelToolColorHex',
         apply: (val: string) => this.app.service.setVoxelToolColor(val),
       },
+      {
+        key: 'clearColor' as const,
+        inputId: 'settingSceneBgColor',
+        hexId: 'settingSceneBgColorHex',
+        apply: (val: string) => this.app.service.setClearColor(val),
+      },
+      {
+        key: 'clearColorSecondary' as const,
+        inputId: 'settingSceneBgColorSecondary',
+        hexId: 'settingSceneBgColorSecondaryHex',
+        apply: (val: string) => this.app.service.setClearColorSecondary(val),
+      },
     ];
+  }
+
+  private syncSceneBgModeState(): void {
+    const isSolid = this.app.service.sceneParams.sceneBackgroundMode === 'solid';
+    const secondaryItem = this.app.getElement<HTMLElement>('settingSceneBgSecondaryItem');
+    const solidBadge = this.app.getElement<HTMLElement>('settingSceneBgSolidBadge');
+    if (secondaryItem) {
+      secondaryItem.classList.toggle('is-transparent-fill', isSolid);
+    }
+    if (solidBadge) {
+      solidBadge.hidden = !isSolid;
+    }
   }
 
   private syncGridFillTransparencyState(): void {
@@ -191,6 +405,13 @@ export class SettingsUIService {
       if (typeof parsed.gridFillTransparent === 'boolean') {
         this.app.service.setGridFillTransparent(parsed.gridFillTransparent);
       }
+      if (
+        parsed.sceneBackgroundMode === 'solid' ||
+        parsed.sceneBackgroundMode === 'linear' ||
+        parsed.sceneBackgroundMode === 'radial'
+      ) {
+        this.app.service.setSceneBackgroundMode(parsed.sceneBackgroundMode);
+      }
       for (const binding of this.getNumericSettingBindings()) {
         const val = parsed[binding.key];
         if (typeof val === 'number' && Number.isFinite(val)) {
@@ -203,6 +424,36 @@ export class SettingsUIService {
         if (typeof val === 'string' && val.trim()) {
           binding.apply(val);
         }
+      }
+      if (typeof parsed.uiBackgroundColor === 'string' && parsed.uiBackgroundColor.trim()) {
+        const normalizedBg = this.normalizeHexColor(
+          parsed.uiBackgroundColor,
+          DEFAULT_MESH_EDITOR_SETTINGS.uiBackgroundColor
+        );
+        if (normalizedBg !== DEFAULT_MESH_EDITOR_SETTINGS.uiBackgroundColor) {
+          this.setUITheme({ background: normalizedBg }, { persist: false });
+        }
+      }
+      if (typeof parsed.uiTextColor === 'string' && parsed.uiTextColor.trim()) {
+        const normalizedText = this.normalizeHexColor(
+          parsed.uiTextColor,
+          DEFAULT_MESH_EDITOR_SETTINGS.uiTextColor
+        );
+        if (normalizedText !== DEFAULT_MESH_EDITOR_SETTINGS.uiTextColor) {
+          this.setUITheme({ text: normalizedText }, { persist: false });
+        }
+      }
+      if (typeof parsed.uiAccentColor === 'string' && parsed.uiAccentColor.trim()) {
+        const normalizedAccent = this.normalizeHexColor(
+          parsed.uiAccentColor,
+          DEFAULT_MESH_EDITOR_SETTINGS.uiAccentColor
+        );
+        if (normalizedAccent !== DEFAULT_MESH_EDITOR_SETTINGS.uiAccentColor) {
+          this.setUITheme({ accent: normalizedAccent }, { persist: false });
+        }
+      }
+      if (typeof parsed.uiAccentTextColor === 'string' && parsed.uiAccentTextColor.trim()) {
+        this.setUITheme({ accentText: parsed.uiAccentTextColor }, { persist: false });
       }
     } catch (err) {
       console.warn('Failed to load settings from localStorage:', err);
@@ -226,6 +477,19 @@ export class SettingsUIService {
         vertexColor: this.app.service.sceneParams.vertexColor,
         vertexSelectionColor: this.app.service.sceneParams.vertexSelectionColor,
         voxelToolColor: this.app.service.sceneParams.voxelToolColor,
+        uiBackgroundColor: this.hasCustomUIBackground
+          ? this.uiBackgroundColor
+          : DEFAULT_MESH_EDITOR_SETTINGS.uiBackgroundColor,
+        uiTextColor: this.hasCustomUIText
+          ? this.uiTextColor
+          : DEFAULT_MESH_EDITOR_SETTINGS.uiTextColor,
+        uiAccentColor: this.hasCustomUIAccent
+          ? this.uiAccentColor
+          : DEFAULT_MESH_EDITOR_SETTINGS.uiAccentColor,
+        uiAccentTextColor: this.hasCustomUIAccentText ? this.uiAccentTextColor : '',
+        sceneBackgroundMode: this.app.service.sceneParams.sceneBackgroundMode,
+        clearColor: this.app.service.sceneParams.clearColor,
+        clearColorSecondary: this.app.service.sceneParams.clearColorSecondary,
       };
       localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(payload));
     } catch (err) {
@@ -244,6 +508,12 @@ export class SettingsUIService {
       gridFillTransparentToggle.checked = !!this.app.service.sceneParams.gridFillTransparent;
     }
     this.syncGridFillTransparencyState();
+
+    const sceneBgModeSelect = this.app.getElement<HTMLSelectElement>('settingSceneBgMode');
+    if (sceneBgModeSelect) {
+      sceneBgModeSelect.value = this.app.service.sceneParams.sceneBackgroundMode;
+    }
+    this.syncSceneBgModeState();
 
     for (const binding of this.getNumericSettingBindings()) {
       const currentVal = this.app.service.sceneParams[binding.key];
@@ -270,6 +540,7 @@ export class SettingsUIService {
       }
     }
 
+    this.syncUIThemeControls();
     this.syncAISettingsControlsUI?.();
   }
 
@@ -318,6 +589,8 @@ export class SettingsUIService {
     for (const binding of this.getColorSettingBindings()) {
       binding.apply(DEFAULT_MESH_EDITOR_SETTINGS[binding.key]);
     }
+    this.app.service.setSceneBackgroundMode(DEFAULT_MESH_EDITOR_SETTINGS.sceneBackgroundMode);
+    this.resetUITheme({ persist: false });
 
     this.syncSettingsUI();
     this.app.updatePanelButtonStates();
@@ -338,6 +611,8 @@ export class SettingsUIService {
 
     this.app.service.aiAgent.saveConfig({
       ...DEFAULT_AI_AGENT_CONFIG,
+      inputTokenPricePerMillion: undefined,
+      outputTokenPricePerMillion: undefined,
       neural3DProviders: createDefaultNeural3DProviders(),
       imageGeneratorProviders: defaultImageProviders,
       skillStates: {},
@@ -348,6 +623,7 @@ export class SettingsUIService {
     this.app.renderAIToolSet();
     this.syncAISettingsControlsUI?.();
     this.app.refreshAIEndpointBadge();
+    this.app.refreshAITokenUsageUI();
 
     const settingsStatus = this.app.getElement<HTMLElement>('aiSettingsStatus');
     if (settingsStatus) settingsStatus.textContent = 'Defaults restored';
@@ -559,6 +835,12 @@ export class SettingsUIService {
       gridFillTransparentToggle.addEventListener('change', () => {
         this.app.service.setGridFillTransparent(gridFillTransparentToggle.checked);
         this.syncGridFillTransparencyState();
+
+    const sceneBgModeSelect = this.app.getElement<HTMLSelectElement>('settingSceneBgMode');
+    if (sceneBgModeSelect) {
+      sceneBgModeSelect.value = this.app.service.sceneParams.sceneBackgroundMode;
+    }
+    this.syncSceneBgModeState();
         this.saveSettingsToStorage();
       });
     }
@@ -628,6 +910,52 @@ export class SettingsUIService {
       colorEl.addEventListener('change', applyAndPersistColor);
     }
 
+    const sceneBgModeSelect = this.app.getElement<HTMLSelectElement>('settingSceneBgMode');
+    if (sceneBgModeSelect) {
+      sceneBgModeSelect.addEventListener('change', () => {
+        const val = sceneBgModeSelect.value as SceneBackgroundMode;
+        this.app.service.setSceneBackgroundMode(val);
+        this.syncSceneBgModeState();
+        this.saveSettingsToStorage();
+      });
+    }
+
+    const uiBgInput = this.app.getElement<HTMLInputElement>('settingUIBackgroundColor');
+    if (uiBgInput) {
+      const applyUIBg = () => {
+        this.setUITheme({ background: uiBgInput.value }, { persist: true });
+      };
+      uiBgInput.addEventListener('input', applyUIBg);
+      uiBgInput.addEventListener('change', applyUIBg);
+    }
+
+    const uiTextInput = this.app.getElement<HTMLInputElement>('settingUITextColor');
+    if (uiTextInput) {
+      const applyUIText = () => {
+        this.setUITheme({ text: uiTextInput.value }, { persist: true });
+      };
+      uiTextInput.addEventListener('input', applyUIText);
+      uiTextInput.addEventListener('change', applyUIText);
+    }
+
+    const uiAccentInput = this.app.getElement<HTMLInputElement>('settingUIAccentColor');
+    if (uiAccentInput) {
+      const applyUIAccent = () => {
+        this.setUITheme({ accent: uiAccentInput.value }, { persist: true });
+      };
+      uiAccentInput.addEventListener('input', applyUIAccent);
+      uiAccentInput.addEventListener('change', applyUIAccent);
+    }
+
+    const uiAccentTextInput = this.app.getElement<HTMLInputElement>('settingUIAccentTextColor');
+    if (uiAccentTextInput) {
+      const applyUIAccentText = () => {
+        this.setUITheme({ accentText: uiAccentTextInput.value }, { persist: true });
+      };
+      uiAccentTextInput.addEventListener('input', applyUIAccentText);
+      uiAccentTextInput.addEventListener('change', applyUIAccentText);
+    }
+
     this.initAISettingsUI();
     this.syncSettingsUI();
   }
@@ -645,6 +973,10 @@ export class SettingsUIService {
     const azureApiVersionInput = this.app.getElement<HTMLInputElement>('aiAzureApiVersionInput');
     const reasoningEffortSelect = this.app.getElement<HTMLSelectElement>('aiReasoningEffortSelect');
     const responsesMaxTokensInput = this.app.getElement<HTMLInputElement>('aiResponsesMaxTokensInput');
+    const sendTemperatureCheck = this.app.getElement<HTMLInputElement>('aiSendTemperatureCheck');
+    const temperatureInput = this.app.getElement<HTMLInputElement>('aiTemperatureInput');
+    const inputTokenPriceInput = this.app.getElement<HTMLInputElement>('aiInputTokenPriceInput');
+    const outputTokenPriceInput = this.app.getElement<HTMLInputElement>('aiOutputTokenPriceInput');
     const endpointInput = this.app.getElement<HTMLInputElement>('aiEndpointUrlInput');
     const apiKeyInput = this.app.getElement<HTMLInputElement>('aiApiKeyInput');
     const modelInput = this.app.getElement<HTMLInputElement>('aiModelInput');
@@ -653,8 +985,6 @@ export class SettingsUIService {
     const btnFetchModels = this.app.getElement<HTMLButtonElement>('btnFetchAIModels');
     const modelDatalist = this.app.getElement<HTMLDataListElement>('aiModelDatalist');
     const settingsStatus = this.app.getElement<HTMLElement>('aiSettingsStatus');
-    const minPolyInput = this.app.getElement<HTMLInputElement>('aiMinPolyInput');
-    const minPolyVal = this.app.getElement<HTMLElement>('aiMinPolyVal');
     const maxPolyInput = this.app.getElement<HTMLInputElement>('aiMaxPolyInput');
     const maxPolyVal = this.app.getElement<HTMLElement>('aiMaxPolyVal');
     const maxIterationsInput = this.app.getElement<HTMLInputElement>('aiMaxIterationsInput');
@@ -669,6 +999,8 @@ export class SettingsUIService {
     const checkZFightingCheckQuick = this.app.getElement<HTMLInputElement>('aiCheckZFightingCheckQuick');
     const btnToolsCorePreset = this.app.getElement<HTMLButtonElement>('btnAIToolsCorePreset');
     const btnToolsAllPreset = this.app.getElement<HTMLButtonElement>('btnAIToolsAllPreset');
+    const pipelineCustomBadge = this.app.getElement<HTMLElement>('aiPipelineCustomBadge');
+    const pipelinePresetIds = ['fast', 'standard', 'neural', 'full'] as const;
     const promptSuffixInput = this.app.getElement<HTMLTextAreaElement>('aiPromptSuffixInput');
 
     const populateModelSelect = (models: string[], selectedModel?: string) => {
@@ -696,6 +1028,7 @@ export class SettingsUIService {
         const modelEl = this.app.getElement<HTMLInputElement>(`aiNeuralModel_${id}`);
         const urlEl = this.app.getElement<HTMLInputElement>(`aiNeuralUrl_${id}`);
         const keyEl = this.app.getElement<HTMLInputElement>(`aiNeuralKey_${id}`);
+        const supportsTexEl = this.app.getElement<HTMLInputElement>(`aiNeuralSupportsTex_${id}`);
 
         const protocol = (protoEl?.value || currentMap[id].protocol) as Neural3DProtocol;
         const preset = NEURAL_3D_PROTOCOL_DEFAULTS[id][protocol] || NEURAL_3D_PROTOCOL_DEFAULTS[id].omlx;
@@ -708,6 +1041,7 @@ export class SettingsUIService {
           modelId: rawModel || (fallbackToPreset ? preset.modelId : ''),
           endpointUrl: rawUrl || (fallbackToPreset ? preset.endpointUrl : ''),
           apiKey: keyEl ? keyEl.value.trim() : currentMap[id].apiKey,
+          supportsTextures: supportsTexEl ? !!supportsTexEl.checked : currentMap[id].supportsTextures,
         };
       }
       return currentMap;
@@ -723,6 +1057,7 @@ export class SettingsUIService {
         const modelEl = this.app.getElement<HTMLInputElement>(`aiNeuralModel_${id}`);
         const urlEl = this.app.getElement<HTMLInputElement>(`aiNeuralUrl_${id}`);
         const keyEl = this.app.getElement<HTMLInputElement>(`aiNeuralKey_${id}`);
+        const supportsTexEl = this.app.getElement<HTMLInputElement>(`aiNeuralSupportsTex_${id}`);
 
         if (enableEl) enableEl.checked = !!p.enabled;
         if (bodyEl) bodyEl.style.display = p.enabled ? 'flex' : 'none';
@@ -730,6 +1065,7 @@ export class SettingsUIService {
         if (modelEl) modelEl.value = p.modelId || '';
         if (urlEl) urlEl.value = p.endpointUrl || '';
         if (keyEl) keyEl.value = p.apiKey || '';
+        if (supportsTexEl) supportsTexEl.checked = p.supportsTextures !== false;
       }
     };
 
@@ -799,11 +1135,15 @@ export class SettingsUIService {
           : protocol === 'openai_responses'
             ? Number(responsesMaxTokensInput?.value)
             : NaN;
+      const tempRaw = temperatureInput ? Number(temperatureInput.value) : NaN;
       return {
         protocol,
         baseUrl,
         apiKey,
         model,
+        sendTemperature: sendTemperatureCheck ? !!sendTemperatureCheck.checked : undefined,
+        temperature:
+          Number.isFinite(tempRaw) ? Math.max(0, Math.min(2, tempRaw)) : undefined,
         promptCaching: anthropicCachingCheck ? !!anthropicCachingCheck.checked : undefined,
         maxTokens: Number.isFinite(maxTokensRaw) && maxTokensRaw > 0 ? maxTokensRaw : undefined,
         ollamaNumCtx: ollamaNumCtxSelect ? Number(ollamaNumCtxSelect.value) || DEFAULT_OLLAMA_NUM_CTX : undefined,
@@ -919,13 +1259,37 @@ export class SettingsUIService {
       populateModelSelect([], cfg.model);
       syncProtocolAndPresetUI();
 
-      const minPolys = cfg.minPolygons ?? 200;
-      const maxPolys = Math.min(500000, cfg.maxPolygons ?? 25000);
-      if (minPolyInput) {
-        minPolyInput.value = String(minPolys);
-        this.syncSliderVisual(minPolyInput, minPolys, 'polys');
+      const sendTemp = cfg.sendTemperature !== false;
+      if (sendTemperatureCheck) {
+        sendTemperatureCheck.checked = sendTemp;
       }
-      if (minPolyVal) minPolyVal.textContent = minPolys.toLocaleString();
+      if (temperatureInput) {
+        const tempVal =
+          typeof cfg.temperature === 'number' && Number.isFinite(cfg.temperature)
+            ? Math.max(0, Math.min(2, cfg.temperature))
+            : (DEFAULT_AI_AGENT_CONFIG.temperature ?? 0.2);
+        temperatureInput.value = String(tempVal);
+        temperatureInput.disabled = !sendTemp;
+      }
+
+      if (inputTokenPriceInput) {
+        inputTokenPriceInput.value =
+          typeof cfg.inputTokenPricePerMillion === 'number' &&
+          Number.isFinite(cfg.inputTokenPricePerMillion) &&
+          cfg.inputTokenPricePerMillion >= 0
+            ? String(cfg.inputTokenPricePerMillion)
+            : '';
+      }
+      if (outputTokenPriceInput) {
+        outputTokenPriceInput.value =
+          typeof cfg.outputTokenPricePerMillion === 'number' &&
+          Number.isFinite(cfg.outputTokenPricePerMillion) &&
+          cfg.outputTokenPricePerMillion >= 0
+            ? String(cfg.outputTokenPricePerMillion)
+            : '';
+      }
+
+      const maxPolys = Math.min(500000, cfg.maxPolygons ?? 25000);
       if (maxPolyInput) {
         maxPolyInput.value = String(maxPolys);
         this.syncSliderVisual(maxPolyInput, maxPolys, 'polys');
@@ -956,6 +1320,21 @@ export class SettingsUIService {
       if (checkZFightingCheckQuick) checkZFightingCheckQuick.checked = zFightOn;
 
       if (promptSuffixInput) promptSuffixInput.value = cfg.promptSuffix || '';
+
+      const defaultPipeline = this.app.service.aiAgent.getDefaultPipeline();
+      if (pipelineCustomBadge) {
+        pipelineCustomBadge.style.display = defaultPipeline === 'custom' ? 'inline-flex' : 'none';
+      }
+      for (const pid of pipelinePresetIds) {
+        const card = this.app.getElement<HTMLButtonElement>(`btnAIPipeline_${pid}`);
+        const isActive = defaultPipeline === pid;
+        card?.classList.toggle('active', isActive);
+        card?.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+      }
+      const agentPipelineSelect = this.app.getElement<HTMLSelectElement>('aiPipelineSelect');
+      if (agentPipelineSelect) {
+        agentPipelineSelect.value = this.app.service.aiAgent.getActivePipeline();
+      }
 
       syncNeuralProvidersUI();
       syncImageGenUI();
@@ -1016,6 +1395,52 @@ export class SettingsUIService {
       }
     });
 
+    sendTemperatureCheck?.addEventListener('change', () => {
+      const enabled = !!sendTemperatureCheck.checked;
+      if (temperatureInput) {
+        temperatureInput.disabled = !enabled;
+      }
+      this.app.service.aiAgent.saveConfig({ sendTemperature: enabled });
+    });
+
+    temperatureInput?.addEventListener('change', () => {
+      const raw = Number(temperatureInput.value);
+      const parsed = Number.isFinite(raw)
+        ? Math.max(0, Math.min(2, Math.round(raw * 100) / 100))
+        : (DEFAULT_AI_AGENT_CONFIG.temperature ?? 0.2);
+      temperatureInput.value = String(parsed);
+      this.app.service.aiAgent.saveConfig({ temperature: parsed });
+    });
+
+    const parseOptionalTokenPrice = (rawValue: string): number | undefined => {
+      const trimmed = rawValue.trim();
+      if (!trimmed) return undefined;
+      const num = Number(trimmed);
+      if (!Number.isFinite(num) || num < 0) return undefined;
+      return num;
+    };
+
+    const bindTokenPriceInput = (
+      inputEl: HTMLInputElement | null,
+      configKey: 'inputTokenPricePerMillion' | 'outputTokenPricePerMillion'
+    ) => {
+      if (!inputEl) return;
+      inputEl.addEventListener('input', () => {
+        const parsed = parseOptionalTokenPrice(inputEl.value);
+        this.app.service.aiAgent.saveConfig({ [configKey]: parsed });
+        this.app.refreshAITokenUsageUI();
+      });
+      inputEl.addEventListener('change', () => {
+        const parsed = parseOptionalTokenPrice(inputEl.value);
+        inputEl.value = parsed !== undefined ? String(parsed) : '';
+        this.app.service.aiAgent.saveConfig({ [configKey]: parsed });
+        this.app.refreshAITokenUsageUI();
+      });
+    };
+
+    bindTokenPriceInput(inputTokenPriceInput, 'inputTokenPricePerMillion');
+    bindTokenPriceInput(outputTokenPriceInput, 'outputTokenPricePerMillion');
+
     // Endpoint inputs (persist immediately to localStorage)
     endpointInput?.addEventListener('input', () => {
       const val = endpointInput.value.trim();
@@ -1028,7 +1453,11 @@ export class SettingsUIService {
       const val = endpointInput.value.trim() || DEFAULT_AI_AGENT_CONFIG.baseUrl;
       endpointInput.value = val;
       this.app.service.aiAgent.saveConfig({ baseUrl: val });
-      syncProtocolAndPresetUI();
+      if (this.app.service.aiAgent.getHostConfigOverrides().baseUrl !== undefined) {
+        this.syncAISettingsControlsUI?.();
+      } else {
+        syncProtocolAndPresetUI();
+      }
       this.app.refreshAIEndpointBadge();
     });
 
@@ -1038,6 +1467,9 @@ export class SettingsUIService {
     });
     apiKeyInput?.addEventListener('change', () => {
       this.app.service.aiAgent.saveConfig({ apiKey: apiKeyInput.value.trim() });
+      if (this.app.service.aiAgent.getHostConfigOverrides().apiKey !== undefined) {
+        this.syncAISettingsControlsUI?.();
+      }
       this.app.refreshAIEndpointBadge();
     });
 
@@ -1053,6 +1485,9 @@ export class SettingsUIService {
     modelSelect?.addEventListener('change', () => {
       if (modelInput) modelInput.value = modelSelect.value;
       this.app.service.aiAgent.saveConfig({ model: modelSelect.value });
+      if (this.app.service.aiAgent.getHostConfigOverrides().model !== undefined) {
+        this.syncAISettingsControlsUI?.();
+      }
       this.app.refreshAIEndpointBadge();
     });
 
@@ -1068,6 +1503,9 @@ export class SettingsUIService {
       modelInput.value = val;
       populateModelSelect([val], val);
       this.app.service.aiAgent.saveConfig({ model: val });
+      if (this.app.service.aiAgent.getHostConfigOverrides().model !== undefined) {
+        this.syncAISettingsControlsUI?.();
+      }
       this.app.refreshAIEndpointBadge();
     });
 
@@ -1091,31 +1529,16 @@ export class SettingsUIService {
       }
     });
 
-    // Polygon budget sliders & preset chips (persist immediately to localStorage)
+    // Maximum polygon budget slider & preset chips (persist immediately to localStorage)
     const persistPolyBudget = () => {
-      const minVal = minPolyInput ? Math.max(50, Number(minPolyInput.value) || 200) : 200;
-      const maxVal = maxPolyInput ? Math.max(minVal, Number(maxPolyInput.value) || 25000) : 25000;
-      if (minPolyVal) minPolyVal.textContent = minVal.toLocaleString();
+      const maxVal = maxPolyInput ? Math.max(500, Number(maxPolyInput.value) || 25000) : 25000;
       if (maxPolyVal) maxPolyVal.textContent = maxVal.toLocaleString();
-      if (minPolyInput) this.syncSliderVisual(minPolyInput, minVal, 'polys');
       if (maxPolyInput) this.syncSliderVisual(maxPolyInput, maxVal, 'polys');
-      this.app.service.aiAgent.saveConfig({ minPolygons: minVal, maxPolygons: maxVal });
+      this.app.service.aiAgent.saveConfig({ maxPolygons: maxVal });
       this.app.refreshAIEndpointBadge();
     };
 
-    minPolyInput?.addEventListener('input', () => {
-      const val = Number(minPolyInput.value);
-      if (maxPolyInput && Number(maxPolyInput.value) < val) {
-        maxPolyInput.value = String(val);
-      }
-      persistPolyBudget();
-    });
-
     maxPolyInput?.addEventListener('input', () => {
-      const val = Number(maxPolyInput.value);
-      if (minPolyInput && Number(minPolyInput.value) > val) {
-        minPolyInput.value = String(val);
-      }
       persistPolyBudget();
     });
 
@@ -1179,14 +1602,38 @@ export class SettingsUIService {
       this.app.refreshAIEndpointBadge();
     });
 
+    const applyPipelineSelection = (pid: (typeof pipelinePresetIds)[number]) => {
+      this.app.service.aiAgent.applyPipeline(pid);
+      const notice = this.app.getElement<HTMLElement>('aiPipelineDefaultNotice');
+      if (notice) notice.style.display = 'none';
+      if (typeof localStorage !== 'undefined') {
+        try {
+          localStorage.setItem('mesheditor_script_first_notice_dismissed', '1');
+        } catch {
+          // ignore
+        }
+      }
+      this.app.renderAISkills();
+      this.app.renderAIToolSet();
+      syncAllAIControls();
+      this.app.refreshAIEndpointBadge();
+    };
+
+    for (const pid of pipelinePresetIds) {
+      const card = this.app.getElement<HTMLButtonElement>(`btnAIPipeline_${pid}`);
+      card?.addEventListener('click', () => applyPipelineSelection(pid));
+    }
+
     btnToolsCorePreset?.addEventListener('click', () => {
       this.app.service.aiAgent.setToolPreset('core');
       this.app.renderAIToolSet();
+      syncAllAIControls();
     });
 
     btnToolsAllPreset?.addEventListener('click', () => {
       this.app.service.aiAgent.setToolPreset('all');
       this.app.renderAIToolSet();
+      syncAllAIControls();
     });
 
     // Neural 3D Generators (TRELLIS 2, Hunyuan3D, Hi3D)
@@ -1197,6 +1644,7 @@ export class SettingsUIService {
       const modelEl = this.app.getElement<HTMLInputElement>(`aiNeuralModel_${id}`);
       const urlEl = this.app.getElement<HTMLInputElement>(`aiNeuralUrl_${id}`);
       const keyEl = this.app.getElement<HTMLInputElement>(`aiNeuralKey_${id}`);
+      const supportsTexEl = this.app.getElement<HTMLInputElement>(`aiNeuralSupportsTex_${id}`);
       const testBtn = this.app.getElement<HTMLButtonElement>(`btnTestNeural_${id}`);
 
       enableEl?.addEventListener('change', () => {
@@ -1204,6 +1652,10 @@ export class SettingsUIService {
         if (bodyEl) bodyEl.style.display = enabled ? 'flex' : 'none';
         this.app.service.aiAgent.saveConfig({ neural3DProviders: readNeuralProvidersFromDOM() });
         this.app.refreshAIEndpointBadge();
+      });
+
+      supportsTexEl?.addEventListener('change', () => {
+        this.app.service.aiAgent.saveConfig({ neural3DProviders: readNeuralProvidersFromDOM() });
       });
 
       protoEl?.addEventListener('change', () => {

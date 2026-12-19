@@ -25,11 +25,13 @@ const earcut: any = (earcutModule as any).default || earcutModule;
 import { MeshEditorService } from './MeshEditorService';
 import {
   ActionRecord,
+  AI3DPipelineId,
   AIAgentChatMessage,
   AIAgentEndpointConfig,
   AIAgentProtocol,
   AIAgentRequestOptions,
   AIAgentSkillDefinition,
+  AIAgentTokenUsage,
   AIAgentToolExecutionStep,
   ImageGeneratorBackendId,
   ImageGeneratorProviderConfig,
@@ -49,6 +51,7 @@ import {
   DEFAULT_OLLAMA_NUM_CTX,
   EndpointPreset,
   extractProtocolErrorMessage,
+  extractProtocolTokenUsage,
   findMatchingPreset,
   normalizeProtocolResponse,
   parseModelsResponse,
@@ -62,6 +65,7 @@ export {
   DEFAULT_ANTHROPIC_MAX_TOKENS,
   DEFAULT_AZURE_API_VERSION,
   DEFAULT_OLLAMA_NUM_CTX,
+  extractProtocolTokenUsage,
   findMatchingPreset,
   resolveProtocol,
   resolveChatEndpointUrl,
@@ -120,6 +124,28 @@ if (typeof globalThis !== 'undefined') {
 
 export const AI_AGENT_STORAGE_KEY = 'mesheditor_ai_agent_config';
 
+export const FAST_TOOL_NAMES: readonly string[] = [
+  'modeler_execute_babylon_code',
+  'modeler_get_scene_info',
+  'modeler_transform_mesh',
+  'modeler_generate_texture',
+  'modeler_generate_neural_mesh',
+];
+
+export const FAST_TOOL_SET: ReadonlySet<string> = new Set(FAST_TOOL_NAMES);
+
+export const NEURAL_TOOL_NAMES: readonly string[] = [
+  'modeler_generate_neural_mesh',
+  'modeler_get_scene_info',
+  'modeler_transform_mesh',
+  'modeler_create_material',
+  'modeler_apply_material',
+  'modeler_retopologize_mesh',
+  'modeler_execute_babylon_code',
+];
+
+export const NEURAL_TOOL_SET: ReadonlySet<string> = new Set(NEURAL_TOOL_NAMES);
+
 export const CORE_TOOL_NAMES: readonly string[] = [
   'modeler_execute_babylon_code',
   'modeler_get_scene_info',
@@ -145,19 +171,90 @@ export const CORE_TOOL_NAMES: readonly string[] = [
 
 export const CORE_TOOL_SET: ReadonlySet<string> = new Set(CORE_TOOL_NAMES);
 
+export interface AI3DPipelinePreset {
+  id: Exclude<AI3DPipelineId, 'custom'>;
+  name: string;
+  badge: string;
+  description: string;
+  skillIds: readonly string[] | 'all';
+  toolNames: readonly string[] | 'all';
+  visualCritique: boolean;
+  checkZFighting: boolean;
+  maxIterations: number;
+}
+
+export const AI_3D_PIPELINES: Record<Exclude<AI3DPipelineId, 'custom'>, AI3DPipelinePreset> = {
+  fast: {
+    id: 'fast',
+    name: 'Script-First (Default)',
+    badge: 'Script-First',
+    description:
+      'Single-script Babylon.js pipeline with lean PBR/anatomy skills and 5 orthogonal tools for direct procedural 3D generation.',
+    skillIds: ['script-first', 'mesh-updater', 'image-to-mesh', 'figure-sculptor', 'neural-3d-generator'],
+    toolNames: FAST_TOOL_NAMES,
+    visualCritique: false,
+    checkZFighting: false,
+    maxIterations: 4,
+  },
+  standard: {
+    id: 'standard',
+    name: 'Core Tools (Balanced)',
+    badge: 'Balanced',
+    description:
+      'Balanced workflow with all 20 Core Tools (SDF, Lathe, Tube, CAD, Splats) and contextual modeling skills.',
+    skillIds: [
+      'procedural-modeler',
+      'mesh-updater',
+      'image-to-mesh',
+      'figure-sculptor',
+      'neural-3d-generator',
+      'mini-cad',
+    ],
+    toolNames: CORE_TOOL_NAMES,
+    visualCritique: false,
+    checkZFighting: false,
+    maxIterations: 6,
+  },
+  neural: {
+    id: 'neural',
+    name: 'Neural 3D (Hunyuan3D / TRELLIS / Hi3D)',
+    badge: 'Neural 3D',
+    description:
+      'Streamlined for external Neural 3D Generators: omits heavy procedural skills so Image-to-3D and Text-to-3D stay fast.',
+    skillIds: ['neural-3d-generator', 'mesh-updater'],
+    toolNames: NEURAL_TOOL_NAMES,
+    visualCritique: false,
+    checkZFighting: false,
+    maxIterations: 4,
+  },
+  full: {
+    id: 'full',
+    name: 'Full Studio (All Skills & Tools)',
+    badge: 'Maximum',
+    description:
+      'Enables every built-in skill, all modeling tools, Multi-View Visual Critique, and Z-Fighting verification.',
+    skillIds: 'all',
+    toolNames: 'all',
+    visualCritique: true,
+    checkZFighting: true,
+    maxIterations: 10,
+  },
+};
+
 export const DEFAULT_AI_AGENT_CONFIG: AIAgentEndpointConfig = {
   protocol: 'openai',
+  pipeline: 'fast',
   baseUrl: '/api/antigravity/v1',
   apiKey: '',
   model: 'gemini-3.8-flash-medium',
   temperature: 0.2,
+  sendTemperature: true,
   maxTokens: DEFAULT_ANTHROPIC_MAX_TOKENS,
   promptCaching: true,
   ollamaNumCtx: DEFAULT_OLLAMA_NUM_CTX,
   azureApiVersion: DEFAULT_AZURE_API_VERSION,
   reasoningEffort: '',
-  maxIterations: 6,
-  minPolygons: 200,
+  maxIterations: 4,
   maxPolygons: 25000,
   createTextures: true,
   createNormalMaps: true,
@@ -184,6 +281,7 @@ import { BUILT_IN_AGENT_SKILLS, discoverSkills, parseSkillMarkdown } from './bui
 export class AIAgentService {
   public service: MeshEditorService;
   public config: AIAgentEndpointConfig;
+  private hostConfigOverrides: Partial<AIAgentEndpointConfig> = {};
   public skills: AIAgentSkillDefinition[];
   public chatHistory: AIAgentChatMessage[] = [];
   public toolRegistry: ToolRegistry;
@@ -194,6 +292,20 @@ export class AIAgentService {
   private currentRequestSignal?: AbortSignal;
   private currentRequestOnStatus?: (statusText: string) => void;
   public hasSavedImageGeneratorConfig: boolean = false;
+  public pipelineWasUnsetOnLoad: boolean = false;
+  private migratedLegacyConfigToScriptFirst: boolean = false;
+  private sessionPipeline: AI3DPipelineId | null = null;
+  private sessionSkillStates: Record<string, boolean> | null = null;
+  private sessionToolStates: Record<string, boolean> | null = null;
+  private sessionVisualCritique: boolean | null = null;
+  private sessionCheckZFighting: boolean | null = null;
+  private sessionMaxIterations: number | null = null;
+  private sessionTokenUsage: AIAgentTokenUsage = { inputTokens: 0, outputTokens: 0 };
+  private modelsWithoutTemperature: Set<string> = new Set();
+
+  private getTemperatureCacheKey(protocol: string, baseUrl: string | undefined, model: string): string {
+    return `${protocol}|${(baseUrl || '').trim().toLowerCase()}|${(model || '').trim().toLowerCase()}`;
+  }
 
   constructor(
     service: MeshEditorService,
@@ -230,14 +342,51 @@ export class AIAgentService {
       },
     };
     this.applySavedSkillStates();
+    if (this.migratedLegacyConfigToScriptFirst && !initialConfig?.pipeline) {
+      const preset = AI_3D_PIPELINES.fast;
+      const nextSkillStates: Record<string, boolean> = {};
+      for (const skill of this.skills) {
+        const enabled = preset.skillIds === 'all' ? true : preset.skillIds.includes(skill.id);
+        skill.enabled = enabled;
+        nextSkillStates[skill.id] = enabled;
+      }
+      const nextToolStates: Record<string, boolean> = {};
+      for (const tool of this.toolRegistry.getAll()) {
+        nextToolStates[tool.name] =
+          preset.toolNames === 'all'
+            ? true
+            : preset.toolNames.includes(tool.name) || this.customRegisteredTools.has(tool.name);
+      }
+      this.config = {
+        ...this.config,
+        pipeline: 'fast',
+        skillStates: nextSkillStates,
+        toolStates: nextToolStates,
+        visualCritique: preset.visualCritique,
+        checkZFighting: preset.checkZFighting,
+        maxIterations: preset.maxIterations,
+      };
+      if (typeof localStorage !== 'undefined') {
+        try {
+          localStorage.setItem(AI_AGENT_STORAGE_KEY, JSON.stringify(this.config));
+        } catch {
+          // ignore
+        }
+      }
+    }
   }
 
   private applySavedSkillStates(): void {
     const states = this.config?.skillStates;
-    if (!states || typeof states !== 'object') return;
+    const hasExplicitStates = states && typeof states === 'object' && Object.keys(states).length > 0;
+    const pipelineId = this.config?.pipeline || 'fast';
+    const preset = pipelineId !== 'custom' ? AI_3D_PIPELINES[pipelineId] : undefined;
+
     for (const skill of this.skills) {
-      if (typeof states[skill.id] === 'boolean') {
+      if (hasExplicitStates && typeof states[skill.id] === 'boolean') {
         skill.enabled = states[skill.id];
+      } else if (!hasExplicitStates && preset) {
+        skill.enabled = preset.skillIds === 'all' ? true : preset.skillIds.includes(skill.id);
       }
     }
   }
@@ -357,7 +506,10 @@ export class AIAgentService {
     if (typeof localStorage === 'undefined') return {};
     try {
       const raw = localStorage.getItem(AI_AGENT_STORAGE_KEY);
-      if (!raw) return {};
+      if (!raw) {
+        this.pipelineWasUnsetOnLoad = true;
+        return {};
+      }
       const parsed = JSON.parse(raw);
       if (
         parsed.imageGeneratorActiveBackend !== undefined ||
@@ -375,7 +527,13 @@ export class AIAgentService {
         apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey : DEFAULT_AI_AGENT_CONFIG.apiKey,
         model: this.normalizeModelName(rawModel, baseUrl),
         temperature:
-          typeof parsed.temperature === 'number' ? parsed.temperature : DEFAULT_AI_AGENT_CONFIG.temperature,
+          typeof parsed.temperature === 'number' && Number.isFinite(parsed.temperature)
+            ? Math.max(0, Math.min(2, parsed.temperature))
+            : DEFAULT_AI_AGENT_CONFIG.temperature,
+        sendTemperature:
+          typeof parsed.sendTemperature === 'boolean'
+            ? parsed.sendTemperature
+            : DEFAULT_AI_AGENT_CONFIG.sendTemperature,
         maxTokens:
           typeof parsed.maxTokens === 'number' && parsed.maxTokens > 0
             ? parsed.maxTokens
@@ -400,8 +558,6 @@ export class AIAgentService {
             : '',
         maxIterations:
           typeof parsed.maxIterations === 'number' ? parsed.maxIterations : DEFAULT_AI_AGENT_CONFIG.maxIterations,
-        minPolygons:
-          typeof parsed.minPolygons === 'number' ? parsed.minPolygons : DEFAULT_AI_AGENT_CONFIG.minPolygons,
         maxPolygons:
           typeof parsed.maxPolygons === 'number' ? parsed.maxPolygons : DEFAULT_AI_AGENT_CONFIG.maxPolygons,
         createTextures:
@@ -414,6 +570,18 @@ export class AIAgentService {
           typeof parsed.checkZFighting === 'boolean' ? parsed.checkZFighting : DEFAULT_AI_AGENT_CONFIG.checkZFighting,
         promptSuffix:
           typeof parsed.promptSuffix === 'string' ? parsed.promptSuffix : DEFAULT_AI_AGENT_CONFIG.promptSuffix,
+        inputTokenPricePerMillion:
+          typeof parsed.inputTokenPricePerMillion === 'number' &&
+          Number.isFinite(parsed.inputTokenPricePerMillion) &&
+          parsed.inputTokenPricePerMillion >= 0
+            ? parsed.inputTokenPricePerMillion
+            : undefined,
+        outputTokenPricePerMillion:
+          typeof parsed.outputTokenPricePerMillion === 'number' &&
+          Number.isFinite(parsed.outputTokenPricePerMillion) &&
+          parsed.outputTokenPricePerMillion >= 0
+            ? parsed.outputTokenPricePerMillion
+            : undefined,
         neural3DProviders: normalizeNeural3DProviders(parsed.neural3DProviders),
         imageGeneratorEnabled:
           typeof parsed.imageGeneratorEnabled === 'boolean'
@@ -423,13 +591,168 @@ export class AIAgentService {
           parsed.imageGeneratorActiveBackend || DEFAULT_AI_AGENT_CONFIG.imageGeneratorActiveBackend,
         imageGeneratorProviders: normalizeImageGeneratorProviders(parsed.imageGeneratorProviders),
         skillStates:
-          parsed.skillStates && typeof parsed.skillStates === 'object' ? { ...parsed.skillStates } : {},
+          typeof parsed.pipeline === 'string' &&
+          ['fast', 'standard', 'neural', 'full', 'custom'].includes(parsed.pipeline) &&
+          parsed.skillStates &&
+          typeof parsed.skillStates === 'object'
+            ? { ...parsed.skillStates }
+            : {},
         toolStates:
-          parsed.toolStates && typeof parsed.toolStates === 'object' ? { ...parsed.toolStates } : {},
+          typeof parsed.pipeline === 'string' &&
+          ['fast', 'standard', 'neural', 'full', 'custom'].includes(parsed.pipeline) &&
+          parsed.toolStates &&
+          typeof parsed.toolStates === 'object'
+            ? { ...parsed.toolStates }
+            : {},
+        pipeline: (() => {
+          const hasValidPipeline =
+            typeof parsed.pipeline === 'string' &&
+            ['fast', 'standard', 'neural', 'full', 'custom'].includes(parsed.pipeline);
+          if (!hasValidPipeline) {
+            this.pipelineWasUnsetOnLoad = true;
+            this.migratedLegacyConfigToScriptFirst = true;
+            return 'fast' as AI3DPipelineId;
+          }
+          return parsed.pipeline as AI3DPipelineId;
+        })(),
       };
     } catch {
       return {};
     }
+  }
+
+  private mergeConfigWithOverrides(
+    base: AIAgentEndpointConfig,
+    patch: Partial<AIAgentEndpointConfig>
+  ): AIAgentEndpointConfig {
+    const mergedBaseUrl = patch.baseUrl !== undefined ? patch.baseUrl : base.baseUrl;
+    const mergedProtocol = resolveProtocol(patch.protocol !== undefined ? patch : base);
+    const mergedModel =
+      patch.model !== undefined
+        ? this.normalizeModelName(patch.model, mergedBaseUrl)
+        : this.normalizeModelName(base.model, mergedBaseUrl);
+
+    const mergedProviders = patch.neural3DProviders
+      ? normalizeNeural3DProviders({
+          ...(base.neural3DProviders || createDefaultNeural3DProviders()),
+          ...patch.neural3DProviders,
+        })
+      : normalizeNeural3DProviders(base.neural3DProviders);
+
+    const mergedImageProviders = patch.imageGeneratorProviders
+      ? normalizeImageGeneratorProviders({
+          ...(base.imageGeneratorProviders || createDefaultImageGeneratorProviders()),
+          ...patch.imageGeneratorProviders,
+        })
+      : normalizeImageGeneratorProviders(base.imageGeneratorProviders);
+
+    const mergedSkillStates: Record<string, boolean> = {
+      ...(base.skillStates || {}),
+      ...(patch.skillStates || {}),
+    };
+
+    const mergedToolStates: Record<string, boolean> | undefined =
+      base.toolStates || patch.toolStates
+        ? {
+            ...(base.toolStates || {}),
+            ...(patch.toolStates || {}),
+          }
+        : undefined;
+
+    return {
+      ...base,
+      ...patch,
+      protocol: mergedProtocol,
+      baseUrl: mergedBaseUrl,
+      model: mergedModel,
+      neural3DProviders: mergedProviders,
+      imageGeneratorProviders: mergedImageProviders,
+      skillStates: mergedSkillStates,
+      ...(mergedToolStates ? { toolStates: mergedToolStates } : {}),
+    };
+  }
+
+  private syncExternalImageGeneratorFromConfig(changed?: Partial<AIAgentEndpointConfig>): void {
+    if (!this.service?.externalImageGenerator) return;
+    if (changed?.imageGeneratorActiveBackend || this.hostConfigOverrides.imageGeneratorActiveBackend) {
+      const backend =
+        this.config.imageGeneratorActiveBackend ||
+        changed?.imageGeneratorActiveBackend ||
+        'pollinations';
+      this.service.externalImageGenerator.setActiveBackend(
+        this.config.imageGeneratorEnabled ? (backend as any) : 'procedural'
+      );
+    } else if (
+      changed?.imageGeneratorEnabled !== undefined ||
+      this.hostConfigOverrides.imageGeneratorEnabled !== undefined
+    ) {
+      this.service.externalImageGenerator.setActiveBackend(
+        this.config.imageGeneratorEnabled
+          ? (this.config.imageGeneratorActiveBackend as any) || 'pollinations'
+          : 'procedural'
+      );
+    }
+    const providers = this.config.imageGeneratorProviders;
+    if (providers && (changed?.imageGeneratorProviders || this.hostConfigOverrides.imageGeneratorProviders)) {
+      for (const [id, prov] of Object.entries(providers)) {
+        this.service.externalImageGenerator.updateProvider(id as any, prov);
+      }
+    }
+  }
+
+  public getHostConfigOverrides(): Partial<AIAgentEndpointConfig> {
+    return { ...this.hostConfigOverrides };
+  }
+
+  public setHostConfigOverrides(
+    overrides: Partial<AIAgentEndpointConfig>,
+    options: { replace?: boolean } = {}
+  ): AIAgentEndpointConfig {
+    const cleaned: Partial<AIAgentEndpointConfig> = {};
+    for (const [key, value] of Object.entries(overrides || {})) {
+      if (value !== undefined) {
+        (cleaned as any)[key] = value;
+      }
+    }
+
+    if (options.replace) {
+      this.hostConfigOverrides = cleaned;
+      const saved = this.loadSavedConfig();
+      const base = this.mergeConfigWithOverrides(DEFAULT_AI_AGENT_CONFIG, saved);
+      this.config = this.mergeConfigWithOverrides(base, this.hostConfigOverrides);
+    } else {
+      this.hostConfigOverrides = {
+        ...this.hostConfigOverrides,
+        ...cleaned,
+      };
+      this.config = this.mergeConfigWithOverrides(this.config, this.hostConfigOverrides);
+    }
+
+    if (
+      cleaned.imageGeneratorActiveBackend !== undefined ||
+      cleaned.imageGeneratorEnabled !== undefined ||
+      cleaned.imageGeneratorProviders !== undefined
+    ) {
+      this.hasSavedImageGeneratorConfig = true;
+    }
+
+    if (cleaned.pipeline !== undefined) {
+      this.clearSessionPipelineOverride();
+    }
+    if (cleaned.skillStates) {
+      this.applySavedSkillStates();
+    }
+    this.syncExternalImageGeneratorFromConfig(cleaned);
+    return this.getConfig();
+  }
+
+  public clearHostConfigOverrides(): AIAgentEndpointConfig {
+    this.hostConfigOverrides = {};
+    const saved = this.loadSavedConfig();
+    this.config = this.mergeConfigWithOverrides(DEFAULT_AI_AGENT_CONFIG, saved);
+    this.applySavedSkillStates();
+    this.syncExternalImageGeneratorFromConfig(this.config);
+    return this.getConfig();
   }
 
   public saveConfig(newConfig: Partial<AIAgentEndpointConfig>): AIAgentEndpointConfig {
@@ -441,74 +764,38 @@ export class AIAgentService {
       this.hasSavedImageGeneratorConfig = true;
     }
 
-    const mergedBaseUrl = newConfig.baseUrl !== undefined ? newConfig.baseUrl : this.config.baseUrl;
-    const mergedProtocol = resolveProtocol(
-      newConfig.protocol !== undefined ? newConfig : this.config
-    );
-    const mergedModel =
-      newConfig.model !== undefined
-        ? this.normalizeModelName(newConfig.model, mergedBaseUrl)
-        : this.normalizeModelName(this.config.model, mergedBaseUrl);
+    const userMerged = this.mergeConfigWithOverrides(this.config, newConfig);
+    const hasOverrides = Object.keys(this.hostConfigOverrides).length > 0;
+    this.config = hasOverrides
+      ? this.mergeConfigWithOverrides(userMerged, this.hostConfigOverrides)
+      : userMerged;
 
-    const mergedProviders = newConfig.neural3DProviders
-      ? normalizeNeural3DProviders({
-          ...(this.config.neural3DProviders || createDefaultNeural3DProviders()),
-          ...newConfig.neural3DProviders,
-        })
-      : normalizeNeural3DProviders(this.config.neural3DProviders);
+    if (newConfig.pipeline !== undefined) {
+      this.clearSessionPipelineOverride();
+    }
 
-    const mergedImageProviders = newConfig.imageGeneratorProviders
-      ? normalizeImageGeneratorProviders({
-          ...(this.config.imageGeneratorProviders || createDefaultImageGeneratorProviders()),
-          ...newConfig.imageGeneratorProviders,
-        })
-      : normalizeImageGeneratorProviders(this.config.imageGeneratorProviders);
-
-    const mergedSkillStates: Record<string, boolean> = {
-      ...(this.config.skillStates || {}),
-      ...(newConfig.skillStates || {}),
-    };
-
-    this.config = {
-      ...this.config,
-      ...newConfig,
-      protocol: mergedProtocol,
-      baseUrl: mergedBaseUrl,
-      model: mergedModel,
-      neural3DProviders: mergedProviders,
-      imageGeneratorProviders: mergedImageProviders,
-      skillStates: mergedSkillStates,
-    };
-
-    if (newConfig.skillStates) {
+    if (newConfig.skillStates || this.hostConfigOverrides.skillStates) {
       this.applySavedSkillStates();
     }
 
     // Keep externalImageGenerator service synchronized with active backend if specified
-    if (this.service?.externalImageGenerator) {
-      if (newConfig.imageGeneratorActiveBackend) {
-        this.service.externalImageGenerator.setActiveBackend(
-          this.config.imageGeneratorEnabled
-            ? (newConfig.imageGeneratorActiveBackend as any)
-            : 'procedural'
-        );
-      } else if (newConfig.imageGeneratorEnabled !== undefined) {
-        this.service.externalImageGenerator.setActiveBackend(
-          newConfig.imageGeneratorEnabled
-            ? (this.config.imageGeneratorActiveBackend as any) || 'pollinations'
-            : 'procedural'
-        );
-      }
-      if (newConfig.imageGeneratorProviders) {
-        for (const [id, prov] of Object.entries(mergedImageProviders)) {
-          this.service.externalImageGenerator.updateProvider(id as any, prov);
-        }
-      }
-    }
+    this.syncExternalImageGeneratorFromConfig(newConfig);
 
     if (typeof localStorage !== 'undefined') {
       try {
-        localStorage.setItem(AI_AGENT_STORAGE_KEY, JSON.stringify(this.config));
+        let toPersist: AIAgentEndpointConfig = userMerged;
+        if (hasOverrides) {
+          const prevSaved = this.loadSavedConfig();
+          toPersist = { ...userMerged };
+          for (const key of Object.keys(this.hostConfigOverrides) as (keyof AIAgentEndpointConfig)[]) {
+            if (prevSaved[key] !== undefined) {
+              (toPersist as any)[key] = prevSaved[key];
+            } else {
+              delete (toPersist as any)[key];
+            }
+          }
+        }
+        localStorage.setItem(AI_AGENT_STORAGE_KEY, JSON.stringify(toPersist));
       } catch (e) {
         console.warn('[AIAgentService] Failed to persist config to localStorage:', e);
       }
@@ -594,11 +881,18 @@ export class AIAgentService {
     if (skill) {
       skill.enabled = enabled;
     }
+    const baseSkillStates: Record<string, boolean> = this.sessionSkillStates
+      ? { ...this.sessionSkillStates }
+      : { ...(this.config.skillStates || {}) };
+    baseSkillStates[skillId] = enabled;
+
+    const preservedToolStates = this.sessionToolStates ? { ...this.sessionToolStates } : undefined;
+    this.clearSessionPipelineOverride();
+
     this.saveConfig({
-      skillStates: {
-        ...(this.config.skillStates || {}),
-        [skillId]: enabled,
-      },
+      pipeline: 'custom',
+      skillStates: baseSkillStates,
+      ...(preservedToolStates ? { toolStates: preservedToolStates } : {}),
     });
   }
 
@@ -680,8 +974,20 @@ export class AIAgentService {
     return this.skills;
   }
 
+  public getSessionTokenUsage(): AIAgentTokenUsage {
+    return {
+      inputTokens: this.sessionTokenUsage.inputTokens,
+      outputTokens: this.sessionTokenUsage.outputTokens,
+    };
+  }
+
+  public resetSessionTokenUsage(): void {
+    this.sessionTokenUsage = { inputTokens: 0, outputTokens: 0 };
+  }
+
   public clearChatHistory(): void {
     this.chatHistory = [];
+    this.resetSessionTokenUsage();
   }
 
   /**
@@ -960,6 +1266,9 @@ export class AIAgentService {
         errText = await res.text().catch(() => '');
         // Some reasoning models reject max_tokens / max_output_tokens / temperature: 0 — retry once with minimal payload
         if (res.status === 400 && /max_tokens|max_output_tokens|temperature|reasoning/i.test(errText)) {
+          if (/temperature/i.test(errText)) {
+            this.modelsWithoutTemperature.add(this.getTemperatureCacheKey(protocol, cfg.baseUrl, activeModel));
+          }
           res = await postRequest(buildProtocolTestPayload(cfg, activeModel, true));
           if (!res.ok) {
             errText = await res.text().catch(() => '');
@@ -1099,7 +1408,7 @@ export class AIAgentService {
     const views: Array<{ label: string; pos: Vector3; wireframe: boolean }> = [
       {
         label: '1. FRONT (+Z)',
-        pos: new Vector3(center.x, center.y + dist * 0.12, center.z - dist),
+        pos: new Vector3(center.x, center.y + dist * 0.12, center.z + dist),
         wireframe: false,
       },
       {
@@ -1109,12 +1418,12 @@ export class AIAgentService {
       },
       {
         label: '3. 3/4 PERSPECTIVE',
-        pos: new Vector3(center.x + dist * 0.68, center.y + dist * 0.52, center.z - dist * 0.68),
+        pos: new Vector3(center.x + dist * 0.68, center.y + dist * 0.52, center.z + dist * 0.68),
         wireframe: false,
       },
       {
         label: '4. 3/4 WIREFRAME (DENSITY)',
-        pos: new Vector3(center.x - dist * 0.68, center.y + dist * 0.52, center.z - dist * 0.68),
+        pos: new Vector3(center.x - dist * 0.68, center.y + dist * 0.52, center.z + dist * 0.68),
         wireframe: true,
       },
     ];
@@ -1321,18 +1630,13 @@ export class AIAgentService {
       }
     }
 
-    const minPoly = typeof this.config.minPolygons === 'number' ? this.config.minPolygons : 200;
     const maxPoly = typeof this.config.maxPolygons === 'number' ? this.config.maxPolygons : 25000;
     const budgetStatus =
       meshes.length === 0
         ? 'empty'
-        : totalSceneTriangles === 0
-          ? 'within_budget'
-          : totalSceneTriangles < minPoly
-            ? 'below_minimum'
-            : totalSceneTriangles > maxPoly
-              ? 'exceeds_maximum'
-              : 'within_budget';
+        : totalSceneTriangles > maxPoly
+          ? 'exceeds_maximum'
+          : 'within_budget';
 
     const groups = this.service.groups
       .filter((g) => !g.isDisposed())
@@ -1390,8 +1694,17 @@ export class AIAgentService {
     const hasImages = !!context.hasImages;
     const sceneMeshCount = context.sceneMeshCount ?? 0;
     const hasNeural = this.getEnabledNeural3DProviders().length > 0;
+    const isNeuralFocusedRequest =
+      hasNeural &&
+      (this.getActivePipeline() === 'neural' ||
+        /\b(hunyuan|hunyuan3d|trellis|hi3d|neural\s*3d)\b/i.test(promptText));
 
     return enabled.filter((skill) => {
+      if (isNeuralFocusedRequest) {
+        if (skill.id === 'neural-3d-generator') return true;
+        if (skill.id === 'mesh-updater') return sceneMeshCount > 0;
+        return false;
+      }
       switch (skill.id) {
         case 'image-to-mesh':
           return (
@@ -1445,7 +1758,6 @@ export class AIAgentService {
       2
     );
 
-    const minPoly = typeof this.config.minPolygons === 'number' ? this.config.minPolygons : 200;
     const maxPoly = typeof this.config.maxPolygons === 'number' ? this.config.maxPolygons : 25000;
     const createTextures = this.config.createTextures !== false;
     const createNormalMaps = this.config.createNormalMaps !== false && createTextures;
@@ -1453,14 +1765,20 @@ export class AIAgentService {
     const activeImageGenerator = createTextures ? this.getActiveExternalImageGenerator() : null;
     const enabledNeural = this.getEnabledNeural3DProviders();
 
+    const isScriptFirst = this.getActivePipeline() === 'fast';
+
     const normalMapRule = createNormalMaps
-      ? ` Normal maps are ENABLED: use \`normalMapUrl\` / \`bumpTextureUrl\`, \`modeler_generate_texture\` (automatic 4-map de-lit Albedo + Sobel Normal + ORM + Cavity AO), or \`withProceduralMaps: true\` in \`modeler_create_material\` (with \`bumpLevel\`, \`invertNormalMapY\`, or \`useParallax\`) to add realistic tactile depth and surface micro-relief (for smooth cartoon/stylized characters, keep \`bumpLevel\` subtle at \`0.05..0.15\` or omit noisy normal relief on smooth helmets/skin).`
+      ? isScriptFirst
+        ? ` Normal maps are ENABLED: \`createPBRMaterial\`, \`createPBRFromCanvas\`, \`createFacadeMaterial\`, and \`generatePBRTexture\` synthesize matching normal & ORM maps automatically (keep \`bumpLevel\` subtle at \`0.05..0.15\` on smooth stylized surfaces).`
+        : ` Normal maps are ENABLED: use \`normalMapUrl\` / \`bumpTextureUrl\`, \`modeler_generate_texture\` (automatic 4-map de-lit Albedo + Sobel Normal + ORM + Cavity AO), or \`withProceduralMaps: true\` in \`modeler_create_material\` (with \`bumpLevel\`, \`invertNormalMapY\`, or \`useParallax\`) to add realistic tactile depth and surface micro-relief (for smooth cartoon/stylized characters, keep \`bumpLevel\` subtle at \`0.05..0.15\` or omit noisy normal relief on smooth helmets/skin).`
       : ` Normal maps are DISABLED by the user: do not apply bump or normal maps.`;
 
     const textureGuidance = activeImageGenerator
-      ? `   - **External Image Generator Active (\`${activeImageGenerator.id}\`)**: For primary visible surfaces (e.g. walls, arches, columns, moldings, stairs, floors, roofs, skins, cloth, leather, foliage, wood, props), ALWAYS call \`modeler_generate_texture\` (with a surface-material-only \`prompt\`, matching \`style\`, optional \`materialPreset\`, and \`applyToMesh\`) OR pass \`texturePrompt\` directly to architectural tools (\`modeler_create_column\`, \`modeler_create_wall\`, \`modeler_create_arch\`, \`modeler_create_molding\`, \`modeler_create_roof\`, \`modeler_create_stairs\`) so the configured external image generator synthesizes the textures. Do NOT substitute \`modeler_create_material\` with \`proceduralTexture\` / \`withProceduralMaps\` for primary surfaces when an external image generator is active.
-   - **SURFACE-ONLY PROMPTING RULE (NO OBJECT MOTIFS)**: Diffusion models draw whatever object nouns appear in \`prompt\`. NEVER put the 3D object, character, creature, or part name into \`modeler_generate_texture\` (e.g., NEVER write \`"mushroom"\`, \`"mushroom cap"\`, \`"mushroom stem"\`, \`"frog"\`, \`"sword"\`, \`"robot"\`, \`"chair"\`). Describe ONLY the flat macro surface material filling the entire square frame edge-to-edge (color, micro-grain, pores, fibers, roughness, masonry, weave) — e.g., \`"matte crimson organic fungal skin with fine micro-pores and subtle tonal variation"\` or \`"matte warm cream fibrous organic pith with faint vertical striations"\`. Generate one texture per distinct primary material and reuse it via \`materialName\`; use \`modeler_create_material\` (solid PBR color / \`materialPreset\`) for tiny tertiary accents like eyes, pupils, eyebrows, spots, buttons, or rivets.`
-      : `   - For primary visible surfaces (e.g. walls, floors, columns, skins, cloth, leather, foilage, wood, props), call \`modeler_generate_texture\` (with a surface-material-only \`prompt\`, \`style\`, optional \`materialPreset\`, \`palette\`, and \`applyToMesh\`) OR \`modeler_create_material\` with \`materialPreset\` (\`skin\`, \`velvet\`, \`leather\`, \`fur\`, \`hair\`, \`bone_horn\`, \`glazed_ceramic\`, \`painted_metal\`, \`candy_coat\`, \`brushed_steel\`, \`oak_wood\`, \`sandstone\`, etc.) and \`withProceduralMaps: true\` so a coordinated 4-map PBR set (PBR-safe de-lit Albedo clamped to \`[30, 240]\`, Sobel Normal, ORM Roughness variation, Cavity AO) plus Babylon \`clearcoat\`, \`sheen\`, \`anisotropy\`, and \`subsurfaceTranslucency\` is bound cleanly!
+      ? `   - **External Image Generator Active (\`${activeImageGenerator.id}\`)**: For primary visible surfaces (e.g. walls, arches, columns, moldings, stairs, floors, roofs, skins, cloth, leather, foliage, wood, props), ALWAYS call \`modeler_generate_texture\` (or \`await generatePBRTexture(...)\` inside scripts) with a surface-material-only \`prompt\`, matching \`style\`, optional \`materialPreset\`, and \`applyToMesh\`. Do NOT substitute procedural textures for primary surfaces when an external image generator is active.
+   - **SURFACE-ONLY PROMPTING RULE (NO OBJECT MOTIFS)**: Diffusion models draw whatever object nouns appear in \`prompt\`. NEVER put the 3D object, character, creature, or part name into \`modeler_generate_texture\` (e.g., NEVER write \`"mushroom"\`, \`"mushroom cap"\`, \`"mushroom stem"\`, \`"frog"\`, \`"sword"\`, \`"robot"\`, \`"chair"\`). Describe ONLY the flat macro surface material filling the entire square frame edge-to-edge (color, micro-grain, pores, fibers, roughness, masonry, weave) — e.g., \`"matte crimson organic fungal skin with fine micro-pores and subtle tonal variation"\`. Reuse generated textures across matching parts via \`materialName\`; use solid PBR colors for tiny tertiary accents.`
+      : isScriptFirst
+        ? `   - For primary visible surfaces, use \`createPBRMaterial(name, { preset, pattern, color, ... })\`, \`createFacadeMaterial\`, \`createWaterMaterial\`, \`createPBRFromCanvas\`, or \`await generatePBRTexture(name, prompt, opts)\` inside \`modeler_execute_babylon_code\` so every surface gets coordinated 4-map PBR (de-lit Albedo, Normal, ORM Roughness, AO) plus physical \`clearcoat\`, \`sheen\`, \`anisotropy\`, or \`subsurface\`.`
+        : `   - For primary visible surfaces (e.g. walls, floors, columns, skins, cloth, leather, foilage, wood, props), call \`modeler_generate_texture\` (with a surface-material-only \`prompt\`, \`style\`, optional \`materialPreset\`, \`palette\`, and \`applyToMesh\`) OR \`modeler_create_material\` with \`materialPreset\` (\`skin\`, \`velvet\`, \`leather\`, \`fur\`, \`hair\`, \`bone_horn\`, \`glazed_ceramic\`, \`painted_metal\`, \`candy_coat\`, \`brushed_steel\`, \`oak_wood\`, \`sandstone\`, etc.) and \`withProceduralMaps: true\` so a coordinated 4-map PBR set (PBR-safe de-lit Albedo clamped to \`[30, 240]\`, Sobel Normal, ORM Roughness variation, Cavity AO) plus Babylon \`clearcoat\`, \`sheen\`, \`anisotropy\`, and \`subsurfaceTranslucency\` is bound cleanly!
    - You can also pass \`texturePrompt\` directly to architectural tools (\`modeler_create_column\`, \`modeler_create_wall\`, \`modeler_create_arch\`, \`modeler_create_molding\`, \`modeler_create_roof\`, \`modeler_create_stairs\`), or \`palette\` + \`colorGradient\` + \`proceduralTexture\` in \`modeler_create_material\`.`;
 
     const textureRule = createTextures
@@ -1506,19 +1824,20 @@ When requested to create complex organic figures, creatures, statues, busts, mon
 - If the user asks to create a new object or model while other meshes already exist in the scene, **keep all existing meshes intact** and add the new meshes alongside them (offsetting their position if needed so they do not overlap existing geometry, unless exact coordinates are requested).\n`
         : '';
 
-    return `You are the built-in 3D AI Mesh Agent in **Mesh Editor**.
-Your mission is to procedurally build high-quality 3D meshes or accurately update existing meshes directly in the active Babylon.js 3D scene from text prompts and/or reference images ("Text-to-Mesh", "Image-to-Mesh", "Text/Image-to-Mesh Update").
-
-You have built-in Babylon.js modeling tools (\`modeler_*\`) and the following built-in skills available:
-
-${activeSkillsText}
-${externalImageGenSection}${neuralDelegationSection}${preserveSceneSection}
-## Current 3D Scene State
-\`\`\`json
-${sceneStateJson}
-\`\`\`
-
-## Key Execution Rules
+    const executionRulesSection = isScriptFirst
+      ? `## Key Execution Rules (Script-First)
+1. **Single-Script Efficiency**: Actively call \`modeler_execute_babylon_code\` to build the complete 3D asset and all PBR materials in **one single script call** whenever possible! Never reply with text alone when the user requests a 3D model or update.
+2. **Descriptive Naming**: Give every created mesh and PBR material a meaningful name (e.g., \`"Tower_CurtainWall"\`, \`"Stone_Base_PBR"\`).
+${textureRule}
+4. **Polygon Budget & Proportional Density**:
+   - Maximum Polygon Budget: **up to ${maxPoly.toLocaleString()} triangles**.
+   - Give primary volumes **50–65%**, secondary parts **25–35%**, and small details/foliage **< 10–15%** (use \`tessellation: 6–8\`, \`createTree\`, or \`createFoliageCluster\` so small parts never consume the budget).
+5. **Clean Double-Sided PBR & Zero Z-Fighting**:
+   - Materials from \`createPBRMaterial\` are already double-sided (\`backFaceCulling = false\`). Never combine \`sideOrientation: Mesh.DOUBLESIDE\` on closed solids with \`backFaceCulling = false\`.
+   - Offset surface panels, windows, trims, and rugs by \`0.01–0.03m\` along the face normal (or use \`facetInset\` / \`createWallWithOpenings\`) to prevent Z-fighting.
+   ${checkZFightingEnabled ? `- Call \`modeler_check_z_fighting\` if needed to verify zero coplanar overlaps.` : `- **Z-Fighting Check DISABLED by user**: Do NOT call \`modeler_check_z_fighting\`.`}
+6. **Concise Summary at the End**: Briefly summarize what you built or updated.`
+      : `## Key Execution Rules
 1. **Actively call the provided tools** to create or modify geometry in the scene! Never reply with text alone when the user requests a 3D model or modification.
    - **Batch & Script Efficiency**: Minimize sequential LLM round-trips! Either batch multiple \`modeler_*\` tool calls in the same turn OR use \`modeler_execute_babylon_code\` to construct multi-part geometry and materials in a single script instead of creating 1 part per turn.
 2. **Descriptive Naming**: Give every created mesh and material a meaningful name (e.g., \`"stone_pillar_base"\`, \`"gear_wheel"\`, \`"oak_wood_mat"\`).
@@ -1541,32 +1860,153 @@ ${textureRule}
    - **Complex Multi-Part Planning**: For multi-part characters, creatures, or buildings, call \`modeler_plan_model\` first to verify proportional hierarchy, vertical grounding, and per-part polygon budgets.
 5. **Concise Summary at the End**: When all tool calls are completed, explain concisely to the user what you built or updated.
 6. **Polygon Budget & Proportional Density (Game Asset)**:
-   - Target Polygon Budget: **${minPoly.toLocaleString()} to ${maxPoly.toLocaleString()} triangles**.
+   - Maximum Polygon Budget: **up to ${maxPoly.toLocaleString()} triangles**.
    - **Proportional Density Rule**: Primary volumes (torso, head, main walls, roof) must receive **50–65%** of the polygon budget; Secondary parts (limbs, columns, arches) **25–35%**; Tertiary details (eyes, pupils, buttons, bolts, rivets, fingers) **< 10–15%**. NEVER give a small detail (such as an eye) more triangles than the torso or main body! Use \`detailTier: "tertiary"\` or low \`segments\` (6–8) on small spheres/cylinders.
-   - **Minimum Polygons (${minPoly.toLocaleString()})**: Ensure the asset has sufficient geometric definition, bevels, segments, or facets to meet or exceed this baseline.
    - **Maximum Polygons (${maxPoly.toLocaleString()})**: Do NOT exceed this limit! Use \`modeler_retopologize_mesh\` ONLY when a high-poly organic sculpt, SDF mesh, or neural 3D asset exceeds the budget. Do NOT decimate clean parametric architectural meshes (\`modeler_create_column\`, \`modeler_create_stairs\`, \`modeler_create_wall\`, \`modeler_create_arch\`, \`modeler_create_molding\`, \`modeler_create_roof\`) unless total scene polygons actually exceed \`${maxPoly.toLocaleString()}\`.
 7. **Double-Sided Materials & Geometries Mandate**: ALWAYS ensure materials are double-sided (\`backFaceCulling = false\` and \`twoSidedLighting = true\`). Do NOT combine \`sideOrientation: Mesh.DOUBLESIDE\` on closed solids (\`ExtrudePolygon\`, \`ExtrudeShape\`, \`CreateBox\`, \`CreateLathe\`) with \`backFaceCulling = false\`, as duplicating faces at identical coordinates causes self-Z-fighting.
 8. **Zero Z-Fighting & Texture Bleeding Mandate**:
    - NEVER place two faces on the exact same geometric plane (e.g. a flush panel, door, window, trim, sign, or rug at \`0.000m\` offset on a wall or floor face). Coplanar overlapping faces cause Z-fighting and texture bleeding.
    - To add recessed or raised surface detail (windows, doors, panels, screens, inlays), prefer \`modeler_facet_inset\` (with non-zero \`depth\`, e.g. \`depth: -0.02\` or \`0.02\`) and \`modeler_facet_extrude\` (e.g. \`distance: 0.02\`), OR offset secondary meshes by at least \`0.01\` to \`0.03m\` along the face normal, OR carve cleanly with \`modeler_boolean_operation\`.
    ${checkZFightingEnabled ? `- Call \`modeler_check_z_fighting\` after assembling multi-part geometry to verify zero coplanar overlaps remain, and fix any flagged faces via \`modeler_facet_extrude\`, \`modeler_facet_inset\`, or \`modeler_transform_mesh\`.` : `- **Z-Fighting Check DISABLED by user**: Do NOT call \`modeler_check_z_fighting\`.`}`;
+
+    return `You are the built-in 3D AI Mesh Agent in **Mesh Editor**.
+Your mission is to procedurally build high-quality 3D meshes or accurately update existing meshes directly in the active Babylon.js 3D scene from text prompts and/or reference images ("Text-to-Mesh", "Image-to-Mesh", "Text/Image-to-Mesh Update").
+
+You have built-in Babylon.js modeling tools (\`modeler_*\`) and the following built-in skills available:
+
+${activeSkillsText}
+${externalImageGenSection}${neuralDelegationSection}${preserveSceneSection}
+## Current 3D Scene State
+\`\`\`json
+${sceneStateJson}
+\`\`\`
+
+${executionRulesSection}`;
   }
 
   /* =========================================================================
      OPENAI-COMPATIBLE TOOL DEFINITIONS
      ========================================================================= */
+  private clearSessionPipelineOverride(): void {
+    this.sessionPipeline = null;
+    this.sessionSkillStates = null;
+    this.sessionToolStates = null;
+    this.sessionVisualCritique = null;
+    this.sessionCheckZFighting = null;
+    this.sessionMaxIterations = null;
+  }
+
+  public getEffectiveVisualCritique(): boolean {
+    return this.sessionVisualCritique !== null ? this.sessionVisualCritique : !!this.config.visualCritique;
+  }
+
+  public getEffectiveCheckZFighting(): boolean {
+    return this.sessionCheckZFighting !== null ? this.sessionCheckZFighting : !!this.config.checkZFighting;
+  }
+
+  public getEffectiveMaxIterations(): number {
+    return this.sessionMaxIterations !== null
+      ? this.sessionMaxIterations
+      : (this.config.maxIterations ?? DEFAULT_AI_AGENT_CONFIG.maxIterations ?? 4);
+  }
+
   public isToolEnabled(toolName: string): boolean {
-    if (toolName === 'modeler_check_z_fighting' && !this.config.checkZFighting) {
+    if (toolName === 'modeler_check_z_fighting' && !this.getEffectiveCheckZFighting()) {
       return false;
     }
-    const states = this.config.toolStates;
+    const states = this.sessionToolStates ?? this.config.toolStates;
     if (states && typeof states[toolName] === 'boolean') {
       return states[toolName];
     }
     if (this.customRegisteredTools.has(toolName)) {
       return true;
     }
+    const pipelineId = this.getActivePipeline();
+    if (pipelineId === 'fast') return FAST_TOOL_SET.has(toolName);
+    if (pipelineId === 'neural') return NEURAL_TOOL_SET.has(toolName);
+    if (pipelineId === 'full') return true;
     return CORE_TOOL_SET.has(toolName);
+  }
+
+  public getDefaultPipeline(): AI3DPipelineId {
+    return this.config.pipeline || 'fast';
+  }
+
+  public getActivePipeline(): AI3DPipelineId {
+    return this.sessionPipeline ?? (this.config.pipeline || 'fast');
+  }
+
+  /**
+   * Switches the active pipeline for the current session / upcoming requests
+   * without overwriting the persisted default pipeline configured in Settings.
+   */
+  public setSessionPipeline(pipelineId: AI3DPipelineId): void {
+    if (pipelineId === 'custom') {
+      this.sessionPipeline = 'custom';
+      this.sessionSkillStates = null;
+      this.sessionToolStates = null;
+      this.sessionVisualCritique = null;
+      this.sessionCheckZFighting = null;
+      this.sessionMaxIterations = null;
+      this.applySavedSkillStates();
+      return;
+    }
+
+    const preset = AI_3D_PIPELINES[pipelineId];
+    if (!preset) return;
+
+    const nextSkillStates: Record<string, boolean> = {};
+    for (const skill of this.skills) {
+      const enabled = preset.skillIds === 'all' ? true : preset.skillIds.includes(skill.id);
+      skill.enabled = enabled;
+      nextSkillStates[skill.id] = enabled;
+    }
+
+    const nextToolStates: Record<string, boolean> = {};
+    for (const tool of this.toolRegistry.getAll()) {
+      nextToolStates[tool.name] =
+        preset.toolNames === 'all'
+          ? true
+          : preset.toolNames.includes(tool.name) || this.customRegisteredTools.has(tool.name);
+    }
+
+    this.sessionPipeline = pipelineId;
+    this.sessionSkillStates = nextSkillStates;
+    this.sessionToolStates = nextToolStates;
+    this.sessionVisualCritique = preset.visualCritique;
+    this.sessionCheckZFighting = preset.checkZFighting;
+    this.sessionMaxIterations = preset.maxIterations;
+  }
+
+  public applyPipeline(pipelineId: Exclude<AI3DPipelineId, 'custom'>): void {
+    const preset = AI_3D_PIPELINES[pipelineId];
+    if (!preset) return;
+
+    this.clearSessionPipelineOverride();
+
+    const nextSkillStates: Record<string, boolean> = {};
+    for (const skill of this.skills) {
+      const enabled = preset.skillIds === 'all' ? true : preset.skillIds.includes(skill.id);
+      skill.enabled = enabled;
+      nextSkillStates[skill.id] = enabled;
+    }
+
+    const nextToolStates: Record<string, boolean> = {};
+    for (const tool of this.toolRegistry.getAll()) {
+      nextToolStates[tool.name] =
+        preset.toolNames === 'all'
+          ? true
+          : preset.toolNames.includes(tool.name) || this.customRegisteredTools.has(tool.name);
+    }
+
+    this.saveConfig({
+      pipeline: pipelineId,
+      skillStates: nextSkillStates,
+      toolStates: nextToolStates,
+      visualCritique: preset.visualCritique,
+      checkZFighting: preset.checkZFighting,
+      maxIterations: preset.maxIterations,
+    });
   }
 
   public getToolDefinitions(): Array<{
@@ -1584,8 +2024,19 @@ ${textureRule}
   }
 
   public setToolEnabled(toolName: string, enabled: boolean): void {
-    const nextStates = { ...(this.config.toolStates || {}), [toolName]: enabled };
-    this.saveConfig({ toolStates: nextStates });
+    const baseToolStates: Record<string, boolean> = this.sessionToolStates
+      ? { ...this.sessionToolStates }
+      : { ...(this.config.toolStates || {}) };
+    baseToolStates[toolName] = enabled;
+
+    const preservedSkillStates = this.sessionSkillStates ? { ...this.sessionSkillStates } : undefined;
+    this.clearSessionPipelineOverride();
+
+    this.saveConfig({
+      toolStates: baseToolStates,
+      ...(preservedSkillStates ? { skillStates: preservedSkillStates } : {}),
+      pipeline: 'custom',
+    });
   }
 
   public setToolPreset(preset: 'core' | 'all'): void {
@@ -1593,7 +2044,14 @@ ${textureRule}
     for (const tool of this.toolRegistry.getAll()) {
       nextStates[tool.name] = preset === 'all' ? true : CORE_TOOL_SET.has(tool.name) || this.customRegisteredTools.has(tool.name);
     }
-    this.saveConfig({ toolStates: nextStates });
+    const preservedSkillStates = this.sessionSkillStates ? { ...this.sessionSkillStates } : undefined;
+    this.clearSessionPipelineOverride();
+
+    this.saveConfig({
+      toolStates: nextStates,
+      ...(preservedSkillStates ? { skillStates: preservedSkillStates } : {}),
+      pipeline: 'custom',
+    });
   }
 
   public getOpenAITools(): any[] {
@@ -2050,10 +2508,27 @@ ${textureRule}
       this.service.importedMeshes.filter((m) => !this.service.isEditorHelper(m) && !m.isDisposed())
     );
 
+    const prevSessionSnapshot =
+      options.pipeline && options.pipeline !== this.getActivePipeline()
+        ? {
+            pipeline: this.sessionPipeline,
+            skillStates: this.sessionSkillStates,
+            toolStates: this.sessionToolStates,
+            visualCritique: this.sessionVisualCritique,
+            checkZFighting: this.sessionCheckZFighting,
+            maxIterations: this.sessionMaxIterations,
+            enabledSkillIds: new Set(this.skills.filter((s) => s.enabled).map((s) => s.id)),
+          }
+        : null;
+
+    if (prevSessionSnapshot && options.pipeline) {
+      this.setSessionPipeline(options.pipeline);
+    }
+
     const enableVisualCritique =
-      options.visualCritique !== undefined ? options.visualCritique : !!this.config.visualCritique;
+      options.visualCritique !== undefined ? options.visualCritique : this.getEffectiveVisualCritique();
     const enableZFightingCheck =
-      options.checkZFighting !== undefined ? options.checkZFighting : !!this.config.checkZFighting;
+      options.checkZFighting !== undefined ? options.checkZFighting : this.getEffectiveCheckZFighting();
 
     // Build OpenAI messages payload
     const apiMessages: any[] = [
@@ -2127,7 +2602,7 @@ ${textureRule}
     }
 
     const executedSteps: AIAgentToolExecutionStep[] = [];
-    const maxIterations = Math.max(1, Math.min(25, this.config.maxIterations || 12));
+    const maxIterations = Math.max(1, Math.min(25, this.getEffectiveMaxIterations()));
     let critiqueCompleted = false;
     let zFightingCheckCompleted = false;
     let finalAssistantText = '';
@@ -2159,6 +2634,8 @@ ${textureRule}
       };
     }
 
+    const generationTokenUsage: AIAgentTokenUsage = { inputTokens: 0, outputTokens: 0 };
+
     try {
       for (let iteration = 0; iteration < maxIterations; iteration++) {
         if (options.signal?.aborted) {
@@ -2173,9 +2650,42 @@ ${textureRule}
 
         const responseData = await this.callChatCompletions(apiMessages, toolsSupported, options.signal);
 
-        // If endpoint rejected `tools` parameter, retry without native tools
+        const stepUsage: AIAgentTokenUsage | null = responseData?.tokenUsage ?? null;
+        if (stepUsage && (stepUsage.inputTokens > 0 || stepUsage.outputTokens > 0)) {
+          generationTokenUsage.inputTokens += stepUsage.inputTokens;
+          generationTokenUsage.outputTokens += stepUsage.outputTokens;
+          this.sessionTokenUsage.inputTokens += stepUsage.inputTokens;
+          this.sessionTokenUsage.outputTokens += stepUsage.outputTokens;
+          options.onUsage?.({
+            generation: { ...generationTokenUsage },
+            session: this.getSessionTokenUsage(),
+          });
+        }
+
+        // If endpoint rejected `tools` parameter, retry in text-based tool execution mode
         if (responseData.__retryWithoutTools) {
           toolsSupported = false;
+          const enabledNames = this.getOpenAITools()
+            .map((t) => t?.function?.name)
+            .filter(Boolean)
+            .join(', ');
+          const textToolFallbackPrompt =
+            `\n\nIMPORTANT — TEXT-BASED TOOL EXECUTION MODE:\n` +
+            `Native function calling was rejected by this endpoint/model, so the Mesh Editor will automatically parse and execute tools directly from your text response.\n` +
+            `Do NOT say that execution tools are unavailable — you CAN create and insert 3D meshes into the scene right now!\n` +
+            `Choose ONE of these formats in your response:\n` +
+            `1. Preferred for 3D modeling: output a fenced \`\`\`javascript code block containing your complete Babylon.js script (using \`BABYLON\`, \`scene\`, \`service\`, \`createPBRMaterial\`, \`createBeveledBox\`, \`mirrorMesh\`, \`arrayAlongPath\`, \`groundMesh\`, \`registerMesh\`, etc.) — the Mesh Editor will execute it automatically via \`modeler_execute_babylon_code\`.\n` +
+            `2. Or output a fenced \`\`\`json block with \`{"tool_calls":[{"name":"<tool_name>","arguments":{...}}]}\` using any enabled tool: ${enabledNames || 'modeler_execute_babylon_code'}.\n`;
+          if (apiMessages.length > 0 && apiMessages[0].role === 'system' && typeof apiMessages[0].content === 'string') {
+            if (!apiMessages[0].content.includes('TEXT-BASED TOOL EXECUTION MODE')) {
+              apiMessages[0] = {
+                ...apiMessages[0],
+                content: apiMessages[0].content + textToolFallbackPrompt,
+              };
+            }
+          } else {
+            apiMessages.unshift({ role: 'system', content: textToolFallbackPrompt.trim() });
+          }
           iteration--;
           continue;
         }
@@ -2353,7 +2863,6 @@ ${textureRule}
 
           const multiViewUrl = this.captureMultiViewDataUrl();
           const summary = this.buildSceneSummary();
-          const minPoly = typeof this.config.minPolygons === 'number' ? this.config.minPolygons : 200;
           const maxPoly = typeof this.config.maxPolygons === 'number' ? this.config.maxPolygons : 25000;
 
           if (assistantContent) {
@@ -2370,7 +2879,7 @@ Scene Diagnostics:
 ${JSON.stringify(
   {
     totalSceneTriangles: summary.totalSceneTriangles,
-    targetBudget: { minPolygons: minPoly, maxPolygons: maxPoly },
+    targetBudget: { maxPolygons: maxPoly },
     diagnostics: summary.diagnostics,
     meshes: (summary.meshes || []).map((m: any) => ({
       name: m.name,
@@ -2477,6 +2986,8 @@ Fix EVERY issue listed above NOW using the appropriate \`modeler_*\` tools:
         'success'
       );
 
+      const hasGenerationUsage =
+        generationTokenUsage.inputTokens > 0 || generationTokenUsage.outputTokens > 0;
       const assistantMsg: AIAgentChatMessage = {
         id: `msg_${Date.now()}_assistant`,
         role: 'assistant',
@@ -2486,6 +2997,7 @@ Fix EVERY issue listed above NOW using the appropriate \`modeler_*\` tools:
             ? `${executedSteps.length} 3D modeling operation(s) successfully executed in the scene.`
             : 'Request completed.'),
         toolSteps: executedSteps,
+        ...(hasGenerationUsage ? { usage: { ...generationTokenUsage } } : {}),
         timestamp: Date.now(),
       };
       this.chatHistory.push(assistantMsg);
@@ -2496,6 +3008,17 @@ Fix EVERY issue listed above NOW using the appropriate \`modeler_*\` tools:
       this.service.events.onToast?.(`AI Agent error: ${err?.message || err}`, 'error');
       throw err;
     } finally {
+      if (prevSessionSnapshot) {
+        this.sessionPipeline = prevSessionSnapshot.pipeline;
+        this.sessionSkillStates = prevSessionSnapshot.skillStates;
+        this.sessionToolStates = prevSessionSnapshot.toolStates;
+        this.sessionVisualCritique = prevSessionSnapshot.visualCritique;
+        this.sessionCheckZFighting = prevSessionSnapshot.checkZFighting;
+        this.sessionMaxIterations = prevSessionSnapshot.maxIterations;
+        for (const skill of this.skills) {
+          skill.enabled = prevSessionSnapshot.enabledSkillIds.has(skill.id);
+        }
+      }
       if (mode !== 'replace_scene') {
         (this.service as any).clearModel = originalClearModel;
       }
@@ -2606,12 +3129,15 @@ Fix EVERY issue listed above NOW using the appropriate \`modeler_*\` tools:
     const url = resolveChatEndpointUrl(this.config, activeModel);
     const headers = buildProtocolHeaders(this.config, false);
     const openAITools = includeTools ? this.getOpenAITools() : [];
+    const tempCacheKey = this.getTemperatureCacheKey(protocol, this.config.baseUrl, activeModel);
+    const omitTemperature = this.modelsWithoutTemperature.has(tempCacheKey);
     const body = buildProtocolChatPayload(
       this.config,
       messages,
       openAITools,
       includeTools,
-      activeModel
+      activeModel,
+      { omitTemperature }
     );
 
     const fetchFn = this.customFetch || globalThis.fetch.bind(globalThis);
@@ -2679,6 +3205,40 @@ Fix EVERY issue listed above NOW using the appropriate \`modeler_*\` tools:
     if (!res.ok) {
       let errText = await res.text().catch(() => '');
 
+      // Retry without temperature if the model rejects custom temperature values (e.g. OpenAI reasoning/flagship models)
+      if (
+        !omitTemperature &&
+        res.status === 400 &&
+        /temperature/i.test(errText) &&
+        !signal?.aborted
+      ) {
+        this.modelsWithoutTemperature.add(tempCacheKey);
+        const retryBody = buildProtocolChatPayload(
+          this.config,
+          messages,
+          openAITools,
+          includeTools,
+          activeModel,
+          { omitTemperature: true }
+        );
+        const retryRes = await this.fetchWithEndpointProxy(
+          fetchFn,
+          url,
+          {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(retryBody),
+            signal,
+          },
+          signal
+        );
+        if (retryRes.ok) {
+          return normalizeProtocolResponse(protocol, await retryRes.json(), activeModel);
+        }
+        res = retryRes;
+        errText = await retryRes.text().catch(() => '');
+      }
+
       // Retry Anthropic-compatible endpoints without cache_control if rejected with HTTP 400
       if (
         protocol === 'anthropic' &&
@@ -2692,7 +3252,7 @@ Fix EVERY issue listed above NOW using the appropriate \`modeler_*\` tools:
           openAITools,
           includeTools,
           activeModel,
-          { disableCacheControl: true }
+          { disableCacheControl: true, omitTemperature: this.modelsWithoutTemperature.has(tempCacheKey) }
         );
         const retryRes = await fetchFn(url, {
           method: 'POST',
@@ -2814,13 +3374,18 @@ Fix EVERY issue listed above NOW using the appropriate \`modeler_*\` tools:
         }
       }
 
-      // If the model/endpoint does not support tool calling (HTTP 400 mentioning tools/functions), retry once without tools
+      // If the model/endpoint does not support tool calling (HTTP 400 mentioning tools/functions), retry once in text-based tool mode
       if (
         includeTools &&
         res.status === 400 &&
         /tool|function/i.test(errText)
       ) {
-        return { __retryWithoutTools: true };
+        const reason = extractProtocolErrorMessage(errText, res.statusText);
+        console.warn(
+          '[AIAgentService] Endpoint rejected native tools (HTTP 400), retrying in text-based tool execution mode:',
+          reason
+        );
+        return { __retryWithoutTools: true, __toolsRejectedReason: reason };
       }
 
       const friendlyError = extractProtocolErrorMessage(errText, res.statusText);
@@ -2829,5 +3394,27 @@ Fix EVERY issue listed above NOW using the appropriate \`modeler_*\` tools:
 
     const rawJson = await res.json();
     return normalizeProtocolResponse(protocol, rawJson, activeModel);
+  }
+
+  /**
+   * Sends a lightweight, tool-free chat completion request using the active configured
+   * AI endpoint and protocol adapter. Used by specialized tools such as Shader Studio.
+   */
+  public async sendPlainChat(
+    messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
+    signal?: AbortSignal
+  ): Promise<string> {
+    const response = await this.callChatCompletions(messages, false, signal);
+    const content = response?.choices?.[0]?.message?.content;
+    if (typeof content === 'string') {
+      return content;
+    }
+    if (Array.isArray(content)) {
+      return content
+        .map((part: any) => (typeof part === 'string' ? part : part?.text || ''))
+        .join('\n')
+        .trim();
+    }
+    return '';
   }
 }

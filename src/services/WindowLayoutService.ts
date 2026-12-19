@@ -694,7 +694,7 @@ export class WindowLayoutService {
           const deltaY = moveEvent.clientY - startY;
 
           let newLeft = Math.max(0, Math.min(window.innerWidth - dialog.offsetWidth, initialLeft + deltaX));
-          let newTop = Math.max(54, Math.min(window.innerHeight - 36, initialTop + deltaY));
+          let newTop = Math.max(44, Math.min(window.innerHeight - 36, initialTop + deltaY));
 
           dialog.style.left = `${newLeft}px`;
           dialog.style.top = `${newTop}px`;
@@ -1012,9 +1012,6 @@ export class WindowLayoutService {
         dialog = tool.renderView(container);
         if (dialog) {
           this.setupFloatingDialog(dialog);
-          if (id === 'dialog-compress-model') {
-            this.app.initCompressModelUI();
-          }
           this.app.initSculptUI();
           this.app.initCSGBevelUI();
           this.app.initUVUnwrapUI();

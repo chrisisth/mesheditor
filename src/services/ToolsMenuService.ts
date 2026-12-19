@@ -1054,10 +1054,14 @@ export class ToolsMenuService {
       });
     }
 
-    // Also update Ground Grid button state
+    // Also update Ground Grid and Viewport Rotation button states
     const btnGrid = this.app.getElement('btnToggleGrid');
     if (btnGrid) {
       btnGrid.classList.toggle('active', !!this.app.service.sceneParams?.grid);
+    }
+    const btnViewportRotation = this.app.getElement('btnViewportRotation');
+    if (btnViewportRotation) {
+      btnViewportRotation.classList.toggle('active', !!this.app.service.isViewportRotationActive?.());
     }
 
     this.app.renderDockToolbar();

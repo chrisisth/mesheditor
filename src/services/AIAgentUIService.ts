@@ -8,7 +8,7 @@ import {
   getQuickPromptById,
   normalizePromptImageUrl,
 } from '../tools/editor/aiQuickPrompts';
-import type { AIAgentProtocol, AIAgentToolExecutionStep } from '../types';
+import type { AI3DPipelineId, AIAgentProtocol, AIAgentTokenUsage, AIAgentToolExecutionStep } from '../types';
 import type { MeshEditorAppHost } from './MeshEditorAppHost';
 import { PromptHistoryStore } from './PromptHistoryStore';
 
@@ -22,6 +22,8 @@ export class AIAgentUIService {
   private speechInitialPrompt: string = '';
   private hasInitializedImagePreviewModal: boolean = false;
   private supportsDisplayTransitionCache: boolean | undefined;
+  private stepErrorPopoverEl: HTMLElement | null = null;
+  private tokenCostPopoverEl: HTMLElement | null = null;
   public syncAIAgentImageGenUI: (() => void) | null = null;
   public readonly promptHistoryStore = new PromptHistoryStore();
   private promptHistoryCursor: number = -1;
@@ -31,6 +33,12 @@ export class AIAgentUIService {
 
   public dispose(): void {
     this.stopSpeechRecognition();
+    this.hideStepErrorPopover();
+    this.stepErrorPopoverEl?.remove();
+    this.stepErrorPopoverEl = null;
+    this.hideTokenCostPopover();
+    this.tokenCostPopoverEl?.remove();
+    this.tokenCostPopoverEl = null;
     void this.closeAIImagePreview(true);
   }
 
@@ -54,6 +62,7 @@ export class AIAgentUIService {
       const checkbox = label.querySelector('input[type="checkbox"]') as HTMLInputElement | null;
       checkbox?.addEventListener('change', () => {
         this.app.service.aiAgent.setSkillEnabled(skill.id, !!checkbox.checked);
+        this.syncPipelineCardsToCustom();
       });
       skillsList.appendChild(label);
     }
@@ -86,6 +95,7 @@ export class AIAgentUIService {
       const checkbox = label.querySelector('input[type="checkbox"]') as HTMLInputElement | null;
       checkbox?.addEventListener('change', () => {
         this.app.service.aiAgent.setToolEnabled(tool.name, !!checkbox.checked);
+        this.syncPipelineCardsToCustom();
         if (countEl) {
           const updated = this.app.service.aiAgent.getToolDefinitions();
           countEl.textContent = `(${updated.filter((t) => t.enabled).length} / ${updated.length} enabled)`;
@@ -95,14 +105,24 @@ export class AIAgentUIService {
     }
   }
 
+  private syncPipelineCardsToCustom(): void {
+    for (const pid of ['fast', 'standard', 'neural', 'full']) {
+      const card = this.app.getElement<HTMLButtonElement>(`btnAIPipeline_${pid}`);
+      card?.classList.remove('active');
+      card?.setAttribute('aria-pressed', 'false');
+    }
+    const customBadge = this.app.getElement<HTMLElement>('aiPipelineCustomBadge');
+    if (customBadge) customBadge.style.display = 'inline-flex';
+    const pipelineSelect = this.app.getElement<HTMLSelectElement>('aiPipelineSelect');
+    if (pipelineSelect) pipelineSelect.value = 'custom';
+  }
+
   public refreshAIEndpointBadge(): void {
     const endpointBadge =
       this.app.getElement<HTMLElement>('aiEndpointSummaryText') || this.app.getElement<HTMLElement>('aiEndpointBadge');
     const endpointDot = this.app.getElement<HTMLElement>('aiEndpointStatusDot');
     const cfg = this.app.service.aiAgent.getConfig();
     const protocol = resolveProtocol(cfg);
-    const protoBadge =
-      protocol !== 'openai' ? `${AI_PROTOCOL_INFO[protocol]?.shortBadge || protocol} • ` : '';
     const isAgy =
       cfg.baseUrl.includes('/api/antigravity') ||
       cfg.baseUrl.includes('localhost:8787') ||
@@ -123,34 +143,19 @@ export class AIAgentUIService {
     }
     const isLocal = isAgy || isCopilotCli || isCliBridge || host.includes('localhost') || host.includes('127.0.0.1');
     const hasKey = !!cfg.apiKey || isLocal;
-    const keyStatus = isCopilotCli
-      ? cfg.apiKey
-        ? 'PAT ✓'
-        : 'Local CLI'
+    const accessLabel = isCopilotCli
+      ? 'Copilot CLI'
       : isAgy
-        ? 'Account ✓'
+        ? 'Antigravity'
         : isCliBridge
-          ? 'Local CLI'
-          : cfg.apiKey
-            ? 'Key ✓'
-            : isLocal
-              ? 'Local'
-              : 'No Key';
-    const minP = cfg.minPolygons ?? 200;
-    const maxP = cfg.maxPolygons ?? 25000;
-    const formatPoly = (n: number) => {
-      if (n >= 1000000) return (n / 1000000).toFixed(n % 1000000 === 0 ? 0 : 1) + 'M';
-      if (n >= 1000) return (n / 1000).toFixed(n % 1000 === 0 ? 0 : 1) + 'k';
-      return String(n);
-    };
-    const polySummary = `${formatPoly(minP)}–${formatPoly(maxP)}p`;
-    const enabledNeural = this.app.service.aiAgent.getEnabledNeural3DProviders();
-    const neuralSuffix =
-      enabledNeural.length > 0
-        ? ` • 3D: ${enabledNeural.map((p) => (p.id === 'trellis' ? 'TRELLIS' : p.id === 'hunyuan3d' ? 'Hunyuan3D' : 'Hi3D')).join('+')}`
-        : '';
+          ? 'CLI Bridge'
+          : protocol !== 'openai'
+            ? AI_PROTOCOL_INFO[protocol]?.shortBadge || host
+            : host;
     if (endpointBadge) {
-      endpointBadge.textContent = `${cfg.model} • ${protoBadge}${polySummary} • ${host} (${keyStatus})${neuralSuffix}`;
+      const summaryText = `${accessLabel} - ${cfg.model}`;
+      endpointBadge.textContent = summaryText;
+      endpointBadge.title = summaryText;
     }
     if (endpointDot) {
       endpointDot.classList.toggle('is-ready', hasKey);
@@ -211,6 +216,7 @@ export class AIAgentUIService {
     const createNormalMapsCheckQuick = this.app.getElement<HTMLInputElement>('aiCreateNormalMapsCheckQuick');
     const visualCritiqueCheckQuick = this.app.getElement<HTMLInputElement>('aiVisualCritiqueCheckQuick');
     const checkZFightingCheckQuick = this.app.getElement<HTMLInputElement>('aiCheckZFightingCheckQuick');
+    const pipelineSelect = this.app.getElement<HTMLSelectElement>('aiPipelineSelect');
 
     if (chatLog) {
       if (!chatLog.innerHTML.trim()) {
@@ -224,6 +230,47 @@ export class AIAgentUIService {
     if (createNormalMapsCheckQuick) createNormalMapsCheckQuick.checked = initialConfig.createNormalMaps !== false;
     if (visualCritiqueCheckQuick) visualCritiqueCheckQuick.checked = !!initialConfig.visualCritique;
     if (checkZFightingCheckQuick) checkZFightingCheckQuick.checked = !!initialConfig.checkZFighting;
+    if (pipelineSelect) {
+      pipelineSelect.value = this.app.service.aiAgent.getActivePipeline();
+      pipelineSelect.addEventListener('change', () => {
+        const selected = (pipelineSelect.value || 'fast') as AI3DPipelineId;
+        this.app.service.aiAgent.setSessionPipeline(selected);
+        if (visualCritiqueCheckQuick) {
+          visualCritiqueCheckQuick.checked = this.app.service.aiAgent.getEffectiveVisualCritique();
+        }
+        if (checkZFightingCheckQuick) {
+          checkZFightingCheckQuick.checked = this.app.service.aiAgent.getEffectiveCheckZFighting();
+        }
+        this.renderAISkills();
+        this.renderAIToolSet();
+      });
+    }
+
+    // Inform users when Script-First was automatically selected as the default pipeline
+    const NOTICE_DISMISSED_KEY = 'mesheditor_script_first_notice_dismissed';
+    const pipelineNotice = this.app.getElement<HTMLElement>('aiPipelineDefaultNotice');
+    const btnNoticeSettings = this.app.getElement<HTMLButtonElement>('btnAIPipelineNoticeSettings');
+    const btnDismissNotice = this.app.getElement<HTMLButtonElement>('btnDismissAIPipelineNotice');
+    const dismissPipelineNotice = () => {
+      if (pipelineNotice) pipelineNotice.style.display = 'none';
+      if (typeof localStorage !== 'undefined') {
+        try {
+          localStorage.setItem(NOTICE_DISMISSED_KEY, '1');
+        } catch {
+          // ignore
+        }
+      }
+    };
+    const isNoticeDismissed =
+      typeof localStorage !== 'undefined' && localStorage.getItem(NOTICE_DISMISSED_KEY) === '1';
+    if (pipelineNotice && this.app.service.aiAgent.pipelineWasUnsetOnLoad && !isNoticeDismissed) {
+      pipelineNotice.style.display = 'flex';
+    }
+    btnDismissNotice?.addEventListener('click', dismissPipelineNotice);
+    btnNoticeSettings?.addEventListener('click', () => {
+      dismissPipelineNotice();
+      this.app.openSettingsModal('ai');
+    });
 
     createTexturesCheckQuick?.addEventListener('change', () => {
       this.app.service.aiAgent.saveConfig({ createTextures: !!createTexturesCheckQuick.checked });
@@ -250,6 +297,8 @@ export class AIAgentUIService {
     });
 
     this.refreshAIEndpointBadge();
+    this.initTokenUsageUI();
+    this.refreshTokenUsageUI();
 
     this.app.getElement('btnOpenAISettingsInline')?.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -340,6 +389,8 @@ export class AIAgentUIService {
     this.app.getElement('btnAIClearChat')?.addEventListener('click', (e) => {
       e.stopPropagation();
       this.app.service.aiAgent.clearChatHistory();
+      this.refreshTokenUsageUI();
+      this.hideTokenCostPopover();
       const chatLog = this.app.getElement('aiChatLog');
       if (chatLog) {
         chatLog.innerHTML = this.initialChatEmptyHtml || AI_CHAT_EMPTY_HTML;
@@ -722,9 +773,6 @@ export class AIAgentUIService {
         const toAttach = rawImages.map((u) => normalizePromptImageUrl(u) || u);
         this.aiPendingImages = [...toAttach];
         this.renderAIAttachments();
-        this.app.showToast(`Selected: ${prompt.title} (+ image attached)`, 'info');
-      } else {
-        this.app.showToast(`Selected: ${prompt.title}`, 'info');
       }
 
       // Update select trigger button UI
@@ -974,6 +1022,7 @@ export class AIAgentUIService {
     const btnGenerate = this.app.getElement<HTMLButtonElement>('btnAIGenerate');
     const btnStop = this.app.getElement<HTMLButtonElement>('btnAIStop');
     const actionModeSelect = this.app.getElement<HTMLSelectElement>('aiActionModeSelect');
+    const pipelineSelect = this.app.getElement<HTMLSelectElement>('aiPipelineSelect');
     const includeViewportCheck = this.app.getElement<HTMLInputElement>('aiIncludeViewportCheck');
     const visualCritiqueCheckQuick = this.app.getElement<HTMLInputElement>('aiVisualCritiqueCheckQuick');
     const checkZFightingCheckQuick = this.app.getElement<HTMLInputElement>('aiCheckZFightingCheckQuick');
@@ -1156,10 +1205,13 @@ export class AIAgentUIService {
     try {
       const modeVal =
         actionModeSelect?.value === 'replace_scene' ? 'replace_scene' : 'create_or_update';
+      const pipelineVal =
+        (pipelineSelect?.value as AI3DPipelineId | undefined) || this.app.service.aiAgent.getActivePipeline();
       const result = await this.app.service.aiAgent.runPrompt({
         prompt: promptText || 'Build a 3D mesh matching the attached reference image.',
         images,
         mode: modeVal,
+        pipeline: pipelineVal,
         includeViewportSnapshot: !!includeViewportCheck?.checked,
         visualCritique: visualCritiqueCheckQuick
           ? !!visualCritiqueCheckQuick.checked
@@ -1205,6 +1257,22 @@ export class AIAgentUIService {
             <span class="ai-step-summary">${this.escapeHtml(String(argSummary))}</span>
             <span class="ai-step-duration">${step.durationMs ? `${step.durationMs}ms` : ''}</span>
           `;
+          if (isErr) {
+            const errDetail = this.extractStepErrorMessage(step.result);
+            stepEl.dataset.errorDetail = errDetail;
+            stepEl.setAttribute('tabindex', '0');
+            stepEl.onmouseenter = () => this.showStepErrorPopover(stepEl!, step.toolName, errDetail);
+            stepEl.onmouseleave = () => this.hideStepErrorPopover();
+            stepEl.onfocus = () => this.showStepErrorPopover(stepEl!, step.toolName, errDetail);
+            stepEl.onblur = () => this.hideStepErrorPopover();
+          } else {
+            delete stepEl.dataset.errorDetail;
+            stepEl.removeAttribute('tabindex');
+            stepEl.onmouseenter = null;
+            stepEl.onmouseleave = null;
+            stepEl.onfocus = null;
+            stepEl.onblur = null;
+          }
           if (chatLog) chatLog.scrollTop = chatLog.scrollHeight;
         },
         onStatus: (statusText: string) => {
@@ -1218,6 +1286,9 @@ export class AIAgentUIService {
             });
           }
           if (chatLog) chatLog.scrollTop = chatLog.scrollHeight;
+        },
+        onUsage: () => {
+          this.refreshTokenUsageUI();
         },
       });
 
@@ -1234,6 +1305,28 @@ export class AIAgentUIService {
         breaks: true,
         gfm: true,
       }) as string;
+
+      if (result.usage && (result.usage.inputTokens > 0 || result.usage.outputTokens > 0)) {
+        const tokenFooter = document.createElement('div');
+        tokenFooter.className = 'ai-msg-token-footer';
+        const tokenBadge = document.createElement('span');
+        tokenBadge.className = 'ai-msg-token-badge';
+        tokenBadge.dataset.inputTokens = String(result.usage.inputTokens);
+        tokenBadge.dataset.outputTokens = String(result.usage.outputTokens);
+        tokenBadge.innerHTML = `In: <strong>${result.usage.inputTokens.toLocaleString()}</strong> &middot; Out: <strong>${result.usage.outputTokens.toLocaleString()}</strong>`;
+        const genUsage = { ...result.usage };
+        tokenBadge.addEventListener('mouseenter', () => {
+          this.showTokenCostPopover(tokenBadge, genUsage, 'Generation');
+        });
+        tokenBadge.addEventListener('mouseleave', () => this.hideTokenCostPopover());
+        tokenBadge.addEventListener('focus', () => {
+          this.showTokenCostPopover(tokenBadge, genUsage, 'Generation');
+        });
+        tokenBadge.addEventListener('blur', () => this.hideTokenCostPopover());
+        tokenFooter.appendChild(tokenBadge);
+        assistantEl.appendChild(tokenFooter);
+      }
+      this.refreshTokenUsageUI();
 
       if (modelInput) {
         modelInput.value = this.app.service.aiAgent.getConfig().model;
@@ -1308,6 +1401,234 @@ export class AIAgentUIService {
       if (this.app.statusIndicator) this.app.statusIndicator.classList.remove('busy');
       this.app.updateOutliner();
       this.app.updatePanelButtonStates();
+    }
+  }
+
+  private extractStepErrorMessage(rawResult: string): string {
+    const text = String(rawResult || '').trim();
+    if (!text) return 'Tool execution failed.';
+    try {
+      const parsed = JSON.parse(text);
+      if (typeof parsed?.error === 'string' && parsed.error.trim()) {
+        return parsed.error.trim();
+      }
+      if (typeof parsed?.message === 'string' && parsed.message.trim()) {
+        return parsed.message.trim();
+      }
+    } catch {
+      // Plain text error
+    }
+    return text;
+  }
+
+  private showStepErrorPopover(anchorEl: HTMLElement, toolName: string, errorMessage: string): void {
+    if (!this.stepErrorPopoverEl) {
+      const el = document.createElement('div');
+      el.id = 'aiStepErrorPopover';
+      el.className = 'ai-step-error-popover';
+      el.setAttribute('role', 'tooltip');
+      el.style.display = 'none';
+      const host = this.app.rootContainer || document.body;
+      host.appendChild(el);
+      this.stepErrorPopoverEl = el;
+    }
+
+    const popover = this.stepErrorPopoverEl;
+    const cleanName = toolName.replace(/^modeler_/, '');
+    popover.innerHTML = `
+      <div class="ai-step-error-popover-header">⚠ ${this.escapeHtml(cleanName)} failed</div>
+      <pre class="ai-step-error-popover-body">${this.escapeHtml(errorMessage)}</pre>
+    `;
+    popover.style.display = 'block';
+
+    // Position cleanly to the left or above the hovered step without leaving the viewport
+    const rect = anchorEl.getBoundingClientRect();
+    const popW = Math.min(360, popover.offsetWidth || 340);
+    const popH = Math.min(260, popover.offsetHeight || 120);
+    const margin = 8;
+
+    let left = rect.left - popW - margin;
+    if (left < margin) {
+      left = Math.max(margin, Math.min(window.innerWidth - popW - margin, rect.left));
+    }
+    let top = rect.top;
+    if (left >= rect.left - 10) {
+      // Placed above instead of to the left
+      top = rect.top - popH - margin;
+    }
+    if (top < margin) {
+      top = Math.min(window.innerHeight - popH - margin, rect.bottom + margin);
+    }
+    if (top + popH > window.innerHeight - margin) {
+      top = Math.max(margin, window.innerHeight - popH - margin);
+    }
+
+    popover.style.left = `${Math.round(left)}px`;
+    popover.style.top = `${Math.round(top)}px`;
+  }
+
+  private hideStepErrorPopover(): void {
+    if (this.stepErrorPopoverEl) {
+      this.stepErrorPopoverEl.style.display = 'none';
+    }
+  }
+
+  private initTokenUsageUI(): void {
+    const tokenValuesEl = this.app.getElement<HTMLElement>('aiTokenUsageValues');
+    if (!tokenValuesEl) return;
+
+    tokenValuesEl.addEventListener('mouseenter', () => {
+      this.showTokenCostPopover(
+        tokenValuesEl,
+        this.app.service.aiAgent.getSessionTokenUsage(),
+        'Session'
+      );
+    });
+    tokenValuesEl.addEventListener('mouseleave', () => this.hideTokenCostPopover());
+    tokenValuesEl.addEventListener('focus', () => {
+      this.showTokenCostPopover(
+        tokenValuesEl,
+        this.app.service.aiAgent.getSessionTokenUsage(),
+        'Session'
+      );
+    });
+    tokenValuesEl.addEventListener('blur', () => this.hideTokenCostPopover());
+  }
+
+  private getConfiguredTokenPrices(): {
+    inputPerMillion: number;
+    outputPerMillion: number;
+    hasAnyPrice: boolean;
+  } {
+    const cfg = this.app.service.aiAgent.getConfig();
+    const input =
+      typeof cfg.inputTokenPricePerMillion === 'number' &&
+      Number.isFinite(cfg.inputTokenPricePerMillion) &&
+      cfg.inputTokenPricePerMillion > 0
+        ? cfg.inputTokenPricePerMillion
+        : 0;
+    const output =
+      typeof cfg.outputTokenPricePerMillion === 'number' &&
+      Number.isFinite(cfg.outputTokenPricePerMillion) &&
+      cfg.outputTokenPricePerMillion > 0
+        ? cfg.outputTokenPricePerMillion
+        : 0;
+    return {
+      inputPerMillion: input,
+      outputPerMillion: output,
+      hasAnyPrice: input > 0 || output > 0,
+    };
+  }
+
+  public refreshTokenUsageUI(): void {
+    const sessionUsage = this.app.service.aiAgent.getSessionTokenUsage();
+    const inEl = this.app.getElement<HTMLElement>('aiSessionInputTokens');
+    const outEl = this.app.getElement<HTMLElement>('aiSessionOutputTokens');
+    const valuesEl = this.app.getElement<HTMLElement>('aiTokenUsageValues');
+    const { hasAnyPrice } = this.getConfiguredTokenPrices();
+
+    if (inEl) inEl.textContent = sessionUsage.inputTokens.toLocaleString();
+    if (outEl) outEl.textContent = sessionUsage.outputTokens.toLocaleString();
+
+    if (valuesEl) {
+      valuesEl.classList.toggle('has-price-estimate', hasAnyPrice);
+      if (hasAnyPrice) {
+        valuesEl.setAttribute('tabindex', '0');
+      } else {
+        valuesEl.removeAttribute('tabindex');
+      }
+    }
+
+    const chatLog = this.app.getElement<HTMLElement>('aiChatLog');
+    if (chatLog) {
+      chatLog.querySelectorAll<HTMLElement>('.ai-msg-token-badge').forEach((badge) => {
+        badge.classList.toggle('has-price-estimate', hasAnyPrice);
+        if (hasAnyPrice) {
+          badge.setAttribute('tabindex', '0');
+        } else {
+          badge.removeAttribute('tabindex');
+        }
+      });
+    }
+
+    if (!hasAnyPrice) {
+      this.hideTokenCostPopover();
+    }
+  }
+
+  private formatUsdCost(usd: number): string {
+    if (!Number.isFinite(usd) || usd <= 0) return '$0.00';
+    if (usd < 0.0001) return '< $0.0001';
+    if (usd < 0.1) return `$${usd.toFixed(4)}`;
+    if (usd < 1) return `$${usd.toFixed(3)}`;
+    return `$${usd.toFixed(2)}`;
+  }
+
+  private showTokenCostPopover(
+    anchorEl: HTMLElement,
+    usage: AIAgentTokenUsage,
+    scopeLabel: string
+  ): void {
+    const prices = this.getConfiguredTokenPrices();
+    if (!prices.hasAnyPrice) {
+      this.hideTokenCostPopover();
+      return;
+    }
+
+    if (!this.tokenCostPopoverEl) {
+      const el = document.createElement('div');
+      el.id = 'aiTokenCostPopover';
+      el.className = 'ai-token-cost-popover';
+      el.setAttribute('role', 'tooltip');
+      el.style.display = 'none';
+      const host = this.app.rootContainer || document.body;
+      host.appendChild(el);
+      this.tokenCostPopoverEl = el;
+    }
+
+    const inputCost = (usage.inputTokens / 1_000_000) * prices.inputPerMillion;
+    const outputCost = (usage.outputTokens / 1_000_000) * prices.outputPerMillion;
+    const totalCost = inputCost + outputCost;
+
+    const popover = this.tokenCostPopoverEl;
+    popover.innerHTML = `
+      <div class="ai-token-cost-popover-header">Estimated Cost (${this.escapeHtml(scopeLabel)})</div>
+      <div class="ai-token-cost-row">
+        <span>Input (${usage.inputTokens.toLocaleString()} &times; $${prices.inputPerMillion}/1M)</span>
+        <strong>${this.formatUsdCost(inputCost)}</strong>
+      </div>
+      <div class="ai-token-cost-row">
+        <span>Output (${usage.outputTokens.toLocaleString()} &times; $${prices.outputPerMillion}/1M)</span>
+        <strong>${this.formatUsdCost(outputCost)}</strong>
+      </div>
+      <div class="ai-token-cost-total">
+        <span>Total</span>
+        <strong>~${this.formatUsdCost(totalCost)}</strong>
+      </div>
+      <div class="ai-token-cost-note">
+        Simple estimate from your configured prices. Token caching and provider discounts are not included.
+      </div>
+    `;
+    popover.style.display = 'block';
+
+    const rect = anchorEl.getBoundingClientRect();
+    const popW = Math.min(300, popover.offsetWidth || 270);
+    const popH = Math.min(220, popover.offsetHeight || 130);
+    const margin = 8;
+
+    let left = Math.max(margin, Math.min(window.innerWidth - popW - margin, rect.right - popW));
+    let top = rect.top - popH - margin;
+    if (top < margin) {
+      top = Math.min(window.innerHeight - popH - margin, rect.bottom + margin);
+    }
+
+    popover.style.left = `${Math.round(left)}px`;
+    popover.style.top = `${Math.round(top)}px`;
+  }
+
+  private hideTokenCostPopover(): void {
+    if (this.tokenCostPopoverEl) {
+      this.tokenCostPopoverEl.style.display = 'none';
     }
   }
 }

@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MeshEditorApp } from '../../src/MeshEditorApp';
 import { MeshEditorService } from '../../src/MeshEditorService';
 import {
-  CompressModelEditorTool,
   ModelCompressor,
   ModelCompressorOptions,
 } from '../../src';
@@ -177,58 +176,70 @@ describe('Compress Model & In-Browser 3D Optimizer', () => {
     });
   });
 
-  describe('3. CompressModelEditorTool UI Integration', () => {
+  describe('3. Export Compression & Optimize Action UI Integration', () => {
     let app: MeshEditorApp;
+    let container: HTMLDivElement;
 
     beforeEach(() => {
-      app = new MeshEditorApp({ engine });
+      container = document.createElement('div');
+      document.body.appendChild(container);
+      app = new MeshEditorApp({ container, engine });
     });
 
     afterEach(() => {
       app.dispose();
+      container.remove();
     });
 
-    it('registers the Compress Model tool in the dynamic menu and tools list', () => {
-      const tool = app.getToolByName('compress_model');
-      expect(tool).toBeDefined();
-      expect(tool!.dialogId).toBe('dialog-compress-model');
-      expect(tool!.menuLabel).toBe('Compress Model');
-      expect(tool!.icon).toBe('file-archive');
-      expect(tool!.description).toContain('file size');
-      expect(tool!.helpText).toContain('100% client-side');
+    it('no longer registers standalone compress_model or texture_optimizer editor tools', () => {
+      expect(app.getToolByName('compress_model')).toBeUndefined();
+      expect(app.getToolByName('texture_optimizer')).toBeUndefined();
     });
 
-    it('opens and minimizes the Compress Model floating dialog cleanly', () => {
-      const dialogId = 'dialog-compress-model';
-      expect(app.isDialogOpen(dialogId)).toBe(false);
+    it('exposes geometry compression and WebP texture optimization controls inside the Export modal', () => {
+      app.openExportDialog();
 
-      app.toggleDialog(dialogId, true);
-      expect(app.isDialogOpen(dialogId)).toBe(true);
+      const modal = container.querySelector('#exportModal') as HTMLElement | null;
+      expect(modal?.classList.contains('active')).toBe(true);
 
-      const dialogEl = document.getElementById(dialogId);
-      expect(dialogEl).not.toBeNull();
-      expect(dialogEl?.querySelector('#compressPresetSelect')).not.toBeNull();
-      expect(dialogEl?.querySelector('#btnCompressDownload')).not.toBeNull();
-      expect(dialogEl?.querySelector('#btnCompressApplyScene')).not.toBeNull();
-    });
-
-    it('updates metric displays when switching compression presets', () => {
-      app.toggleDialog('dialog-compress-model', true);
-
-      const presetSelect = document.getElementById('compressPresetSelect') as HTMLSelectElement;
+      const presetSelect = container.querySelector('#exportCompressionPreset') as HTMLSelectElement;
       expect(presetSelect).not.toBeNull();
+      expect(presetSelect.value).toBe('none');
 
       presetSelect.value = 'draco_balanced';
       presetSelect.dispatchEvent(new Event('change'));
-
-      const desc = document.getElementById('compressPresetDesc');
+      const desc = container.querySelector('#exportCompressionDesc');
       expect(desc?.textContent).toContain('Khronos Draco');
 
       presetSelect.value = 'custom';
       presetSelect.dispatchEvent(new Event('change'));
-
-      const advanced = document.getElementById('compressAdvancedSection');
+      const advanced = container.querySelector('#exportCompressionAdvanced') as HTMLElement | null;
       expect(advanced?.style.display).not.toBe('none');
+
+      const chkTex = container.querySelector('#chkExportOptimizeTextures') as HTMLInputElement;
+      const texControls = container.querySelector('#exportTextureOptControls') as HTMLElement | null;
+      expect(chkTex).not.toBeNull();
+      chkTex.checked = true;
+      chkTex.dispatchEvent(new Event('change'));
+      expect(texControls?.style.display).toBe('block');
+
+      app.closeExportDialog();
+    });
+
+    it('opens the Optimize Mesh & Textures action modal from the Actions menu', () => {
+      const btnAction = container.querySelector('#btnOptimizeModelAction') as HTMLButtonElement;
+      expect(btnAction).not.toBeNull();
+
+      btnAction.click();
+
+      const modal = container.querySelector('#optimizeActionModal') as HTMLElement | null;
+      expect(modal?.classList.contains('active')).toBe(true);
+      expect(modal?.querySelector('#optimizeActionPreset')).not.toBeNull();
+      expect(modal?.querySelector('#chkOptimizeActionTextures')).not.toBeNull();
+      expect(modal?.querySelector('#btnConfirmOptimizeAction')).not.toBeNull();
+
+      app.closeOptimizeActionDialog();
+      expect(modal?.classList.contains('active')).toBe(false);
     });
   });
 });
