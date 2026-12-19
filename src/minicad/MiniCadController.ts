@@ -17,6 +17,8 @@ import {
 } from '@babylonjs/core';
 import { STLExport } from '@babylonjs/serializers';
 import type { MeshEditorService } from '../MeshEditorService';
+import { captureMeshSurfaceSnapshot } from '../geometry/facetSurfaceUtils';
+import { ensureVertexAttributesMatchPositions } from '../geometry/vertexAttributeUtils';
 import {
   buildMeshFromMiniCadRecipe,
   classifyCardinalFace,
@@ -1169,6 +1171,7 @@ export class MiniCadController {
     mutator: (recipe: MiniCadRecipe) => void
   ): Mesh {
     const existing = getMiniCadRecipe(mesh);
+    const beforeSurfaceSnapshot = captureMeshSurfaceSnapshot(mesh);
     const beforeSnapshot: MiniCadRecipe | null = existing
       ? JSON.parse(JSON.stringify(existing))
       : null;
@@ -1188,6 +1191,7 @@ export class MiniCadController {
 
     mutator(workingRecipe);
     buildMeshFromMiniCadRecipe(mesh.name, workingRecipe, this.service.scene, mesh);
+    ensureVertexAttributesMatchPositions(mesh, beforeSurfaceSnapshot);
 
     // Keep bottom anchored if height changed and object was sitting near Y=0
     if (beforeSnapshot) {
@@ -1202,6 +1206,7 @@ export class MiniCadController {
     mesh.refreshBoundingInfo();
 
     const afterSnapshot: MiniCadRecipe = JSON.parse(JSON.stringify(workingRecipe));
+    const afterSurfaceSnapshot = captureMeshSurfaceSnapshot(mesh);
     const afterVertexData = VertexData.ExtractFromMesh(mesh, true);
     const afterPos = mesh.position.clone();
 
@@ -1210,6 +1215,7 @@ export class MiniCadController {
       undo: () => {
         if (mesh.isDisposed()) return;
         beforeVertexData.applyToMesh(mesh, true);
+        ensureVertexAttributesMatchPositions(mesh, beforeSurfaceSnapshot, true);
         mesh.scaling.copyFrom(beforeScale);
         mesh.position.copyFrom(beforePos);
         if (beforeSnapshot) {
@@ -1227,6 +1233,7 @@ export class MiniCadController {
       redo: () => {
         if (mesh.isDisposed()) return;
         afterVertexData.applyToMesh(mesh, true);
+        ensureVertexAttributesMatchPositions(mesh, afterSurfaceSnapshot, true);
         mesh.scaling.set(1, 1, 1);
         mesh.position.copyFrom(afterPos);
         mesh.metadata = {

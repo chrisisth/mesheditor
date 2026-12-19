@@ -22,6 +22,22 @@ export class FacetEditorUIService {
     const inputX = this.app.getElement<HTMLInputElement>('facetVertexX');
     const inputY = this.app.getElement<HTMLInputElement>('facetVertexY');
     const inputZ = this.app.getElement<HTMLInputElement>('facetVertexZ');
+    const handleSizeInput = this.app.getElement<HTMLInputElement>('facetVertexHandleSize');
+    const handleSizeValue = this.app.getElement<HTMLElement>('facetVertexHandleSizeValue');
+
+    const updateHandleSizeValue = () => {
+      const percent = Math.round(this.app.service.vertexHandleSizeMultiplier * 100);
+      if (handleSizeInput) handleSizeInput.value = String(percent);
+      if (handleSizeValue) handleSizeValue.textContent = `${percent}%`;
+    };
+
+    handleSizeInput?.addEventListener('input', () => {
+      const percent = Number(handleSizeInput.value);
+      if (!Number.isFinite(percent)) return;
+      this.app.service.setVertexHandleSizeMultiplier(percent / 100);
+      updateHandleSizeValue();
+    });
+    updateHandleSizeValue();
 
     const updateModeUI = (mode: 'face' | 'vertex') => {
       btnModeFace?.classList.toggle('active', mode === 'face');
@@ -83,7 +99,9 @@ export class FacetEditorUIService {
     this.app.service.events.onVertexSelected = (vertexIndex: number | null, pos?: Vector3) => {
       if (vertexIndex !== null && pos) {
         if (badge) {
-          badge.textContent = `Vertex #${vertexIndex} selected`;
+          const selectedCount = this.app.service.selectedFaceVertexIndices.length;
+          badge.textContent =
+            selectedCount > 1 ? `${selectedCount} vertices selected` : `Vertex #${vertexIndex} selected`;
           badge.classList.add('active');
         }
         if (coordsStrip) coordsStrip.style.display = 'flex';
@@ -221,6 +239,13 @@ export class FacetEditorUIService {
     });
 
     this.app.getElement('btnFacetExtrude')?.addEventListener('click', () => this.app.facetParams.extrudeNow());
+    this.app.getElement('btnFacetCreateFace')?.addEventListener('click', () => {
+      if (this.app.service.selectedFaceVertexIndices.length === 3) {
+        this.app.service.createFaceFromSelectedVertices();
+      } else {
+        this.app.service.beginCreateFaceSelection();
+      }
+    });
     this.app.getElement('btnFacetInset')?.addEventListener('click', () => this.app.facetParams.insetNow());
     this.app.getElement('btnFacetArc')?.addEventListener('click', () => this.app.facetParams.arcNow());
     this.app.getElement('btnFacetKnife')?.addEventListener('click', () => this.app.facetParams.knifeNow());

@@ -24,7 +24,9 @@ import {
 } from '@babylonjs/core';
 import { MeshEditorService } from '../MeshEditorService';
 import { ModelCompressor } from '../compression/ModelCompressor';
+import { captureMeshSurfaceSnapshot } from '../geometry/facetSurfaceUtils';
 import { applyRootTipGradient, buildTaperedSweepVertexData } from '../geometry/organicGeometry';
+import { ensureVertexAttributesMatchPositions } from '../geometry/vertexAttributeUtils';
 import { applyCanonicalPbrPreset } from '../tools/textureUtils';
 
 export type SculptBrushType =
@@ -1840,6 +1842,7 @@ export class SculptController {
     }
 
     const preSnapshot = VertexData.ExtractFromMesh(mesh);
+    const preSurfaceSnapshot = captureMeshSurfaceSnapshot(mesh);
     const preSubMeshesData = mesh.subMeshes
       ? mesh.subMeshes.map((sm) => ({
           materialIndex: sm.materialIndex,
@@ -1981,8 +1984,10 @@ export class SculptController {
       }
     }
 
+    ensureVertexAttributesMatchPositions(mesh, preSurfaceSnapshot);
     mesh.refreshBoundingInfo();
     const postSnapshot = VertexData.ExtractFromMesh(mesh);
+    const postSurfaceSnapshot = captureMeshSurfaceSnapshot(mesh);
     const postSubMeshesData = mesh.subMeshes
       ? mesh.subMeshes.map((sm) => ({
           materialIndex: sm.materialIndex,
@@ -1999,6 +2004,7 @@ export class SculptController {
       undo: () => {
         if (!mesh.isDisposed()) {
           preSnapshot.applyToMesh(mesh, true);
+          ensureVertexAttributesMatchPositions(mesh, preSurfaceSnapshot, true);
           mesh.material = preMaterial;
           if (preSubMeshesData) {
             mesh.subMeshes = [];
@@ -2021,6 +2027,7 @@ export class SculptController {
       redo: () => {
         if (!mesh.isDisposed()) {
           postSnapshot.applyToMesh(mesh, true);
+          ensureVertexAttributesMatchPositions(mesh, postSurfaceSnapshot, true);
           mesh.material = postMaterial;
           if (postSubMeshesData) {
             mesh.subMeshes = [];
@@ -2054,8 +2061,13 @@ export class SculptController {
   public analyzeTopology(mesh: Mesh): TopologyAnalysis {
     const vertexCount = mesh.getTotalVertices();
     const triangleCount = mesh.getTotalIndices() > 0 ? mesh.getTotalIndices() / 3 : 0;
-    const vd = VertexData.ExtractFromMesh(mesh);
-    const hasUVs = !!(vd.uvs && vd.uvs.length >= vertexCount * 2);
+    let hasUVs = false;
+    try {
+      const uvs = mesh.getVerticesData(VertexBuffer.UVKind);
+      hasUVs = !!(uvs && uvs.length >= vertexCount * 2);
+    } catch {
+      hasUVs = false;
+    }
 
     let gameReadiness: TopologyAnalysis['gameReadiness'] = 'Standard Game Ready';
     let gameReadinessClass: TopologyAnalysis['gameReadinessClass'] = 'success';
