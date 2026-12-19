@@ -131,10 +131,75 @@ function createNearestVertexLookup(sourcePositions: number[], vertexCount: numbe
       if (distance < closestDistance) {
         closest = candidate;
         closestDistance = distance;
+        if (distance === 0) break;
       }
     }
     return closest;
   };
+}
+
+function positionKey(x: number, y: number, z: number): string {
+  return `${x},${y},${z}`;
+}
+
+/**
+ * Finds, for every current vertex, the pre-edit vertex it most likely came from:
+ * 1. the vertex at the same index if it still sits at the same position,
+ * 2. otherwise a pre-edit vertex at exactly the same position (vertex reordered),
+ * 3. otherwise the vertex at the same index (vertex moved in place),
+ * 4. otherwise the nearest pre-edit vertex (vertex newly created).
+ */
+function mapVerticesToSource(
+  positions: ArrayLike<number>,
+  vertexCount: number,
+  sourcePositions: number[],
+  sourceVertexCount: number
+): Int32Array {
+  const map = new Int32Array(vertexCount);
+  let exactLookup: Map<string, number> | null = null;
+  let nearestLookup: ((x: number, y: number, z: number) => number) | null = null;
+
+  for (let vertex = 0; vertex < vertexCount; vertex++) {
+    const x = positions[vertex * 3];
+    const y = positions[vertex * 3 + 1];
+    const z = positions[vertex * 3 + 2];
+
+    if (
+      vertex < sourceVertexCount &&
+      sourcePositions[vertex * 3] === x &&
+      sourcePositions[vertex * 3 + 1] === y &&
+      sourcePositions[vertex * 3 + 2] === z
+    ) {
+      map[vertex] = vertex;
+      continue;
+    }
+
+    if (!exactLookup) {
+      exactLookup = new Map();
+      for (let source = 0; source < sourceVertexCount; source++) {
+        const key = positionKey(
+          sourcePositions[source * 3],
+          sourcePositions[source * 3 + 1],
+          sourcePositions[source * 3 + 2]
+        );
+        if (!exactLookup.has(key)) exactLookup.set(key, source);
+      }
+    }
+    const exact = exactLookup.get(positionKey(x, y, z));
+    if (exact !== undefined) {
+      map[vertex] = exact;
+      continue;
+    }
+
+    if (vertex < sourceVertexCount) {
+      map[vertex] = vertex;
+      continue;
+    }
+
+    if (!nearestLookup) nearestLookup = createNearestVertexLookup(sourcePositions, sourceVertexCount);
+    map[vertex] = nearestLookup(x, y, z);
+  }
+  return map;
 }
 
 export function ensureVertexAttributesMatchPositions(
@@ -150,10 +215,16 @@ export function ensureVertexAttributesMatchPositions(
   const vertexCount = positions.length / 3;
   const sourceVertexCount = Math.floor(sourcePositions.length / 3);
   if (sourceVertexCount === 0) return;
-  const nearestVertexIndex =
-    vertexCount > sourceVertexCount
-      ? createNearestVertexLookup(sourcePositions, sourceVertexCount)
-      : () => 0;
+
+  // Maps each current vertex to the pre-edit vertex it was derived from. Built lazily, so
+  // meshes whose attribute streams are already complete pay nothing.
+  let sourceVertexMap: Int32Array | null = null;
+  const getSourceVertexMap = (): Int32Array => {
+    if (!sourceVertexMap) {
+      sourceVertexMap = mapVerticesToSource(positions, vertexCount, sourcePositions, sourceVertexCount);
+    }
+    return sourceVertexMap;
+  };
 
   const kinds = new Set([
     ...mesh.getVerticesDataKinds(),
@@ -195,25 +266,16 @@ export function ensureVertexAttributesMatchPositions(
         buffer.getSize() !== sourceFormat.stride);
     if (!forceFromSource && currentValues?.length === expectedLength && !formatMismatch) continue;
 
+    // A stream whose length no longer matches the vertex count is stale: its entries are
+    // ordered like the pre-edit vertices, so it is rebuilt from the snapshot by vertex identity
+    // instead of being reused by index.
     const sourceValues = sourceBuffers[kind] || [];
-    const availableCurrentVertices = Math.floor((currentValues?.length || 0) / stride);
     const availableSourceVertices = Math.floor(sourceValues.length / stride);
+    const sourceMap = getSourceVertexMap();
     const values: number[] = [];
 
     for (let vertex = 0; vertex < vertexCount; vertex++) {
-      if (!forceFromSource && currentValues && vertex < availableCurrentVertices) {
-        values.push(...currentValues.slice(vertex * stride, (vertex + 1) * stride));
-        continue;
-      }
-
-      const sourceVertex =
-        vertex < sourceVertexCount
-          ? vertex
-          : nearestVertexIndex(
-              positions[vertex * 3],
-              positions[vertex * 3 + 1],
-              positions[vertex * 3 + 2]
-            );
+      const sourceVertex = sourceMap[vertex];
       if (sourceVertex < availableSourceVertices) {
         values.push(...sourceValues.slice(sourceVertex * stride, (sourceVertex + 1) * stride));
       } else {
