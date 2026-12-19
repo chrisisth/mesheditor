@@ -186,7 +186,91 @@ function createAxisAlignedBoxOnFace(
 }
 
 /**
- * Performs a boolean operation in local space using CSG2 (Manifold WASM) when ready,
+ * Accumulates sequential local-space boolean operations in CSG2 (Manifold WASM) or
+ * Babylon's synchronous CSG without repeated toMesh()/FromMesh() round-trips.
+ */
+class LocalBooleanAccumulator {
+  private mesh: Mesh | null;
+  private csg2: CSG2 | null = null;
+  private csg: CSG | null = null;
+  private readonly baseName: string;
+  private readonly baseMaterial: Mesh['material'];
+  private readonly scene: Scene;
+
+  constructor(baseMesh: Mesh, scene: Scene) {
+    this.mesh = baseMesh;
+    this.baseName = baseMesh.name;
+    this.baseMaterial = baseMesh.material;
+    this.scene = scene;
+  }
+
+  public apply(toolMesh: Mesh, op: 'subtract' | 'union'): void {
+    toolMesh.computeWorldMatrix(true);
+
+    if (typeof IsCSG2Ready === 'function' && IsCSG2Ready() && !this.csg) {
+      try {
+        if (!this.csg2 && this.mesh) {
+          this.mesh.computeWorldMatrix(true);
+          this.csg2 = CSG2.FromMesh(this.mesh, false);
+          if (!this.mesh.isDisposed()) this.mesh.dispose();
+          this.mesh = null;
+        }
+        if (this.csg2) {
+          const b = CSG2.FromMesh(toolMesh, false);
+          const next = op === 'subtract' ? this.csg2.subtract(b) : this.csg2.add(b);
+          this.csg2.dispose();
+          b.dispose();
+          this.csg2 = next;
+          if (!toolMesh.isDisposed()) toolMesh.dispose();
+          return;
+        }
+      } catch {
+        // Fall back to synchronous CSG below
+        if (this.csg2) {
+          this.mesh = this.csg2.toMesh(`${this.baseName}_tmp`, this.scene);
+          this.csg2.dispose();
+          this.csg2 = null;
+        }
+      }
+    }
+
+    if (!this.csg) {
+      if (!this.mesh) {
+        if (!toolMesh.isDisposed()) toolMesh.dispose();
+        return;
+      }
+      this.mesh.computeWorldMatrix(true);
+      this.csg = CSG.FromMesh(this.mesh);
+      if (!this.mesh.isDisposed()) this.mesh.dispose();
+      this.mesh = null;
+    }
+
+    const b = CSG.FromMesh(toolMesh);
+    this.csg = op === 'subtract' ? this.csg.subtract(b) : this.csg.union(b);
+    if (!toolMesh.isDisposed()) toolMesh.dispose();
+  }
+
+  public toMesh(name: string): Mesh {
+    if (this.csg2) {
+      const result = this.csg2.toMesh(name, this.scene);
+      this.csg2.dispose();
+      this.csg2 = null;
+      return result;
+    }
+    if (this.csg) {
+      const result = this.csg.toMesh(name, this.baseMaterial, this.scene);
+      this.csg = null;
+      return result;
+    }
+    const result = this.mesh!;
+    result.name = name;
+    this.mesh = null;
+    return result;
+  }
+}
+
+/**
+ * Performs a single boolean operation in local space using CSG2 (Manifold WASM) when ready,
  * falling back cleanly to Babylon's synchronous CSG in headless/NullEngine environments.
  */
 function performLocalBoolean(
@@ -195,34 +279,9 @@ function performLocalBoolean(
   op: 'subtract' | 'union',
   scene: Scene
 ): Mesh {
-  baseMesh.computeWorldMatrix(true);
-  toolMesh.computeWorldMatrix(true);
-
-  let result: Mesh | null = null;
-  if (typeof IsCSG2Ready === 'function' && IsCSG2Ready()) {
-    try {
-      const a = CSG2.FromMesh(baseMesh, false);
-      const b = CSG2.FromMesh(toolMesh, false);
-      const res = op === 'subtract' ? a.subtract(b) : a.add(b);
-      result = res.toMesh(`${baseMesh.name}_tmp`, scene);
-      res.dispose();
-      a.dispose();
-      b.dispose();
-    } catch {
-      result = null;
-    }
-  }
-
-  if (!result) {
-    const a = CSG.FromMesh(baseMesh);
-    const b = CSG.FromMesh(toolMesh);
-    const res = op === 'subtract' ? a.subtract(b) : a.union(b);
-    result = res.toMesh(`${baseMesh.name}_tmp`, baseMesh.material, scene);
-  }
-
-  if (!baseMesh.isDisposed()) baseMesh.dispose();
-  if (!toolMesh.isDisposed()) toolMesh.dispose();
-  return result;
+  const acc = new LocalBooleanAccumulator(baseMesh, scene);
+  acc.apply(toolMesh, op);
+  return acc.toMesh(`${baseMesh.name}_tmp`);
 }
 
 function buildBaseSolid(name: string, recipe: MiniCadRecipe, scene: Scene): Mesh {
@@ -330,12 +389,13 @@ function getPatternPositionsMm(
 }
 
 function applyShellFeature(
-  mesh: Mesh,
+  acc: LocalBooleanAccumulator,
+  meshName: string,
   recipe: MiniCadRecipe,
   wallThicknessMm: number,
   openFace: MiniCadFaceDir | 'none',
   scene: Scene
-): Mesh {
+): void {
   const pid = recipe.profileId;
   const dims = recipe.dimensionsMm;
   const wall = Math.max(0.5, wallThicknessMm);
@@ -343,7 +403,7 @@ function applyShellFeature(
   const innerH = dims.height - wall * 2;
   const innerD = dims.depth - wall * 2;
   if (innerW <= 0.5 || innerH <= 0.5 || innerD <= 0.5) {
-    return mesh;
+    return;
   }
 
   let cavity: Mesh;
@@ -355,7 +415,7 @@ function applyShellFeature(
   if (recipe.baseShape === 'cylinder' || recipe.baseShape === 'tube') {
     const cavityH = openFace === 'top' || openFace === 'bottom' ? hWorld + extraWorld : hWorld;
     cavity = MeshBuilder.CreateCylinder(
-      `${mesh.name}_shell_cutter`,
+      `${meshName}_shell_cutter`,
       { diameter: wWorld, height: cavityH, tessellation: 36 },
       scene
     );
@@ -363,7 +423,7 @@ function applyShellFeature(
     const cx = openFace === 'left' || openFace === 'right' ? wWorld + extraWorld : wWorld;
     const cy = openFace === 'top' || openFace === 'bottom' ? hWorld + extraWorld : hWorld;
     const cz = openFace === 'front' || openFace === 'back' ? dWorld + extraWorld : dWorld;
-    cavity = MeshBuilder.CreateBox(`${mesh.name}_shell_cutter`, { width: cx, height: cy, depth: cz }, scene);
+    cavity = MeshBuilder.CreateBox(`${meshName}_shell_cutter`, { width: cx, height: cy, depth: cz }, scene);
   }
 
   if (openFace !== 'none') {
@@ -372,17 +432,16 @@ function applyShellFeature(
     cavity.position.addInPlace(basis.normal.scale(shiftWorld));
   }
 
-  const shelled = performLocalBoolean(mesh, cavity, 'subtract', scene);
-  shelled.name = mesh.name;
-  return shelled;
+  acc.apply(cavity, 'subtract');
 }
 
 function applyHoleFeature(
-  mesh: Mesh,
+  acc: LocalBooleanAccumulator,
+  meshName: string,
   recipe: MiniCadRecipe,
   feat: MiniCadHoleFeature,
   scene: Scene
-): Mesh {
+): void {
   const pid = recipe.profileId;
   const basis = getFaceBasis(feat.face, recipe.dimensionsMm);
   const overshootMm = 2.0;
@@ -396,7 +455,6 @@ function applyHoleFeature(
     : faceDistWorld - cutDepthWorld * 0.5 + mmToWorld(overshootMm, pid);
 
   const points = getPatternPositionsMm(feat.offsetUMm, feat.offsetVMm, feat.pattern);
-  let current = mesh;
 
   for (let i = 0; i < points.length; i++) {
     const pt = points[i];
@@ -410,7 +468,7 @@ function applyHoleFeature(
       const uMm = feat.widthMm ?? feat.diameterMm;
       const vMm = feat.diameterMm;
       cutter = createAxisAlignedBoxOnFace(
-        `${mesh.name}_hole_${i}`,
+        `${meshName}_hole_${i}`,
         mmToWorld(uMm, pid),
         cutDepthWorld,
         mmToWorld(vMm, pid),
@@ -418,10 +476,10 @@ function applyHoleFeature(
         scene
       );
       cutter.position.copyFrom(centerPos);
-      current = performLocalBoolean(current, cutter, 'subtract', scene);
+      acc.apply(cutter, 'subtract');
     } else {
       cutter = MeshBuilder.CreateCylinder(
-        `${mesh.name}_hole_${i}`,
+        `${meshName}_hole_${i}`,
         {
           diameter: mmToWorld(Math.max(0.5, feat.diameterMm), pid),
           height: cutDepthWorld,
@@ -431,7 +489,7 @@ function applyHoleFeature(
       );
       orientCylinderToFace(cutter, feat.face);
       cutter.position.copyFrom(centerPos);
-      current = performLocalBoolean(current, cutter, 'subtract', scene);
+      acc.apply(cutter, 'subtract');
 
       if (feat.shape === 'countersunk') {
         const headDiamMm = feat.headDiameterMm ?? feat.diameterMm * 1.9;
@@ -440,7 +498,7 @@ function applyHoleFeature(
         const headCenterAlongNormal =
           faceDistWorld - headDepthWorld * 0.5 + mmToWorld(overshootMm, pid);
         const headCutter = MeshBuilder.CreateCylinder(
-          `${mesh.name}_csk_${i}`,
+          `${meshName}_csk_${i}`,
           {
             diameterTop: mmToWorld(headDiamMm, pid),
             diameterBottom: mmToWorld(feat.diameterMm, pid),
@@ -456,20 +514,19 @@ function applyHoleFeature(
             .add(basis.uAxis.scale(mmToWorld(pt.uMm, pid)))
             .add(basis.vAxis.scale(mmToWorld(pt.vMm, pid)))
         );
-        current = performLocalBoolean(current, headCutter, 'subtract', scene);
+        acc.apply(headCutter, 'subtract');
       }
     }
   }
-
-  return current;
 }
 
 function applyBoxOpFeature(
-  mesh: Mesh,
+  acc: LocalBooleanAccumulator,
+  meshName: string,
   recipe: MiniCadRecipe,
   feat: MiniCadBoxOpFeature,
   scene: Scene
-): Mesh {
+): void {
   const pid = recipe.profileId;
   const basis = getFaceBasis(feat.face, recipe.dimensionsMm);
   const faceDistWorld = mmToWorld(basis.spanAlongNormalMm * 0.5, pid);
@@ -494,7 +551,7 @@ function applyBoxOpFeature(
   let opMesh: Mesh;
   if (feat.shape === 'cylinder') {
     opMesh = MeshBuilder.CreateCylinder(
-      `${mesh.name}_op`,
+      `${meshName}_op`,
       {
         diameter: mmToWorld(Math.max(1, feat.widthMm), pid),
         height: depthWorld,
@@ -505,7 +562,7 @@ function applyBoxOpFeature(
     orientCylinderToFace(opMesh, feat.face);
   } else {
     opMesh = createAxisAlignedBoxOnFace(
-      `${mesh.name}_op`,
+      `${meshName}_op`,
       mmToWorld(Math.max(1, feat.widthMm), pid),
       depthWorld,
       mmToWorld(Math.max(1, feat.heightMm), pid),
@@ -515,7 +572,7 @@ function applyBoxOpFeature(
   }
   opMesh.position.copyFrom(centerPos);
 
-  return performLocalBoolean(mesh, opMesh, feat.kind === 'cutout' ? 'subtract' : 'union', scene);
+  acc.apply(opMesh, feat.kind === 'cutout' ? 'subtract' : 'union');
 }
 
 /**
@@ -534,7 +591,8 @@ export function buildMeshFromMiniCadRecipe(
   const savedQuat = targetMesh?.rotationQuaternion ? targetMesh.rotationQuaternion.clone() : null;
   const savedMat = targetMesh?.material ?? null;
 
-  let working = buildBaseSolid(`${name}_build`, clonedRecipe, scene);
+  const baseMesh = buildBaseSolid(`${name}_build`, clonedRecipe, scene);
+  const acc = new LocalBooleanAccumulator(baseMesh, scene);
 
   const shells = clonedRecipe.features.filter((f) => f.kind === 'shell');
   const bosses = clonedRecipe.features.filter((f) => f.kind === 'add_boss');
@@ -543,21 +601,23 @@ export function buildMeshFromMiniCadRecipe(
 
   for (const s of shells) {
     if (s.kind === 'shell') {
-      working = applyShellFeature(working, clonedRecipe, s.wallThicknessMm, s.openFace, scene);
+      applyShellFeature(acc, name, clonedRecipe, s.wallThicknessMm, s.openFace, scene);
     }
   }
   for (const b of bosses) {
     if (b.kind === 'add_boss') {
-      working = applyBoxOpFeature(working, clonedRecipe, b, scene);
+      applyBoxOpFeature(acc, name, clonedRecipe, b, scene);
     }
   }
   for (const c of cuts) {
     if (c.kind === 'hole') {
-      working = applyHoleFeature(working, clonedRecipe, c, scene);
+      applyHoleFeature(acc, name, clonedRecipe, c, scene);
     } else if (c.kind === 'cutout') {
-      working = applyBoxOpFeature(working, clonedRecipe, c, scene);
+      applyBoxOpFeature(acc, name, clonedRecipe, c, scene);
     }
   }
+
+  const working = acc.toMesh(`${name}_build`);
 
   for (const bv of bevels) {
     if (bv.kind === 'bevel' && bv.widthMm > 0) {

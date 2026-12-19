@@ -12,8 +12,6 @@ import { OutlinerEditorTool } from './OutlinerEditorTool';
 import { PathExtrusionEditorTool } from './PathExtrusionEditorTool';
 import { RiggingEditorTool } from './RiggingEditorTool';
 import { SceneEnvironmentEditorTool } from './SceneEnvironmentEditorTool';
-import { TextureOptimizerEditorTool } from './TextureOptimizerEditorTool';
-import { CompressModelEditorTool } from './CompressModelEditorTool';
 import { UVUnwrapEditorTool } from './UVUnwrapEditorTool';
 import { VoxelPainterEditorTool } from './VoxelPainterEditorTool';
 import { SculptEditorTool } from './SculptEditorTool';
@@ -25,6 +23,8 @@ import { HeightmapEditorTool } from './HeightmapEditorTool';
 import { GaussianSplatEditorTool } from './GaussianSplatEditorTool';
 import { MiniCadEditorTool } from './MiniCadEditorTool';
 import { NodeGraphEditorTool } from './NodeGraphEditorTool';
+import { PhotogrammetryEditorTool } from './PhotogrammetryEditorTool';
+import { ShaderStudioEditorTool } from './ShaderStudioEditorTool';
 import { TOOL_VIEWS, getToolViewTemplate } from './toolViews';
 
 export {
@@ -41,8 +41,6 @@ export {
   PathExtrusionEditorTool,
   RiggingEditorTool,
   SceneEnvironmentEditorTool,
-  TextureOptimizerEditorTool,
-  CompressModelEditorTool,
   UVUnwrapEditorTool,
   VoxelPainterEditorTool,
   SculptEditorTool,
@@ -54,6 +52,8 @@ export {
   GaussianSplatEditorTool,
   MiniCadEditorTool,
   NodeGraphEditorTool,
+  PhotogrammetryEditorTool,
+  ShaderStudioEditorTool,
   TOOL_VIEWS,
   getToolViewTemplate,
 };
@@ -76,8 +76,6 @@ export function createBuiltinEditorTools(): ToolInterface[] {
     new MaterialEditorTool(),
     new UVUnwrapEditorTool(),
     new BakingEditorTool(),
-    new TextureOptimizerEditorTool(),
-    new CompressModelEditorTool(),
     new SceneEnvironmentEditorTool(),
     new AnimationPlayerEditorTool(),
     new RiggingEditorTool(),
@@ -88,6 +86,8 @@ export function createBuiltinEditorTools(): ToolInterface[] {
     new HeightmapEditorTool(),
     new GaussianSplatEditorTool(),
     new NodeGraphEditorTool(),
+    new PhotogrammetryEditorTool(),
+    new ShaderStudioEditorTool(),
   ];
 }
 

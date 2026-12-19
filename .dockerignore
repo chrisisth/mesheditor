@@ -1,0 +1,27 @@
+# Dependencies & build outputs
+node_modules
+dist
+dist-lib
+dist-itch
+release
+artifacts
+
+# Version control & editor artifacts
+.git
+.github
+.DS_Store
+*.log
+
+# Tests, marketing & desktop packaging
+tests
+test-results
+playwright-report
+marketing
+electron
+electron-builder.yml
+*.dmg
+*.exe
+*.AppImage
+*.deb
+*.zip
+*.tgz

@@ -1,0 +1,19 @@
+services:
+  mesheditor:
+    image: ghcr.io/peer2p/mesheditor:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mesheditor
+    restart: unless-stopped
+    ports:
+      - "8080:8080" # Mesh Editor Web UI
+      - "8787:8787" # Local AI & MCP Bridge (SSE Relay, Babylon MCP, SD Proxy)
+    environment:
+      PORT: "8080"
+      ENABLE_BRIDGE: "true"
+      LOCAL_AI_BRIDGE_PORT: "8787"
+      # Optional: point to a Stable Diffusion WebUI running on your host machine
+      # SD_WEBUI_URL: "http://host.docker.internal:7860"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

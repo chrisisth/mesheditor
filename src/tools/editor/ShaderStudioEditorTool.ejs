@@ -1,0 +1,312 @@
+<div id="dialog-shader-studio" class="floating-dialog" style="top: 100px; right: 365px; width: 410px; display: none">
+  <div class="dialog-header">
+    <span class="dialog-title"><i class="app-icon" data-lucide="sparkles"></i> AI Shader Studio</span>
+    <div class="dialog-actions">
+      <button class="dialog-btn btn-help" title="Help &amp; Tool Guide" aria-label="Help"><i class="app-icon" data-lucide="help-circle"></i></button>
+      <button class="dialog-btn btn-min" title="Minimize" aria-label="Minimize"><i class="app-icon" data-lucide="minus"></i></button>
+      <button class="dialog-btn btn-close" title="Close" aria-label="Close"><i class="app-icon" data-lucide="x"></i></button>
+    </div>
+  </div>
+
+  <!-- Zero-height when idle; slim 2px progress bar while AI is working -->
+  <div id="shaderStudioProgressTrack" class="shader-studio-progress-track" style="display: none;">
+    <div class="shader-studio-progress-fill"></div>
+  </div>
+
+  <div class="dialog-body shader-studio-body">
+    <!-- Row 1: Clear Mode Switcher (Material Shader vs Post-Process FX) -->
+    <div class="shader-studio-mode-bar" role="group" aria-label="Shader Mode">
+      <button
+        type="button"
+        id="shaderStudioModeMaterial"
+        class="tool-btn tool-btn-primary"
+        style="flex: 1; height: 28px; font-size: 11px;"
+        title="Material Shader: 3D surface shader applied to a mesh"
+      >
+        <i class="app-icon" data-lucide="box"></i> Material Shader
+      </button>
+      <button
+        type="button"
+        id="shaderStudioModePost"
+        class="tool-btn"
+        style="flex: 1; height: 28px; font-size: 11px;"
+        title="Post-Process FX: Fullscreen camera shader with 3D depth &amp; camera matrices"
+      >
+        <i class="app-icon" data-lucide="film"></i> Post-Process FX
+      </button>
+    </div>
+
+    <!-- Row 2: Mode-Filtered Session Shader Selector (<select> + Preset (+) popup + actions) -->
+    <div class="tool-control-group shader-session-select-wrapper" id="shaderPresetMenuWrapper" style="margin-bottom: 0; position: relative;">
+      <label class="tool-label" id="shaderStudioSessionLabel" for="shaderStudioSessionSelect">Material Shader</label>
+      <div class="tool-row" style="gap: 4px;">
+        <select id="shaderStudioSessionSelect" class="tool-select" style="flex: 1; min-width: 0;"></select>
+        <button
+          type="button"
+          id="btnShaderStudioNewSession"
+          class="tool-btn shader-icon-btn"
+          aria-haspopup="listbox"
+          aria-expanded="false"
+          title="Add from Built-in Preset: Create a new shader from a preset"
+          aria-label="Add from Built-in Preset"
+        >
+          <i class="app-icon" data-lucide="plus"></i>
+        </button>
+        <button
+          type="button"
+          id="btnShaderStudioApplyToMesh"
+          class="tool-btn tool-btn-primary shader-icon-btn"
+          title="Apply Material Shader to Selected Mesh(es)"
+          aria-label="Apply to Selected Mesh"
+        >
+          <i class="app-icon" data-lucide="paintbrush"></i>
+        </button>
+        <button
+          type="button"
+          id="btnShaderStudioToggleLive"
+          class="tool-btn shader-icon-btn"
+          title="Activate / Deactivate shader in 3D scene"
+          aria-label="Toggle Shader Active"
+        >
+          <i class="app-icon" data-lucide="eye"></i>
+        </button>
+        <button
+          type="button"
+          id="btnShaderStudioDeleteSession"
+          class="tool-btn shader-icon-btn"
+          title="Delete selected shader from session"
+          aria-label="Delete Shader"
+        >
+          <i class="app-icon" data-lucide="trash-2"></i>
+        </button>
+      </div>
+      <!-- Built-in Preset Popup Menu opened by (+) -->
+      <div class="ai-quick-select-menu" id="shaderStudioPresetMenu" style="display: none;" role="listbox"></div>
+    </div>
+
+    <!-- Row 3: Clear Section Tabs -->
+    <div class="shader-studio-tabs" role="tablist" aria-label="Shader Studio Sections">
+      <button type="button" id="shaderTabChat" class="shader-studio-tab active" title="AI Shader Chat">Chat</button>
+      <button type="button" id="shaderTabParams" class="shader-studio-tab" title="Presets &amp; Live Uniforms">Params</button>
+      <button type="button" id="shaderTabCode" class="shader-studio-tab" title="GLSL Code &amp; Shadertoy">GLSL Code</button>
+      <button type="button" id="shaderTabExport" class="shader-studio-tab" title="Bake Texture &amp; Multi-Platform Export (.zip)">Export</button>
+    </div>
+
+    <!-- TAB 1: AI CHAT -->
+    <div id="shaderPaneChat" class="shader-studio-pane" style="display: flex;">
+      <div id="shaderStudioChatLog" class="shader-studio-chat-log">
+        <div class="shader-chat-msg assistant">Describe a shader or paste a Shadertoy snippet. Use the sparkles button below for example prompts.</div>
+      </div>
+
+      <div class="shader-studio-chat-composer">
+        <textarea
+          id="shaderStudioChatInput"
+          class="tool-input"
+          rows="3"
+          placeholder="Describe a shader, ask for math tweaks, or paste Shadertoy code... (Cmd/Ctrl+Enter)"
+          style="width: 100%; resize: vertical; font-size: 12px;"
+        ></textarea>
+
+        <div class="ai-controls-row ai-quick-select-wrapper" id="shaderQuickSelectWrapper" style="margin-top: 6px;">
+          <div class="ai-quick-prompts-anchor">
+            <div class="ai-quick-select-menu ai-quick-select-menu--up" id="shaderStudioQuickPromptMenu" style="display: none;" role="listbox"></div>
+          </div>
+          <div class="ai-controls-left">
+            <button
+              type="button"
+              id="btnShaderStudioQuickPrompt"
+              class="tool-btn shader-icon-btn"
+              aria-haspopup="listbox"
+              aria-expanded="false"
+              title="Example Prompts: Choose a quick shader prompt"
+              aria-label="Example Prompts"
+            >
+              <i class="app-icon" data-lucide="sparkles"></i>
+            </button>
+            <button
+              type="button"
+              id="btnShaderStudioFixError"
+              class="tool-btn shader-icon-btn"
+              style="display: none;"
+              title="Fix Last GLSL Error with AI"
+              aria-label="Fix Last Error with AI"
+            >
+              <i class="app-icon" data-lucide="wand-2"></i>
+            </button>
+            <button
+              type="button"
+              id="btnShaderStudioClearChat"
+              class="tool-btn shader-icon-btn"
+              title="Clear Chat History"
+              aria-label="Clear Chat History"
+            >
+              <i class="app-icon" data-lucide="trash-2"></i>
+            </button>
+          </div>
+          <div class="ai-controls-right">
+            <button
+              type="button"
+              id="btnShaderStudioStopAI"
+              class="tool-btn btn-danger shader-icon-btn"
+              style="display: none;"
+              title="Stop AI Generation"
+              aria-label="Stop AI Generation"
+            >
+              <i class="app-icon" data-lucide="square"></i>
+            </button>
+            <button
+              type="button"
+              id="btnShaderStudioSendAI"
+              class="tool-btn tool-btn-primary shader-icon-btn"
+              title="Generate / Update Shader (Cmd/Ctrl+Enter)"
+              aria-label="Generate or Update Shader"
+            >
+              <i class="app-icon" data-lucide="send"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: LIVE UNIFORM PARAMETERS -->
+    <div id="shaderPaneParams" class="shader-studio-pane" style="display: none;">
+      <div class="tool-control-group">
+        <label class="tool-label">Live Uniform Parameters</label>
+        <div id="shaderStudioUniformsContainer" class="shader-studio-uniforms-box">
+          <div class="tool-sublabel">Create a shader from a preset (+) or start a chat to edit live uniforms.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: GLSL CODE & SHADERTOY -->
+    <div id="shaderPaneCode" class="shader-studio-pane" style="display: none;">
+      <div class="tool-control-group">
+        <label class="tool-label" for="shaderStudioNameInput">Shader Name</label>
+        <div class="tool-row" style="gap: 4px;">
+          <input type="text" id="shaderStudioNameInput" class="tool-input" style="flex: 1;" value="Sci-Fi Hologram" placeholder="My Custom Shader" />
+          <button
+            type="button"
+            id="btnShaderStudioWrapShadertoy"
+            class="tool-btn shader-icon-btn"
+            title="Wrap Pasted Shadertoy mainImage() Code for Live Preview"
+            aria-label="Wrap Shadertoy Code"
+          >
+            <i class="app-icon" data-lucide="wand-2"></i>
+          </button>
+          <button
+            type="button"
+            id="btnShaderStudioCompile"
+            class="tool-btn tool-btn-primary shader-icon-btn"
+            title="Compile &amp; Apply GLSL Live"
+            aria-label="Compile and Apply Live"
+          >
+            <i class="app-icon" data-lucide="play"></i>
+          </button>
+        </div>
+      </div>
+
+      <div id="shaderStudioVertexGroup" class="tool-control-group">
+        <label class="tool-label" for="shaderStudioVertexInput">Vertex Shader (GLSL)</label>
+        <textarea id="shaderStudioVertexInput" class="tool-input shader-studio-code-area" rows="5" spellcheck="false"></textarea>
+      </div>
+
+      <div class="tool-control-group">
+        <label class="tool-label" for="shaderStudioFragmentInput">Fragment Shader (GLSL)</label>
+        <textarea id="shaderStudioFragmentInput" class="tool-input shader-studio-code-area" rows="10" spellcheck="false"></textarea>
+      </div>
+    </div>
+
+    <!-- TAB 4: MULTI-PLATFORM EXPORT & BAKE -->
+    <div id="shaderPaneExport" class="shader-studio-pane" style="display: none;">
+      <!-- BONUS: BAKE TO TEXTURE (GLB-READY, Material Mode Only) -->
+      <div id="shaderStudioBakeSection" class="shader-studio-bake-card">
+        <div class="tool-row" style="margin-bottom: 6px;">
+          <span class="tool-label" style="margin: 0;"><i class="app-icon" data-lucide="image"></i> Bake to PBR Texture (GLB)</span>
+          <div class="tool-row" style="gap: 4px;">
+            <select id="shaderStudioBakeResolution" class="tool-select shader-select-sm" style="width: 84px;">
+              <option value="512">512 px</option>
+              <option value="1024" selected>1024 px</option>
+              <option value="2048">2048 px</option>
+            </select>
+            <button
+              type="button"
+              id="btnShaderStudioBakeApply"
+              class="tool-btn tool-btn-primary shader-icon-btn-sm"
+              title="Bake Shader in UV Space &amp; Apply as GLB-Ready PBR Texture"
+              aria-label="Bake and Apply PBR Texture"
+            >
+              <i class="app-icon" data-lucide="image"></i>
+            </button>
+            <button
+              type="button"
+              id="btnShaderStudioBakeDownload"
+              class="tool-btn shader-icon-btn-sm"
+              title="Download Baked PNG Texture"
+              aria-label="Download Baked PNG"
+              disabled
+            >
+              <i class="app-icon" data-lucide="download"></i>
+            </button>
+          </div>
+        </div>
+        <div id="shaderStudioBakePreviewWrap" style="display: none; margin-bottom: 6px; text-align: center;">
+          <img id="shaderStudioBakePreviewImg" alt="Baked shader texture preview" style="max-width: 100%; max-height: 110px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.14);" />
+        </div>
+        <label class="tool-row" style="justify-content: flex-start; gap: 6px; cursor: pointer;">
+          <input type="checkbox" id="shaderStudioBakeUnlit" />
+          <span class="tool-sublabel" style="color: #c9d1d9;">Unlit PBR (exact 1:1 shader colors in GLB)</span>
+        </label>
+      </div>
+
+      <div class="tool-control-group">
+        <label class="tool-label" for="shaderStudioExportPlatform">Target Engine / Standard</label>
+        <div class="tool-row" style="gap: 4px;">
+          <select id="shaderStudioExportPlatform" class="tool-select" style="flex: 1; min-width: 0;"></select>
+          <button
+            type="button"
+            id="btnShaderStudioGenerateExport"
+            class="tool-btn tool-btn-primary shader-icon-btn"
+            title="Generate Export Package for Selected Platform"
+            aria-label="Generate Export"
+          >
+            <i class="app-icon" data-lucide="wand-2"></i>
+          </button>
+          <button
+            type="button"
+            id="btnShaderStudioCopyExport"
+            class="tool-btn shader-icon-btn"
+            title="Copy Current Export File to Clipboard"
+            aria-label="Copy Current File"
+            disabled
+          >
+            <i class="app-icon" data-lucide="copy"></i>
+          </button>
+          <button
+            type="button"
+            id="btnShaderStudioDownloadZip"
+            class="tool-btn tool-btn-primary shader-icon-btn"
+            title="Download Export Package as .zip"
+            aria-label="Download ZIP"
+            disabled
+          >
+            <i class="app-icon" data-lucide="download"></i>
+          </button>
+        </div>
+      </div>
+
+      <div id="shaderStudioExportNote" class="tool-help-box" style="font-size: 11px;">
+        Exports the currently selected shader above. Pick a target engine and click the wand icon.
+      </div>
+
+      <div id="shaderStudioExportFileTabs" class="shader-studio-file-tabs"></div>
+
+      <textarea
+        id="shaderStudioExportPreview"
+        class="tool-input shader-studio-code-area"
+        rows="10"
+        readonly
+        placeholder="Generated shader code will appear here..."
+      ></textarea>
+    </div>
+  </div>
+</div>

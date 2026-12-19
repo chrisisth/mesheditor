@@ -98,35 +98,34 @@ describe('AI Mesh Agent (Text-to-Mesh, Image-to-Mesh & Mesh Update) Integration 
     it('includes built-in Babylon.js procedural-modeler, voxel-painter, mesh-updater, image-to-mesh, figure-sculptor, and neural-3d-generator skills', () => {
       const skills = service.aiAgent.getSkills();
       expect(skills.length).toBe(BUILT_IN_AGENT_SKILLS.length);
-      expect(skills.map((s) => s.id)).toEqual([
-        'procedural-modeler',
-        'voxel-painter',
-        'mesh-updater',
-        'image-to-mesh',
-        'figure-sculptor',
-        'gaussian-splatting',
-        'mini-cad',
-        'neural-3d-generator',
-        'six-pass-pipeline',
-      ]);
+      expect(skills.map((s) => s.id)).toContain('script-first');
+      expect(skills.map((s) => s.id)).toContain('procedural-modeler');
+      expect(skills.map((s) => s.id)).toContain('voxel-painter');
+      expect(skills.map((s) => s.id)).toContain('mesh-updater');
+      expect(skills.map((s) => s.id)).toContain('image-to-mesh');
+      expect(skills.map((s) => s.id)).toContain('figure-sculptor');
+      expect(skills.map((s) => s.id)).toContain('gaussian-splatting');
+      expect(skills.map((s) => s.id)).toContain('mini-cad');
+      expect(skills.map((s) => s.id)).toContain('neural-3d-generator');
+      expect(skills.map((s) => s.id)).not.toContain('six-pass-pipeline');
 
-      expect(skills.find((s) => s.id === 'procedural-modeler')?.enabled).toBe(true);
+      expect(skills.find((s) => s.id === 'script-first')?.enabled).toBe(true);
+      expect(skills.find((s) => s.id === 'procedural-modeler')?.enabled).toBe(false);
       expect(skills.find((s) => s.id === 'mesh-updater')?.enabled).toBe(true);
       expect(skills.find((s) => s.id === 'image-to-mesh')?.enabled).toBe(true);
       expect(skills.find((s) => s.id === 'figure-sculptor')?.enabled).toBe(true);
-      expect(skills.find((s) => s.id === 'gaussian-splatting')?.enabled).toBe(true);
+      expect(skills.find((s) => s.id === 'gaussian-splatting')?.enabled).toBe(false);
       expect(skills.find((s) => s.id === 'voxel-painter')?.enabled).toBe(false);
-      expect(skills.find((s) => s.id === 'neural-3d-generator')?.enabled).toBe(false);
-      expect(skills.find((s) => s.id === 'six-pass-pipeline')?.enabled).toBe(false);
+      expect(skills.find((s) => s.id === 'neural-3d-generator')?.enabled).toBe(true);
 
       const sysPrompt = service.aiAgent.buildSystemPrompt();
-      expect(sysPrompt).toContain('Procedural Modeler (MeshBuilder, CSG2, Extrude, Lathe)');
+      expect(sysPrompt).toContain('Script-First Babylon.js Modeler');
+      expect(sysPrompt).not.toContain('Procedural Modeler (MeshBuilder, CSG2, Extrude, Lathe)');
       expect(sysPrompt).not.toContain('Voxel & Block Modeler');
       expect(sysPrompt).toContain('Mesh Updater & Scene Sculptor');
       expect(sysPrompt).toContain('Image to 3D Mesh Vision Analyzer');
       expect(sysPrompt).toContain('Figure Sculptor & Game Retopology');
-      expect(sysPrompt).not.toContain('Neural 3D Generator Delegation');
-      expect(sysPrompt).not.toContain('6-Pass Staged Sculpting Pipeline');
+      expect(sysPrompt).toContain('Neural 3D Generator Delegation');
 
       // Enable voxel-painter and verify system prompt updates
       service.aiAgent.setSkillEnabled('voxel-painter', true);
@@ -331,7 +330,7 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
 
         if (callCount === 1) {
           // Verify tools and system prompt are passed
-          expect(body.tools.length).toBeGreaterThanOrEqual(13);
+          expect(body.tools.length).toBeGreaterThanOrEqual(10);
           expect(body.messages[0].role).toBe('system');
           return {
             ok: true,
@@ -400,6 +399,7 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
       const steps: string[] = [];
       const response = await service.aiAgent.runPrompt({
         prompt: 'Create a stone pedestal with a glowing blue orb on top',
+        pipeline: 'standard',
         onStep: (step) => steps.push(step.toolName),
       });
 
@@ -623,7 +623,7 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
       container.remove();
     });
 
-    it('manages polygon constraints (min/max) and texture generation toggle in config and UI', () => {
+    it('manages maximum polygon constraint and texture generation toggle in config and UI', () => {
       const container = document.createElement('div');
       document.body.appendChild(container);
       const nullEngine = new NullEngine();
@@ -631,20 +631,19 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
 
       // Verify default values in service config
       const defaultCfg = app.service.aiAgent.getConfig();
-      expect(defaultCfg.minPolygons).toBe(200);
       expect(defaultCfg.maxPolygons).toBe(25000);
       expect(defaultCfg.createTextures).toBe(true);
       expect(defaultCfg.createNormalMaps).toBe(true);
 
       // Verify default system prompt reflects constraints
       const defaultPrompt = app.service.aiAgent.buildSystemPrompt();
-      expect(defaultPrompt).toContain('200 to 25,000 triangles');
+      expect(defaultPrompt).toContain('up to 25,000 triangles');
+      expect(defaultPrompt).not.toContain('Minimum Polygons');
       expect(defaultPrompt).toContain('Colors, Textures & Tasteful 4-Map PBR Materials');
       expect(defaultPrompt).toContain('Normal maps are ENABLED');
 
-      // Verify UI controls exist in DOM
+      // Verify UI controls exist in DOM (and minimum polygon slider is removed)
       const minPolyInput = container.querySelector('#aiMinPolyInput') as HTMLInputElement | null;
-      const minPolyVal = container.querySelector('#aiMinPolyVal') as HTMLElement | null;
       const maxPolyInput = container.querySelector('#aiMaxPolyInput') as HTMLInputElement | null;
       const maxPolyVal = container.querySelector('#aiMaxPolyVal') as HTMLElement | null;
       const createTexturesCheck = container.querySelector('#aiCreateTexturesCheck') as HTMLInputElement | null;
@@ -652,9 +651,7 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
       const createNormalMapsCheck = container.querySelector('#aiCreateNormalMapsCheck') as HTMLInputElement | null;
       const createNormalMapsCheckQuick = container.querySelector('#aiCreateNormalMapsCheckQuick') as HTMLInputElement | null;
 
-      expect(minPolyInput).not.toBeNull();
-      expect(minPolyInput?.value).toBe('200');
-      expect(minPolyVal?.textContent).toBe('200');
+      expect(minPolyInput).toBeNull();
 
       expect(maxPolyInput).not.toBeNull();
       expect(maxPolyInput?.value).toBe('25000');
@@ -665,11 +662,7 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
       expect(createNormalMapsCheck?.checked).toBe(true);
       expect(createNormalMapsCheckQuick?.checked).toBe(true);
 
-      // Change sliders and checkboxes — changes persist immediately to config & localStorage
-      minPolyInput!.value = '400';
-      minPolyInput!.dispatchEvent(new Event('input'));
-      expect(minPolyVal?.textContent).toBe('400');
-
+      // Change slider and checkboxes — changes persist immediately to config & localStorage
       maxPolyInput!.value = '8000';
       maxPolyInput!.dispatchEvent(new Event('input'));
       expect(maxPolyVal?.textContent).toBe('8,000');
@@ -681,19 +674,17 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
 
       // Check updated config & localStorage persistence
       const updatedCfg = app.service.aiAgent.getConfig();
-      expect(updatedCfg.minPolygons).toBe(400);
       expect(updatedCfg.maxPolygons).toBe(8000);
       expect(updatedCfg.createTextures).toBe(false);
       expect(updatedCfg.createNormalMaps).toBe(false);
       const persisted = JSON.parse(localStorage.getItem('mesheditor_ai_agent_config') || '{}');
-      expect(persisted.minPolygons).toBe(400);
       expect(persisted.maxPolygons).toBe(8000);
       expect(persisted.createTextures).toBe(false);
       expect(persisted.createNormalMaps).toBe(false);
 
       // Check updated prompt
       const updatedPrompt = app.service.aiAgent.buildSystemPrompt();
-      expect(updatedPrompt).toContain('400 to 8,000 triangles');
+      expect(updatedPrompt).toContain('up to 8,000 triangles');
       expect(updatedPrompt).toContain('Textures DISABLED');
 
       // Check quick checkbox sync
@@ -782,9 +773,9 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
       btnDone?.click();
       expect(settingsModal?.hasAttribute('open')).toBe(false);
 
-      // Verify endpoint summary badge reflects 500kp ceiling
-      const endpointSummary = container.querySelector('#aiEndpointSummaryBar') as HTMLElement | null;
-      expect(endpointSummary?.textContent).toContain('500kp');
+      // Verify endpoint summary badge displays simplified "<Access> - <Model>" format
+      const endpointSummary = container.querySelector('#aiEndpointSummaryText') as HTMLElement | null;
+      expect(endpointSummary?.textContent).toBe(`Antigravity - ${app.service.aiAgent.getConfig().model}`);
 
       // 5. Test Model selector dropdown and custom input toggle
       const modelSelect = container.querySelector('#aiModelSelect') as HTMLSelectElement | null;
@@ -960,7 +951,7 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
           '#aiSkillsList input[type="checkbox"][data-skill-id="figure-sculptor"]'
         ) as HTMLInputElement;
         const restoredModeler = container2.querySelector(
-          '#aiSkillsList input[type="checkbox"][data-skill-id="procedural-modeler"]'
+          '#aiSkillsList input[type="checkbox"][data-skill-id="script-first"]'
         ) as HTMLInputElement;
 
         expect(restoredVoxel.checked).toBe(true);
@@ -1042,7 +1033,8 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
     });
 
     it('enforces size-adaptive tessellation (eye has fewer polygons than torso) and supports clay sphere sculpting', async () => {
-      // 1. Verify figure-sculptor skill allows clay sphere sculpting when requested
+      // 1. Verify figure-sculptor skill allows clay sphere sculpting when requested in Core Tools pipeline
+      service.aiAgent.applyPipeline('standard');
       const sysPrompt = service.aiAgent.buildSystemPrompt();
       expect(sysPrompt).not.toContain('NEVER Attempt to Sculpt a Character from `sculpt_sphere`');
       expect(sysPrompt).toContain('Explicit Clay Sphere Requests');
@@ -1130,36 +1122,33 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
       expect(visualCheckSettings?.checked).toBe(true);
       expect(app.service.aiAgent.getConfig().visualCritique).toBe(true);
 
-      // Verify AI Quick Prompts cover all modeling techniques and populate #aiPromptInput on click
-      expect(app.getQuickPrompts().length).toBeGreaterThanOrEqual(13);
+      // Verify AI Quick Prompts cover all modeling archetypes and populate #aiPromptInput on click
+      expect(app.getQuickPrompts().length).toBeGreaterThanOrEqual(10);
       const quickPromptChips = Array.from(
         container.querySelectorAll<HTMLButtonElement>('#aiQuickPrompts .ai-prompt-chip[data-prompt]')
       );
       expect(quickPromptChips.length).toBeGreaterThanOrEqual(10);
       const techniques = quickPromptChips.map((c) => c.getAttribute('data-technique'));
-      expect(techniques.slice(0, 10)).toEqual([
-        'sdf',
-        'clay_sphere',
-        'architecture',
-        'gothic',
-        'bevel',
-        'lathe',
-        'figure',
-        'csg',
-        'voxel',
-        'update',
-      ]);
-      expect(techniques).toContain('pillar');
-      expect(techniques).toContain('seating');
-      expect(techniques).toContain('chibi_costume');
+      expect(techniques).toContain('architecture_modern');
+      expect(techniques).toContain('architecture_medieval');
+      expect(techniques).toContain('furniture');
+      expect(techniques).toContain('prop_pbr');
+      expect(techniques).toContain('vehicle');
+      expect(techniques).toContain('glass_emissive');
+      expect(techniques).toContain('character');
+      expect(techniques).toContain('creature');
+      expect(techniques).toContain('nature_diorama');
+      expect(techniques).toContain('text_to_3d');
+      expect(techniques).toContain('scene_edit');
 
-      // Click an item without image (SDF) and verify prompt populates
-      const sdfChip = quickPromptChips[0];
-      sdfChip.click();
+      // Click a text-only item and verify prompt populates
+      const textOnlyChip = quickPromptChips.find((c) => !c.hasAttribute('data-image'));
+      expect(textOnlyChip).toBeDefined();
+      textOnlyChip!.click();
       const promptInputCheck = container.querySelector('#aiPromptInput') as HTMLTextAreaElement;
-      expect(promptInputCheck.value).toContain('modeler_create_sdf_mesh');
+      expect(promptInputCheck.value.length).toBeGreaterThan(20);
 
-      // Click an item with reference image (e.g. cinema_chair or prompt with data-image) and verify both prompt and image attachment populate
+      // Click an item with reference image and verify both prompt and image attachment populate
       const imageChip = quickPromptChips.find((c) => c.hasAttribute('data-image'));
       expect(imageChip).toBeDefined();
       imageChip?.click();
@@ -1589,6 +1578,277 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
       expect(calledUrls).toContain('http://localhost:42003/call/image_to_3d');
       expect(calledUrls).toContain('http://localhost:42003/call/extract_glb');
       expect(calledUrls).toContain('http://localhost:42003/file=/tmp/gradio/12345/sample.obj');
+    });
+
+    it('populates Front slot for Hunyuan3D-2mv single-image requests and gives clear error when no image is attached', async () => {
+      service.aiAgent.setNeural3DProviderConfig('hunyuan3d', {
+        enabled: true,
+        protocol: 'gradio',
+        endpointUrl: 'http://localhost:42004',
+        modelId: 'tencent/Hunyuan3D-2mv',
+      });
+
+      const mockHunyuanMvConfig = {
+        version: '5.12.0',
+        api_prefix: '/gradio_api',
+        components: [
+          { id: 1, type: 'textbox', props: { label: 'Text Prompt', value: '' } },
+          { id: 2, type: 'image', props: { label: 'Image' } },
+          { id: 3, type: 'image', props: { label: 'Front' } },
+          { id: 4, type: 'image', props: { label: 'Back' } },
+          { id: 5, type: 'image', props: { label: 'Left' } },
+          { id: 6, type: 'image', props: { label: 'Right' } },
+          { id: 7, type: 'file', props: { label: 'File' } },
+        ],
+        dependencies: [
+          {
+            id: 0,
+            api_name: 'shape_generation',
+            backend_fn: true,
+            inputs: [1, 2, 3, 4, 5, 6],
+            outputs: [7],
+          },
+          {
+            id: 1,
+            api_name: 'generation_all',
+            backend_fn: true,
+            inputs: [1, 2, 3, 4, 5, 6],
+            outputs: [7],
+          },
+        ],
+      };
+
+      const sampleObj = [
+        'v -0.5 0.0 -0.5',
+        'v 0.5 0.0 -0.5',
+        'v 0.0 1.0 0.5',
+        'f 1 2 3',
+      ].join('\n');
+
+      const capturedPayloads: Array<{ url: string; data: any[] }> = [];
+      service.aiAgent.customFetch = vi.fn().mockImplementation(async (url: string, init?: any) => {
+        if (url === 'http://localhost:42004/config') {
+          return new Response(JSON.stringify(mockHunyuanMvConfig), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        if (url.startsWith('http://localhost:42004/gradio_api/upload')) {
+          return new Response(JSON.stringify(['/tmp/gradio/mv/input.png']), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        if (
+          url === 'http://localhost:42004/gradio_api/call/generation_all' ||
+          url === 'http://localhost:42004/gradio_api/call/shape_generation'
+        ) {
+          const parsed = JSON.parse(String(init?.body || '{}'));
+          capturedPayloads.push({ url, data: parsed.data });
+          const hasFront = Boolean(parsed.data?.[2]);
+          return new Response(
+            JSON.stringify({ event_id: hasFront ? 'evt_mv_ok' : 'evt_mv_err' }),
+            { status: 200 }
+          );
+        }
+        if (url.endsWith('/evt_mv_err')) {
+          const sse = [
+            'event: error',
+            'data: {"message": "Please provide at least one view image."}',
+            '',
+          ].join('\n');
+          return new Response(sse, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+        }
+        if (url.endsWith('/evt_mv_ok')) {
+          const sse = [
+            'event: complete',
+            `data: ${JSON.stringify([{ path: '/tmp/gradio/mv/mesh.obj' }])}`,
+            '',
+          ].join('\n');
+          return new Response(sse, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+        }
+        if (url === 'http://localhost:42004/gradio_api/file=/tmp/gradio/mv/mesh.obj') {
+          return new Response(sampleObj, {
+            status: 200,
+            headers: { 'content-type': 'model/obj' },
+          });
+        }
+        return new Response('Not Found', { status: 404 });
+      });
+
+      // 1. Text-only request without an image should fail fast with a clear Multi-View guidance error
+      //    and NOT redundantly fall back to shape_generation.
+      await expect(
+        service.aiAgent.executeToolCall('modeler_generate_neural_mesh', {
+          name: 'Dragon_No_Image',
+          backend: 'hunyuan3d',
+          prompt: 'A dragon statue',
+        })
+      ).rejects.toThrow(/Multi-View Image-to-3D mode \(Hunyuan3D-2mv\) and requires at least one reference image/i);
+      expect(capturedPayloads.length).toBe(1);
+
+      // 2. Single-image request should populate the Front view slot (index 2) so Hunyuan3D-2mv succeeds directly
+      const dummyPngDataUrl =
+        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+      const genResStr = await service.aiAgent.executeToolCall('modeler_generate_neural_mesh', {
+        name: 'Dragon_MV_Front',
+        backend: 'hunyuan3d',
+        prompt: 'A dragon statue',
+        imageUrl: dummyPngDataUrl,
+      });
+      const genRes = JSON.parse(genResStr);
+      expect(genRes.status).toBe('ok');
+      expect(genRes.autoOrientedFront).toBe(true);
+      expect(capturedPayloads[1].data[2]).toBeTruthy();
+    });
+
+    it('provides high-level script helpers (createPBRMaterial, createBeveledBox, mirrorMesh, arrayAlongPath, groundMesh) and lean neural skill routing', async () => {
+      // 1. Test high-level Babylon script helpers
+      const codeRes = JSON.parse(
+        await service.aiAgent.executeToolCall('modeler_execute_babylon_code', {
+          description: 'Test high-level PBR and geometry script helpers',
+          code: `
+            const mat = createPBRMaterial('stone_helper_mat', { color: '#9c968b', pattern: 'stone', roughness: 0.72, scale: 2, clearcoat: 0.2 });
+            const facadeMat = createFacadeMaterial('tower_facade_mat', { floors: 6, bays: 4, litRatio: 0.25 });
+            const waterMat = createWaterMaterial('pool_water_mat', { color: '#2b95b3', alpha: 0.8 });
+            const canvasMat = createPBRFromCanvas('sign_canvas_mat', 128, (ctx, s) => {
+              ctx.fillStyle = '#334455';
+              ctx.fillRect(0, 0, s, s);
+            }, { roughness: 0.35, metallic: 0.2 });
+            const foliageMat = createPBRMaterial('foliage_mat', { preset: 'foliage' });
+            const trunkMat = createPBRMaterial('trunk_mat', { color: '#6b4f35', pattern: 'bark' });
+
+            const pillar = createBeveledBox('pillar_left', { width: 0.4, height: 1.2, depth: 0.4, radius: 0.04, material: mat, position: { x: -1, y: 2, z: 0 } });
+            groundMesh(pillar, 0);
+            const rightPillar = mirrorMesh(pillar, 'x', 'pillar_right');
+            const post = createBeveledBox('fence_post_proto', { width: 0.1, height: 0.8, depth: 0.1, material: mat });
+            const fence = arrayAlongPath(post, [new Vector3(-1, 0.4, 1), new Vector3(0, 0.4, 1), new Vector3(1, 0.4, 1)], { keepOriginal: false, merge: true, name: 'fence_row' });
+            const v2 = new Vector2(1, 2);
+            const tn = new TransformNode('helper_group', scene);
+            const base = extrudeShape2D('plaza_base', [[-1, -1], [1, -1], [1, 1], [-1, 1]], 0.3, { bevel: 0.03, material: mat });
+            applyWorldUV(base, 1.0);
+            paintVertexGradient(base, { fromColor: '#666666', toColor: '#ffffff', axis: 'y', aoBottom: 0.2 });
+
+            const wall = createWallWithOpenings('facade_wall', {
+              width: 3,
+              height: 2.5,
+              thickness: 0.2,
+              openings: [{ x: 0, y: 0.8, width: 1.0, height: 1.0 }],
+              material: facadeMat,
+              position: [0, 0, -2],
+            });
+            const swept = createSweptProfile('cornice_trim', [[-0.05, 0], [0.05, 0], [0.05, 0.08], [-0.05, 0.08]], [[0, 0, 0], [1, 0, 0], [1, 0, 1]], { material: canvasMat });
+            const loft = createLoft('tower_loft', [{ y: 0, rx: 0.4 }, { y: 0.8, rx: 0.3, twist: 0.3 }, { y: 1.4, rx: 0.15 }], { sides: 10, material: waterMat });
+            deformMesh(loft, (pos) => { pos.x += Math.sin(pos.y * 3) * 0.03; });
+            subdSmooth(createBeveledBox('smooth_cushion', { width: 0.5, height: 0.2, depth: 0.5, material: mat }), 1);
+            solidifyMesh(MeshBuilder.CreateSphere('solid_bowl', { diameter: 0.4, slice: 0.5 }, scene), 0.03);
+            const boxForFacets = MeshBuilder.CreateBox('facet_box', { width: 1, height: 1, depth: 1 }, scene);
+            registerMesh(boxForFacets);
+            facetInset(boxForFacets, 'front', 0.2, -0.05);
+            facetExtrude(boxForFacets, 'top', 0.25);
+            const foundBox = getMesh('facet_box');
+            const boxBounds = foundBox ? getBounds(foundBox) : null;
+
+            const palm = createTree('lowpoly_palm', { style: 'palm', height: 3.0, fronds: 7, trunkMat, foliageMat, position: [2, 0, 0] });
+            const bush = createFoliageCluster('terrace_bush', { radius: 0.4, lobes: 4, material: foliageMat, position: [-2, 0, 0] });
+            const terrain = createTerrainPatch('mini_hill', { width: 2, depth: 2, subdivisions: 6, heightFn: (x, z) => Math.cos(x) * 0.15, material: mat, position: [0, 0, 3] });
+
+            const radProto = createBeveledBox('rad_proto', { width: 0.1, height: 0.3, depth: 0.1, material: mat });
+            const radRes = radialArray(radProto, 4, 0.8, { keepOriginal: false, merge: true, name: 'rad_ring' });
+            const gridProto = createBeveledBox('grid_proto', { width: 0.1, height: 0.1, depth: 0.1, material: mat });
+            const gridRes = gridArray(gridProto, { cols: 2, rows: 2, spacingX: 0.3, spacingZ: 0.3, keepOriginal: false, merge: true, name: 'tile_grid' });
+            const rockProto = createBeveledBox('rock_proto', { width: 0.08, height: 0.06, depth: 0.08, material: mat });
+            const scatterRes = scatterOnMesh(rockProto, base, 4, { seed: 5, keepOriginal: false, merge: true, name: 'scattered_rocks' });
+
+            const vase = createLathe('vase_top', [[0.01, 0], [0.2, 0.1], [0.12, 0.4], [0.01, 0.5]], { material: mat });
+            placeOnTop(vase, base, 0);
+            const arch = createTube('arch_tube', [[0, 0, 0], [0, 0.5, 0.2], [0, 1, 0]], { radiusStart: 0.1, radiusEnd: 0.04, smooth: true, material: mat });
+            const merged = mergeMeshes([vase, arch], 'vase_and_arch');
+            return {
+              minY: pillar.getBoundingInfo().boundingBox.minimumWorld.y,
+              hasRight: !!rightPillar,
+              fenceCount: fence.length,
+              v2Len: v2.length(),
+              hasTn: !!tn,
+              baseMinY: base.getBoundingInfo().boundingBox.minimumWorld.y,
+              mergedName: merged?.name,
+              palmTris: getPolyCount(palm),
+              bushTris: getPolyCount(bush),
+              hasWall: !!wall,
+              hasSwept: !!swept,
+              hasTerrain: !!terrain,
+              radCount: radRes.length,
+              gridCount: gridRes.length,
+              scatterCount: scatterRes.length,
+              waterAlpha: waterMat.alpha,
+              facadeClearcoat: facadeMat.clearCoat.isEnabled,
+              boxHeight: boxBounds?.size?.y ?? 0,
+            };
+          `,
+        })
+      );
+      expect(codeRes.status).toBe('ok');
+      expect(codeRes.totalTriangles).toBeGreaterThan(0);
+      expect(codeRes.maxPolygons).toBe(25000);
+      expect(codeRes.budgetStatus).toBe('within_budget');
+      expect(Array.isArray(codeRes.heaviestMeshes)).toBe(true);
+      expect(codeRes.result.minY).toBeCloseTo(0, 2);
+      expect(codeRes.result.hasRight).toBe(true);
+      expect(codeRes.result.fenceCount).toBe(1);
+      expect(codeRes.result.v2Len).toBeCloseTo(Math.sqrt(5), 3);
+      expect(codeRes.result.hasTn).toBe(true);
+      expect(codeRes.result.baseMinY).toBeCloseTo(0, 2);
+      expect(codeRes.result.mergedName).toBe('vase_and_arch');
+      expect(codeRes.result.palmTris).toBeLessThan(600);
+      expect(codeRes.result.bushTris).toBeLessThan(400);
+      expect(codeRes.result.hasWall).toBe(true);
+      expect(codeRes.result.hasSwept).toBe(true);
+      expect(codeRes.result.hasTerrain).toBe(true);
+      expect(codeRes.result.radCount).toBe(1);
+      expect(codeRes.result.gridCount).toBe(1);
+      expect(codeRes.result.scatterCount).toBe(1);
+      expect(codeRes.result.waterAlpha).toBeCloseTo(0.8, 2);
+      expect(codeRes.result.facadeClearcoat).toBe(true);
+      expect(codeRes.result.boxHeight).toBeGreaterThan(1.1);
+      expect(codeRes.createdMeshes).toContain('pillar_left');
+      expect(codeRes.createdMeshes).toContain('pillar_right');
+      expect(codeRes.createdMeshes).toContain('fence_row');
+      expect(codeRes.createdMeshes).toContain('plaza_base');
+      expect(codeRes.createdMeshes).toContain('vase_and_arch');
+      expect(codeRes.createdMeshes).toContain('facade_wall');
+      expect(codeRes.createdMeshes).toContain('lowpoly_palm');
+
+      // 1b. Verify automatic rollback and line-numbered diagnostics when a Babylon script throws
+      const meshCountBeforeCrash = service.importedMeshes.length;
+      await expect(
+        service.aiAgent.executeToolCall('modeler_execute_babylon_code', {
+          description: 'Intentional crash test',
+          code: `
+            const temp = createBeveledBox('should_be_rolled_back', { width: 1, height: 1, depth: 1 });
+            const boom = nonExistentHelperCall();
+            return temp.name;
+          `,
+        })
+      ).rejects.toThrow(/rolled back cleanly[\s\S]*Near line 3[\s\S]*nonExistentHelperCall/);
+      expect(service.importedMeshes.length).toBe(meshCountBeforeCrash);
+      expect(service.scene.getMeshByName('should_be_rolled_back')).toBeNull();
+
+      // 2. Test lean neural skill routing when Hunyuan3D is enabled and prompt requests Hunyuan3D
+      service.aiAgent.setNeural3DProviderConfig('hunyuan3d', {
+        enabled: true,
+        protocol: 'gradio',
+        endpointUrl: 'http://localhost:42004',
+        modelId: 'tencent/Hunyuan3D-2mv',
+      });
+      const neuralPrompt = service.aiAgent.buildSystemPrompt({
+        prompt: 'create from pic with hunyuan3d',
+        hasImages: true,
+        sceneMeshCount: 0,
+      });
+      expect(neuralPrompt).toContain('SKILL: Neural 3D Generator Delegation');
+      expect(neuralPrompt).not.toContain('SKILL: Procedural Modeler');
+      expect(neuralPrompt).not.toContain('SKILL: Figure');
+      expect(neuralPrompt).not.toContain('SKILL: Image to 3D Mesh Vision Analyzer');
     });
   });
 
@@ -2920,7 +3180,10 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
         hasImages: false,
         sceneMeshCount: 0,
       });
-      expect(contextualPrompt).toContain('SKILL: Procedural Modeler');
+      expect(contextualPrompt).toContain('SKILL: Script-First Babylon.js Modeler');
+      expect(contextualPrompt).toContain('Key Execution Rules (Script-First)');
+      expect(contextualPrompt).not.toContain('modeler_plan_model');
+      expect(contextualPrompt).not.toContain('SKILL: Procedural Modeler');
       expect(contextualPrompt).not.toContain('SKILL: Image to 3D Mesh Vision Analyzer');
       expect(contextualPrompt).not.toContain('SKILL: Mesh Updater');
       expect(contextualPrompt).not.toContain('SKILL: Voxel & Block Modeler');
@@ -2935,12 +3198,78 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
       expect(imagePrompt).toContain('SKILL: Image to 3D Mesh Vision Analyzer');
       expect(imagePrompt).toContain('SKILL: Mesh Updater');
 
-      // 2. Default Tool Set = CORE_TOOLS only
+      // 2. Default Pipeline = 'fast' (10 essential tools, fewer than CORE_TOOLS and all tools)
       const allDefs = app.service.aiAgent.getToolDefinitions();
       const defaultTools = app.service.aiAgent.getOpenAITools();
+      expect(app.service.aiAgent.getActivePipeline()).toBe('fast');
       expect(defaultTools.length).toBeLessThan(allDefs.length);
       expect(defaultTools.some((t) => t.function?.name === 'modeler_execute_babylon_code')).toBe(true);
       expect(defaultTools.some((t) => t.function?.name === 'modeler_create_arch')).toBe(false);
+
+      // 2b. Configurable 3D Pipeline Cards UI (#btnAIPipeline_*)
+      const btnPipelineStandard = container.querySelector('#btnAIPipeline_standard') as HTMLButtonElement;
+      const btnPipelineNeural = container.querySelector('#btnAIPipeline_neural') as HTMLButtonElement;
+      const btnPipelineFull = container.querySelector('#btnAIPipeline_full') as HTMLButtonElement;
+      const btnPipelineFast = container.querySelector('#btnAIPipeline_fast') as HTMLButtonElement;
+      const customBadge = container.querySelector('#aiPipelineCustomBadge') as HTMLElement;
+      expect(btnPipelineFast.classList.contains('active')).toBe(true);
+      expect(btnPipelineFast.getAttribute('aria-pressed')).toBe('true');
+
+      btnPipelineStandard.click();
+      expect(app.service.aiAgent.getActivePipeline()).toBe('standard');
+      expect(btnPipelineStandard.classList.contains('active')).toBe(true);
+      expect(btnPipelineFast.classList.contains('active')).toBe(false);
+      const standardToolCount = app.service.aiAgent.getOpenAITools().length;
+      expect(standardToolCount).toBeGreaterThan(defaultTools.length);
+
+      btnPipelineNeural.click();
+      expect(app.service.aiAgent.getActivePipeline()).toBe('neural');
+      expect(btnPipelineNeural.classList.contains('active')).toBe(true);
+      expect(app.service.aiAgent.getOpenAITools().some((t) => t.function?.name === 'modeler_generate_neural_mesh')).toBe(true);
+      expect(app.service.aiAgent.getOpenAITools().some((t) => t.function?.name === 'modeler_execute_babylon_code')).toBe(true);
+      expect(app.service.aiAgent.getOpenAITools().length).toBeLessThan(standardToolCount);
+
+      btnPipelineFull.click();
+      expect(app.service.aiAgent.getActivePipeline()).toBe('full');
+      expect(btnPipelineFull.classList.contains('active')).toBe(true);
+      expect(app.service.aiAgent.getConfig().visualCritique).toBe(true);
+      expect(app.service.aiAgent.getConfig().checkZFighting).toBe(true);
+      expect(app.service.aiAgent.getOpenAITools().length).toBe(allDefs.length);
+
+      btnPipelineFast.click();
+      expect(app.service.aiAgent.getActivePipeline()).toBe('fast');
+      expect(btnPipelineFast.classList.contains('active')).toBe(true);
+      expect(customBadge.style.display).toBe('none');
+      expect(app.service.aiAgent.getConfig().visualCritique).toBe(false);
+      expect(app.service.aiAgent.getConfig().checkZFighting).toBe(false);
+
+      // 2c. Per-request Pipeline Selector in Agent Tool GUI (#aiPipelineSelect) & simplified endpoint summary
+      const endpointSummary = container.querySelector('#aiEndpointSummaryText') as HTMLElement;
+      expect(endpointSummary.textContent).toBe(`Antigravity - ${app.service.aiAgent.getConfig().model}`);
+
+      const agentPipelineSelect = container.querySelector('#aiPipelineSelect') as HTMLSelectElement;
+      expect(agentPipelineSelect).toBeTruthy();
+      expect(agentPipelineSelect.value).toBe('fast');
+
+      // Switch per-request pipeline in Agent GUI to 'neural' -> active session changes, but persisted default remains 'fast'
+      agentPipelineSelect.value = 'neural';
+      agentPipelineSelect.dispatchEvent(new Event('change'));
+      expect(app.service.aiAgent.getActivePipeline()).toBe('neural');
+      expect(app.service.aiAgent.getDefaultPipeline()).toBe('fast');
+      expect(JSON.parse(localStorage.getItem('mesheditor_ai_agent_config') || '{}').pipeline).toBe('fast');
+
+      // Modifying a tool after selecting a pipeline in Agent GUI jumps both Settings & Agent GUI to 'custom'
+      const toolListBefore = container.querySelector('#aiToolSetList') as HTMLElement;
+      const archChkBefore = toolListBefore.querySelector('input[data-tool-name="modeler_create_arch"]') as HTMLInputElement;
+      archChkBefore.checked = true;
+      archChkBefore.dispatchEvent(new Event('change'));
+      expect(app.service.aiAgent.getActivePipeline()).toBe('custom');
+      expect(agentPipelineSelect.value).toBe('custom');
+      expect(customBadge.style.display).toBe('inline-flex');
+
+      // Reset back to fast default before continuing tool set checks
+      btnPipelineFast.click();
+      expect(agentPipelineSelect.value).toBe('fast');
 
       // 3. Tool Set UI in Settings (#aiToolSetList, #btnAIToolsAllPreset, #btnAIToolsCorePreset)
       const toolList = container.querySelector('#aiToolSetList') as HTMLElement;
@@ -2954,10 +3283,11 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
       expect(archCheckbox).toBeTruthy();
       expect(archCheckbox.checked).toBe(false);
 
-      // Enable modeler_create_arch individually and verify persistence
+      // Enable modeler_create_arch individually and verify persistence + pipeline switches to custom
       archCheckbox.checked = true;
       archCheckbox.dispatchEvent(new Event('change'));
       expect(app.service.aiAgent.getConfig().toolStates?.['modeler_create_arch']).toBe(true);
+      expect(app.service.aiAgent.getActivePipeline()).toBe('custom');
       expect(app.service.aiAgent.getOpenAITools().some((t) => t.function?.name === 'modeler_create_arch')).toBe(true);
 
       // Enable All preset -> all tools enabled (when checkZFighting is enabled)
@@ -2965,9 +3295,9 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
       btnAll.click();
       expect(app.service.aiAgent.getOpenAITools().length).toBe(allDefs.length);
 
-      // Core Tools preset -> back to CORE_TOOLS
+      // Core Tools preset -> matches Standard CORE_TOOLS count
       btnCore.click();
-      expect(app.service.aiAgent.getOpenAITools().length).toBe(defaultTools.length);
+      expect(app.service.aiAgent.getOpenAITools().length).toBe(standardToolCount);
 
       // 4. Verify checkZFighting: false disables modeler_check_z_fighting in prompt & tools
       app.service.aiAgent.saveConfig({ checkZFighting: false });
@@ -2983,8 +3313,8 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
       const maxIterInput = container.querySelector('#aiMaxIterationsInput') as HTMLInputElement;
       const maxIterVal = container.querySelector('#aiMaxIterationsVal') as HTMLElement;
       expect(maxIterInput).toBeTruthy();
-      expect(maxIterInput.value).toBe('6');
-      expect(maxIterInput.style.getPropertyValue('--control-value')).toBe('6');
+      expect(maxIterInput.value).toBe('4');
+      expect(maxIterInput.style.getPropertyValue('--control-value')).toBe('4');
       maxIterInput.value = '3';
       maxIterInput.dispatchEvent(new Event('input'));
       expect(app.service.aiAgent.getConfig().maxIterations).toBe(3);
@@ -3014,16 +3344,16 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
       expect(promptInput.value).toBe('');
       expect(app.aiAgentUI.aiPendingImages).toEqual([]);
 
-      const sixPassChk = container.querySelector(
-        '#aiSkillsList input[data-skill-id="six-pass-pipeline"]'
+      const miniCadChk = container.querySelector(
+        '#aiSkillsList input[data-skill-id="mini-cad"]'
       ) as HTMLInputElement;
-      expect(sixPassChk).toBeTruthy();
-      expect(sixPassChk.checked).toBe(false);
-      sixPassChk.checked = true;
-      sixPassChk.dispatchEvent(new Event('change'));
-      expect(app.service.aiAgent.buildSystemPrompt()).toContain('6-Pass Staged Sculpting Pipeline');
-      sixPassChk.checked = false;
-      sixPassChk.dispatchEvent(new Event('change'));
+      expect(miniCadChk).toBeTruthy();
+      expect(miniCadChk.checked).toBe(false);
+      miniCadChk.checked = true;
+      miniCadChk.dispatchEvent(new Event('change'));
+      expect(app.service.aiAgent.buildSystemPrompt()).toContain('MiniCAD');
+      miniCadChk.checked = false;
+      miniCadChk.dispatchEvent(new Event('change'));
 
       // 5. Verify runPrompt sends only the enabled tools
       let capturedToolCount = 0;
@@ -3077,7 +3407,7 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
       });
 
       expect(res.content).toContain('Created CoreBox');
-      expect(capturedToolCount).toBe(defaultTools.length);
+      expect(capturedToolCount).toBe(standardToolCount);
 
       app.dispose();
       container.remove();
@@ -3199,6 +3529,66 @@ Build low-poly trees using cylinder trunks and icosphere foliage.`;
 
       app.dispose();
       container.remove();
+    });
+
+    it('migrates legacy installations without a saved pipeline to Script-First and displays the dismissible default notice', () => {
+      localStorage.clear();
+      // Simulate an older installation with saved AI config but no `pipeline` field
+      localStorage.setItem(
+        'mesheditor_ai_agent_config',
+        JSON.stringify({
+          baseUrl: '/api/antigravity/v1',
+          model: 'gemini-4-neon-medium',
+          skillStates: { 'procedural-modeler': true },
+          toolStates: { modeler_create_arch: true },
+        })
+      );
+
+      const container = document.createElement('div');
+      document.body.appendChild(container);
+      const app = new MeshEditorApp({ container, engine: new NullEngine() });
+
+      // Migrated to Script-First ('fast') and persisted
+      expect(app.service.aiAgent.getDefaultPipeline()).toBe('fast');
+      expect(app.service.aiAgent.getActivePipeline()).toBe('fast');
+      expect(app.service.aiAgent.getSkills().find((s) => s.id === 'script-first')?.enabled).toBe(true);
+      expect(app.service.aiAgent.getSkills().find((s) => s.id === 'procedural-modeler')?.enabled).toBe(false);
+      const persisted = JSON.parse(localStorage.getItem('mesheditor_ai_agent_config') || '{}');
+      expect(persisted.pipeline).toBe('fast');
+
+      // Notice banner is displayed with Settings link and Dismiss button
+      const notice = container.querySelector('#aiPipelineDefaultNotice') as HTMLElement;
+      const btnDismiss = container.querySelector('#btnDismissAIPipelineNotice') as HTMLButtonElement;
+      expect(notice).toBeTruthy();
+      expect(notice.style.display).toBe('flex');
+      expect(notice.textContent).toContain('Script-First');
+      expect(notice.textContent).toContain('Settings');
+
+      // Dismissing hides the notice and remembers dismissal across reloads
+      btnDismiss.click();
+      expect(notice.style.display).toBe('none');
+      app.dispose();
+      container.remove();
+
+      // Reload with pipeline already set ('standard') -> preserves 'standard' and does not show notice
+      localStorage.setItem(
+        'mesheditor_ai_agent_config',
+        JSON.stringify({
+          baseUrl: '/api/antigravity/v1',
+          model: 'gemini-4-neon-medium',
+          pipeline: 'standard',
+        })
+      );
+      localStorage.removeItem('mesheditor_script_first_notice_dismissed');
+      const container2 = document.createElement('div');
+      document.body.appendChild(container2);
+      const app2 = new MeshEditorApp({ container: container2, engine: new NullEngine() });
+      expect(app2.service.aiAgent.getDefaultPipeline()).toBe('standard');
+      const notice2 = container2.querySelector('#aiPipelineDefaultNotice') as HTMLElement;
+      expect(notice2.style.display).toBe('none');
+
+      app2.dispose();
+      container2.remove();
     });
   });
 });

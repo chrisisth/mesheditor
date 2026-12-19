@@ -5,6 +5,7 @@ import { MenuItemDefinition, MeshEditorPlugin, PluginManager, ToolbarButtonDefin
 import { ensureMeshEditorStyles } from './styles';
 import { getMeshEditorTemplate } from './template';
 import {
+  AIAgentEndpointConfig,
   MeshEditorServiceEvents,
   PrimitiveShape,
   ScreenshotMode,
@@ -33,6 +34,7 @@ import {
   MCPRelayService,
   MeshEditorAppHost,
   MeshEditorSettings,
+  MeshEditorUITheme,
   ModelingPanelUIService,
   SceneOutlinerService,
   SETTINGS_STORAGE_KEY,
@@ -51,10 +53,9 @@ import { HeightmapUIService } from './heightmap/HeightmapUIService';
 import { GaussianSplatUIService } from './splatting/GaussianSplatUIService';
 import { VoxelPainterUIService } from './voxel/VoxelPainterUIService';
 import { PathExtrusionUIService } from './pathExtrusion/PathExtrusionUIService';
-import { CompressModelUIService } from './compression/CompressModelUIService';
 import { MiniCadUIService } from './minicad/MiniCadUIService';
 
-export { DEFAULT_MESH_EDITOR_SETTINGS, MeshEditorSettings, SETTINGS_STORAGE_KEY };
+export { DEFAULT_MESH_EDITOR_SETTINGS, MeshEditorSettings, MeshEditorUITheme, SETTINGS_STORAGE_KEY };
 
 export type LayoutMode = 'floating' | 'stackpanel' | 'dock';
 
@@ -97,6 +98,18 @@ export interface MeshEditorAppOptions {
    * Defaults to true.
    */
   autoShowHelpOnFirstVisit?: boolean;
+
+  /**
+   * Optional initial UI theme overrides (GUI background and accent colors).
+   * Takes precedence over localStorage without overwriting saved user preferences.
+   */
+  theme?: MeshEditorUITheme;
+
+  /**
+   * Optional host-enforced AI Agent configuration overrides.
+   * Any field supplied here always takes precedence over localStorage and Settings resets.
+   */
+  aiConfig?: Partial<AIAgentEndpointConfig>;
 }
 
 export class MeshEditorApp {
@@ -156,22 +169,9 @@ export class MeshEditorApp {
   public readonly gaussianSplatUI: GaussianSplatUIService = new GaussianSplatUIService(this as unknown as MeshEditorAppHost);
   public readonly voxelPainterUI: VoxelPainterUIService = new VoxelPainterUIService(this as unknown as MeshEditorAppHost);
   public readonly pathExtrusionUI: PathExtrusionUIService = new PathExtrusionUIService(this as unknown as MeshEditorAppHost);
-  public readonly compressModelUI: CompressModelUIService = new CompressModelUIService(this as unknown as MeshEditorAppHost);
   public readonly miniCadUI: MiniCadUIService = new MiniCadUIService(this as unknown as MeshEditorAppHost);
 
   // Backwards-compatible accessors to service-owned state
-  public get compressLoadedFile(): File | null {
-    return this.compressModelUI.compressLoadedFile;
-  }
-  public set compressLoadedFile(file: File | null) {
-    this.compressModelUI.compressLoadedFile = file;
-  }
-  public get compressLoadedFiles(): File[] {
-    return this.compressModelUI.compressLoadedFiles;
-  }
-  public set compressLoadedFiles(files: File[]) {
-    this.compressModelUI.compressLoadedFiles = files;
-  }
   public get uvControllers() {
     return this.inspectorGui.uvControllers;
   }
@@ -198,12 +198,6 @@ export class MeshEditorApp {
   }
   public get facetParams() {
     return this.inspectorGui.facetParams;
-  }
-  public get textureControllers() {
-    return this.inspectorGui.textureControllers;
-  }
-  public get textureParams() {
-    return this.inspectorGui.textureParams;
   }
   public get isDraggingGuiSlider(): boolean {
     return this.inspectorGui.isDraggingGuiSlider;
@@ -415,6 +409,10 @@ export class MeshEditorApp {
         if (btnRedo) btnRedo.disabled = !canRedo;
         options.events?.onHistoryChanged?.(canUndo, canRedo);
       },
+      onDocumentStateChanged: (sceneName, isDirty) => {
+        this.updateDocumentTitleUI(sceneName, isDirty);
+        options.events?.onDocumentStateChanged?.(sceneName, isDirty);
+      },
       onStatusChanged: (text, isBusy) => {
         this.setStatus(text, isBusy);
         options.events?.onStatusChanged?.(text, isBusy);
@@ -456,6 +454,10 @@ export class MeshEditorApp {
         this.animControllers['frame']?.updateDisplay();
         options.events?.onAnimProgress?.(frame);
       },
+      onViewportRotationChanged: (active) => {
+        this.updatePanelButtonStates();
+        options.events?.onViewportRotationChanged?.(active);
+      },
       onExportModel: async (blob, filename, format) => {
         let handled = false;
         if (this.adapter.saveExportedModel) {
@@ -474,6 +476,14 @@ export class MeshEditorApp {
 
     // Load persisted user settings (grid, gridSize, cameraSpeed, move/rotate snap) before initializing UI
     this.loadSettingsFromStorage();
+
+    if (options.theme) {
+      this.setUITheme(options.theme, { persist: false });
+    }
+
+    if (options.aiConfig) {
+      this.service.aiAgent.setHostConfigOverrides(options.aiConfig, { replace: true });
+    }
 
     this.initGUI();
     this.initToolbarAndDialogs();
@@ -505,6 +515,9 @@ export class MeshEditorApp {
     }
 
     this.runInitialLoadingSequence(options.autoLoadUrl);
+
+    // Attach AI Shader Studio project persistence hooks before any auto-load runs
+    (this.getToolByName('shader_studio') as any)?.attachToHost?.(this);
 
     if (options.autoLoadUrl) {
       this.service.loadFromUrl(options.autoLoadUrl);
@@ -741,6 +754,10 @@ export class MeshEditorApp {
       this.openExportDialog();
     });
 
+    // Inline Editable Document / Scene Name in Top Toolbar
+    this.initDocumentTitleControl();
+    this.updateDocumentTitleUI();
+
     // Actions Menu
     document.getElementById('btnFocus')?.addEventListener('click', () => {
       this.closeAllDropdowns();
@@ -760,6 +777,11 @@ export class MeshEditorApp {
       this.closeAllDropdowns();
       if (this.isAIGenerating) return;
       this.service.mergeSelectedMeshes();
+    });
+    this.getElement('btnOptimizeModelAction')?.addEventListener('click', () => {
+      this.closeAllDropdowns();
+      if (this.isAIGenerating) return;
+      this.openOptimizeActionDialog();
     });
     document.getElementById('btnGroup')?.addEventListener('click', () => {
       this.closeAllDropdowns();
@@ -814,6 +836,13 @@ export class MeshEditorApp {
       this.syncSettingsUI();
       this.updatePanelButtonStates();
       this.showToast(`Ground grid ${newGridState ? 'enabled' : 'disabled'}`, 'info');
+    });
+    this.getElement('btnViewportRotation')?.addEventListener('click', () => {
+      this.closeAllDropdowns();
+      const nextActive = !this.service.isViewportRotationActive();
+      (this.service.camera as any).useAutoRotationBehavior = nextActive;
+      this.updatePanelButtonStates();
+      this.showToast(`Auto-rotate camera ${nextActive ? 'enabled' : 'disabled'}`, 'info');
     });
     this.getElement('btnCaptureScreenshot')?.addEventListener('click', () => {
       this.closeAllDropdowns();
@@ -915,6 +944,8 @@ export class MeshEditorApp {
           Boolean(document.querySelector('.dropdown-wrapper.open'));
         const exportModal = this.getElement('exportModal');
         const hadExportModal = Boolean(exportModal?.classList.contains('active'));
+        const optimizeActionModal = this.getElement('optimizeActionModal');
+        const hadOptimizeActionModal = Boolean(optimizeActionModal?.classList.contains('active'));
         const screenshotModal = this.getElement<HTMLDialogElement>('screenshotModal');
         const hadScreenshotModal = Boolean(
           screenshotModal && (screenshotModal.open || screenshotModal.hasAttribute('open'))
@@ -932,6 +963,7 @@ export class MeshEditorApp {
 
         this.closeAllDropdowns();
         this.closeExportDialog();
+        this.closeOptimizeActionDialog();
         this.closeScreenshotDialog();
         this.hidePromptHelp();
         if (hadHelpModal) {
@@ -952,6 +984,7 @@ export class MeshEditorApp {
         if (
           hadOpenDropdown ||
           hadExportModal ||
+          hadOptimizeActionModal ||
           hadScreenshotModal ||
           hadPromptHelp ||
           hadHelpModal ||
@@ -982,7 +1015,6 @@ export class MeshEditorApp {
     this.initVoxelPainterUI();
     this.initEmbeddedTexturesUI();
     this.initPathExtrusionUI();
-    this.initCompressModelUI();
     this.initSculptUI();
     this.initCSGBevelUI();
     this.initUVUnwrapUI();
@@ -1275,6 +1307,62 @@ export class MeshEditorApp {
   }
 
   /**
+   * Applies UI background and/or accent theme colors (GUI only; 3D canvas is unaffected).
+   */
+  public setUITheme(theme: MeshEditorUITheme, options: { persist?: boolean } = {}): void {
+    this.settingsUI.setUITheme(theme, options);
+  }
+
+  /**
+   * Returns the active UI theme colors.
+   */
+  public getUITheme(): Required<MeshEditorUITheme> {
+    return this.settingsUI.getUITheme();
+  }
+
+  /**
+   * Resets UI theme colors back to defaults (removing inline CSS variable overrides).
+   */
+  public resetUITheme(options: { persist?: boolean } = {}): void {
+    this.settingsUI.resetUITheme(options);
+  }
+
+  /**
+   * Applies host-enforced AI configuration overrides.
+   * Any field supplied here always takes precedence over localStorage and Settings resets.
+   */
+  public setAIConfig(
+    config: Partial<AIAgentEndpointConfig>,
+    options: { replace?: boolean } = {}
+  ): AIAgentEndpointConfig {
+    const next = this.service.aiAgent.setHostConfigOverrides(config, options);
+    this.settingsUI.syncAISettingsControlsUI?.();
+    this.refreshAIEndpointBadge();
+    this.renderAISkills();
+    this.renderAIToolSet();
+    return next;
+  }
+
+  /**
+   * Returns the active AI Agent configuration (including any host overrides).
+   */
+  public getAIConfig(): AIAgentEndpointConfig {
+    return this.service.aiAgent.getConfig();
+  }
+
+  /**
+   * Clears host-enforced AI configuration overrides and restores persisted/default settings.
+   */
+  public clearAIConfigOverrides(): AIAgentEndpointConfig {
+    const next = this.service.aiAgent.clearHostConfigOverrides();
+    this.settingsUI.syncAISettingsControlsUI?.();
+    this.refreshAIEndpointBadge();
+    this.renderAISkills();
+    this.renderAIToolSet();
+    return next;
+  }
+
+  /**
    * Synchronizes all Settings dialog form controls with the current service parameters.
    */
   public syncSettingsUI(): void {
@@ -1414,11 +1502,123 @@ export class MeshEditorApp {
     this.exportAndScreenshot.closeExportDialog();
   }
 
+  public openOptimizeActionDialog(): void {
+    this.exportAndScreenshot.openOptimizeActionDialog();
+  }
+
+  public closeOptimizeActionDialog(): void {
+    this.exportAndScreenshot.closeOptimizeActionDialog();
+  }
+
   /**
    * Saves the full Babylon.js scene and embedded MeshEditor project state as a .babylon file.
    */
   public async saveBabylonScene(): Promise<void> {
     await this.exportAndScreenshot.saveBabylonScene();
+  }
+
+  public initDocumentTitleControl(): void {
+    const displayBtn = this.getElement<HTMLButtonElement>('btnSceneNameDisplay');
+    const inputEl = this.getElement<HTMLInputElement>('sceneNameInput');
+    if (!displayBtn || !inputEl) return;
+
+    let isEditing = false;
+    let cancelled = false;
+
+    const enterEditMode = () => {
+      if (isEditing) return;
+      isEditing = true;
+      cancelled = false;
+      inputEl.value = this.service.getSceneName();
+      displayBtn.style.display = 'none';
+      inputEl.style.display = '';
+      inputEl.focus();
+      inputEl.select();
+    };
+
+    const exitEditMode = (commit: boolean) => {
+      if (!isEditing) return;
+      isEditing = false;
+      if (commit) {
+        const prev = this.service.getSceneName();
+        const next = this.service.setSceneName(inputEl.value);
+        if (next !== prev) {
+          this.showToast(`Scene renamed to "${next}"`, 'info');
+        }
+      }
+      inputEl.style.display = 'none';
+      displayBtn.style.display = '';
+      this.updateDocumentTitleUI();
+      try {
+        this.canvas?.focus();
+      } catch {
+        // Ignore
+      }
+    };
+
+    displayBtn.addEventListener('click', () => {
+      this.closeAllDropdowns();
+      enterEditMode();
+    });
+
+    inputEl.addEventListener('keydown', (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && key === 's') {
+        e.preventDefault();
+        e.stopPropagation();
+        exitEditMode(true);
+        void this.saveBabylonScene();
+        return;
+      }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        e.stopPropagation();
+        exitEditMode(true);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        cancelled = true;
+        exitEditMode(false);
+      }
+    });
+
+    inputEl.addEventListener('blur', () => {
+      if (cancelled) {
+        cancelled = false;
+        return;
+      }
+      exitEditMode(true);
+    });
+  }
+
+  public updateDocumentTitleUI(sceneName?: string, isDirty?: boolean): void {
+    const resolvedName = sceneName ?? this.service.getSceneName();
+    const resolvedDirty = isDirty ?? this.service.isSceneDirty();
+
+    const container = this.getElement<HTMLElement>('toolbarDocTitle');
+    const nameText = this.getElement<HTMLElement>('sceneNameText');
+    const displayBtn = this.getElement<HTMLButtonElement>('btnSceneNameDisplay');
+
+    if (nameText) {
+      nameText.textContent = resolvedName;
+    }
+    if (container) {
+      container.classList.toggle('is-dirty', resolvedDirty);
+    }
+    if (displayBtn) {
+      displayBtn.title = resolvedDirty
+        ? `${resolvedName} (Unsaved changes) — Click to rename scene`
+        : `${resolvedName} — Click to rename scene`;
+    }
+
+    if (
+      typeof document !== 'undefined' &&
+      this.rootContainer &&
+      this.rootContainer.getRootNode() === document &&
+      (this.rootContainer === document.body || this.rootContainer.parentElement === document.body)
+    ) {
+      document.title = `${resolvedDirty ? '• ' : ''}${resolvedName} — Mesh Editor`;
+    }
   }
 
   /* =========================================================================
@@ -1858,6 +2058,10 @@ export class MeshEditorApp {
     this.aiAgentUI.refreshAIEndpointBadge();
   }
 
+  public refreshAITokenUsageUI(): void {
+    this.aiAgentUI.refreshTokenUsageUI();
+  }
+
   public copyToClipboard(text: string, button?: HTMLElement): void {
     this.aiAgentUI.copyToClipboard(text, button);
   }
@@ -1957,17 +2161,6 @@ export class MeshEditorApp {
 
   private renderPathWaysUI(): void {
     this.pathExtrusionUI.renderPathWaysUI();
-  }
-
-  /* =========================================================================
-     COMPRESS MODEL EDITOR TOOL UI
-     ========================================================================= */
-  private initCompressModelUI(): void {
-    this.compressModelUI.initCompressModelUI();
-  }
-
-  public updateCompressModelUI(): void {
-    this.compressModelUI.updateCompressModelUI();
   }
 
   public triggerDownloadBlob(blob: Blob, filename: string): void {

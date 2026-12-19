@@ -615,10 +615,12 @@ export class HelpModalService {
         this.app.openExportDialog();
         break;
       case 'open-compress':
-        this.openToolDialogFromHelp('dialog-compress-model', 'Compress Model');
+        this.closeHelpModal();
+        this.app.openExportDialog();
         break;
       case 'open-texture-optimizer':
-        this.openToolDialogFromHelp('dialog-textures', 'Texture Optimizer');
+        this.closeHelpModal();
+        this.app.openOptimizeActionDialog();
         break;
     }
   }

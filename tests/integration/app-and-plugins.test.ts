@@ -43,7 +43,6 @@ describe('MeshEditorApp, PluginManager & HostAppAdapter Integration Tests', () =
       'dialog-mesh',
       'dialog-material',
       'dialog-anim',
-      'dialog-textures',
     ];
 
     for (const id of expectedDialogs) {
@@ -349,6 +348,69 @@ describe('MeshEditorApp, PluginManager & HostAppAdapter Integration Tests', () =
     expect(exportModal.classList.contains('active')).toBe(true);
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     expect(exportModal.classList.contains('active')).toBe(false);
+  });
+
+  it('supports inline toolbar scene renaming, unsaved indicator dot, and Cmd/Ctrl+S save shortcut', async () => {
+    app = new MeshEditorApp({ container, engine });
+
+    const docTitle = container.querySelector('#toolbarDocTitle') as HTMLElement;
+    const displayBtn = container.querySelector('#btnSceneNameDisplay') as HTMLButtonElement;
+    const nameText = container.querySelector('#sceneNameText') as HTMLElement;
+    const nameInput = container.querySelector('#sceneNameInput') as HTMLInputElement;
+
+    expect(docTitle).not.toBeNull();
+    expect(displayBtn).not.toBeNull();
+    expect(nameText.textContent).toBe('untitled_scene');
+    expect(docTitle.classList.contains('is-dirty')).toBe(false);
+
+    // Single click enters inline edit mode
+    displayBtn.click();
+    expect(nameInput.style.display).not.toBe('none');
+    expect(displayBtn.style.display).toBe('none');
+
+    // Commit sanitized name with Enter
+    nameInput.value = 'space:station/v2';
+    nameInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    expect(nameInput.style.display).toBe('none');
+    expect(displayBtn.style.display).toBe('');
+    expect(app.service.getSceneName()).toBe('spacestationv2');
+    expect(app.service.exportParams.filename).toBe('spacestationv2');
+    expect(nameText.textContent).toBe('spacestationv2');
+
+    // Escape cancels edit without mutating the scene name
+    displayBtn.click();
+    nameInput.value = 'should_not_apply';
+    nameInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(app.service.getSceneName()).toBe('spacestationv2');
+    expect(nameText.textContent).toBe('spacestationv2');
+
+    // Unsaved indicator tracks undoable edits and undo back to clean state
+    app.service.recordAction({ name: 'Test edit', undo: () => {}, redo: () => {} });
+    expect(app.service.isSceneDirty()).toBe(true);
+    expect(docTitle.classList.contains('is-dirty')).toBe(true);
+
+    app.service.undo();
+    expect(app.service.isSceneDirty()).toBe(false);
+    expect(docTitle.classList.contains('is-dirty')).toBe(false);
+
+    app.service.redo();
+    expect(app.service.isSceneDirty()).toBe(true);
+    expect(docTitle.classList.contains('is-dirty')).toBe(true);
+
+    // Cmd/Ctrl+S triggers saveBabylonScene with the global scene name
+    const exportSpy = vi.spyOn(app.service, 'exportCurrentModel').mockResolvedValue(undefined as any);
+    const saveEvent = new KeyboardEvent('keydown', { key: 's', metaKey: true, bubbles: true, cancelable: true });
+    window.dispatchEvent(saveEvent);
+    expect(saveEvent.defaultPrevented).toBe(true);
+    expect(exportSpy).toHaveBeenCalledWith({
+      filename: 'spacestationv2',
+      format: 'babylon',
+      selectedOnly: false,
+    });
+
+    // Marking document clean clears the unsaved indicator
+    app.service.markDocumentClean();
+    expect(docTitle.classList.contains('is-dirty')).toBe(false);
   });
 
   it('manages stackpanel sidebar mode, accordion minimizing, and active-focus state cleanly', () => {
@@ -833,11 +895,11 @@ describe('MeshEditorApp, PluginManager & HostAppAdapter Integration Tests', () =
     const toolbarChildren = Array.from(container.querySelector('#top-toolbar')!.children);
     expect(toolbarChildren[toolbarChildren.length - 1]).toBe(panelGroup);
 
-    // 2. Verify Scene & Environment only contains Background, Ambient Light, Sun Light
+    // 2. Verify Scene & Environment contains Bg Mode, Background, Gradient Color 2, Ambient Light, Sun Light
     const sceneContainer = container.querySelector('#gui-scene-container') as HTMLElement | null;
     expect(sceneContainer).not.toBeNull();
     const sceneLabels = Array.from(sceneContainer!.querySelectorAll('.property-name')).map((el) => el.textContent?.trim());
-    expect(sceneLabels).toEqual(['Background', 'Ambient Light', 'Sun Light']);
+    expect(sceneLabels).toEqual(['Bg Mode', 'Background', 'Gradient Color 2', 'Ambient Light', 'Sun Light']);
 
     // 3. Open and close Settings dialog
     const settingsModal = container.querySelector('#settingsModal') as HTMLDialogElement | null;
@@ -958,11 +1020,11 @@ describe('MeshEditorApp, PluginManager & HostAppAdapter Integration Tests', () =
     expect(panelAI.hidden).toBe(false);
     expect(panelEditing.hidden).toBe(true);
 
-    // Modify AI Endpoint, API Key, Model, Polygon bounds, and Neural 3D provider
+    // Modify AI Endpoint, API Key, Model, Polygon budget, and Neural 3D provider
     const endpointInput = container.querySelector('#aiEndpointUrlInput') as HTMLInputElement;
     const apiKeyInput = container.querySelector('#aiApiKeyInput') as HTMLInputElement;
     const modelSelect = container.querySelector('#aiModelSelect') as HTMLSelectElement;
-    const minPolyInput = container.querySelector('#aiMinPolyInput') as HTMLInputElement;
+    const maxPolyInput = container.querySelector('#aiMaxPolyInput') as HTMLInputElement;
     const trellisCheck = container.querySelector('#aiNeuralEnabled_trellis') as HTMLInputElement;
 
     endpointInput.value = 'https://custom-llm.example.com/v1';
@@ -974,8 +1036,8 @@ describe('MeshEditorApp, PluginManager & HostAppAdapter Integration Tests', () =
     modelSelect.value = 'gpt-4o';
     modelSelect.dispatchEvent(new Event('change', { bubbles: true }));
 
-    minPolyInput.value = '500';
-    minPolyInput.dispatchEvent(new Event('input', { bubbles: true }));
+    maxPolyInput.value = '50000';
+    maxPolyInput.dispatchEvent(new Event('input', { bubbles: true }));
 
     trellisCheck.checked = true;
     trellisCheck.dispatchEvent(new Event('change', { bubbles: true }));
@@ -984,7 +1046,7 @@ describe('MeshEditorApp, PluginManager & HostAppAdapter Integration Tests', () =
     expect(storedAI.baseUrl).toBe('https://custom-llm.example.com/v1');
     expect(storedAI.apiKey).toBe('sk-test-12345');
     expect(storedAI.model).toBe('gpt-4o');
-    expect(storedAI.minPolygons).toBe(500);
+    expect(storedAI.maxPolygons).toBe(50000);
     expect(storedAI.neural3DProviders?.trellis?.enabled).toBe(true);
 
     // Re-instantiate MeshEditorApp and verify AI settings restore from localStorage
@@ -1004,14 +1066,14 @@ describe('MeshEditorApp, PluginManager & HostAppAdapter Integration Tests', () =
     );
     expect((container.querySelector('#aiApiKeyInput') as HTMLInputElement).value).toBe('sk-test-12345');
     expect((container.querySelector('#aiModelSelect') as HTMLSelectElement).value).toBe('gpt-4o');
-    expect((container.querySelector('#aiMinPolyInput') as HTMLInputElement).value).toBe('500');
+    expect((container.querySelector('#aiMaxPolyInput') as HTMLInputElement).value).toBe('50000');
     expect((container.querySelector('#aiNeuralEnabled_trellis') as HTMLInputElement).checked).toBe(true);
 
     // Reset Defaults while on AI tab restores AI defaults without wiping Editing settings
     (container.querySelector('#btnResetSettings') as HTMLButtonElement).click();
     expect(app.service.aiAgent.getConfig().baseUrl).toBe(DEFAULT_AI_AGENT_CONFIG.baseUrl);
     expect(app.service.aiAgent.getConfig().apiKey).toBe(DEFAULT_AI_AGENT_CONFIG.apiKey);
-    expect(app.service.aiAgent.getConfig().minPolygons).toBe(DEFAULT_AI_AGENT_CONFIG.minPolygons);
+    expect(app.service.aiAgent.getConfig().maxPolygons).toBe(DEFAULT_AI_AGENT_CONFIG.maxPolygons);
     expect(app.service.aiAgent.getEnabledNeural3DProviders()).toEqual([]);
 
     const footerFeedback = container.querySelector('#settingsFooterFeedback') as HTMLElement;
@@ -1765,5 +1827,281 @@ describe('MeshEditorApp, PluginManager & HostAppAdapter Integration Tests', () =
     expect(app.service.gridMaterial.mainColor.toHexString().toLowerCase()).toBe('#3299fd');
     expect((container.querySelector('#settingGridFillTransparentBadge') as HTMLElement).hidden).toBe(false);
     expect(JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY) || '{}')).toEqual(DEFAULT_MESH_EDITOR_SETTINGS);
+  });
+
+  it('configures UI background and accent theme colors in Settings and via <mesh-editor> without affecting the 3D canvas', () => {
+    app = new MeshEditorApp({
+      container,
+      engine,
+    });
+
+    const initialClearColor = app.service.scene.clearColor.toHexString();
+    const bgInput = container.querySelector('#settingUIBackgroundColor') as HTMLInputElement;
+    const bgHex = container.querySelector('#settingUIBackgroundColorHex') as HTMLElement;
+    const textInput = container.querySelector('#settingUITextColor') as HTMLInputElement;
+    const textHex = container.querySelector('#settingUITextColorHex') as HTMLElement;
+    const accentInput = container.querySelector('#settingUIAccentColor') as HTMLInputElement;
+    const accentHex = container.querySelector('#settingUIAccentColorHex') as HTMLElement;
+    const accentTextInput = container.querySelector('#settingUIAccentTextColor') as HTMLInputElement;
+    const accentTextHex = container.querySelector('#settingUIAccentTextColorHex') as HTMLElement;
+
+    expect(bgInput.value.toLowerCase()).toBe('#0b0e14');
+    expect(textInput.value.toLowerCase()).toBe('#f0f6fc');
+    expect(accentInput.value.toLowerCase()).toBe('#2f81f7');
+    expect(accentTextHex.textContent).toBe('AUTO');
+    // Default theme does not stamp inline overrides so host CSS custom properties work out of the box
+    expect(app.rootContainer.style.getPropertyValue('--bg-primary')).toBe('');
+    expect(app.rootContainer.style.getPropertyValue('--text-primary')).toBe('');
+    expect(app.rootContainer.style.getPropertyValue('--accent-color')).toBe('');
+    expect(app.rootContainer.style.getPropertyValue('--accent-text')).toBe('');
+
+    // Change UI theme colors (including light background + dark text + custom accent text) via Settings inputs
+    bgInput.value = '#e5e7eb';
+    bgInput.dispatchEvent(new Event('input', { bubbles: true }));
+    textInput.value = '#111827';
+    textInput.dispatchEvent(new Event('input', { bubbles: true }));
+    accentInput.value = '#a855f7';
+    accentInput.dispatchEvent(new Event('input', { bubbles: true }));
+    accentTextInput.value = '#6b21a8';
+    accentTextInput.dispatchEvent(new Event('input', { bubbles: true }));
+
+    expect(app.rootContainer.style.getPropertyValue('--bg-primary')).toBe('#e5e7eb');
+    expect(app.rootContainer.style.getPropertyValue('--text-primary')).toBe('#111827');
+    expect(app.rootContainer.style.getPropertyValue('--accent-color')).toBe('#a855f7');
+    expect(app.rootContainer.style.getPropertyValue('--accent-text')).toBe('#6b21a8');
+    expect(app.rootContainer.style.getPropertyValue('color-scheme')).toBe('light');
+    expect(bgHex.textContent).toBe('#E5E7EB');
+    expect(textHex.textContent).toBe('#111827');
+    expect(accentHex.textContent).toBe('#A855F7');
+    expect(accentTextHex.textContent).toBe('#6B21A8');
+    // 3D canvas clearColor remains untouched
+    expect(app.service.scene.clearColor.toHexString()).toBe(initialClearColor);
+
+    // Persisted in localStorage
+    const stored = JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY) || '{}');
+    expect(stored.uiBackgroundColor).toBe('#e5e7eb');
+    expect(stored.uiTextColor).toBe('#111827');
+    expect(stored.uiAccentColor).toBe('#a855f7');
+    expect(stored.uiAccentTextColor).toBe('#6b21a8');
+
+    // Web Component host attributes override localStorage without overwriting it
+    registerMeshEditorElement();
+    const wc = document.createElement('mesh-editor') as MeshEditorElement;
+    wc.customEngine = new NullEngine();
+    wc.setAttribute('theme-bg', '#121820');
+    wc.setAttribute('theme-text', '#f8fafc');
+    wc.setAttribute('theme-accent', '#10b981');
+    wc.setAttribute('theme-accent-text', '#34d399');
+    document.body.appendChild(wc);
+
+    try {
+      expect(wc.getTheme()).toEqual({
+        background: '#121820',
+        text: '#f8fafc',
+        accent: '#10b981',
+        accentText: '#34d399',
+      });
+      expect(wc.app?.rootContainer.style.getPropertyValue('--bg-primary')).toBe('#121820');
+      expect(wc.app?.rootContainer.style.getPropertyValue('--text-primary')).toBe('#f8fafc');
+      expect(wc.app?.rootContainer.style.getPropertyValue('--accent-color')).toBe('#10b981');
+      expect(wc.app?.rootContainer.style.getPropertyValue('--accent-text')).toBe('#34d399');
+
+      // Dynamic attribute and JS API updates
+      wc.setAttribute('theme-text', '#0f172a');
+      expect(wc.getTheme()?.text).toBe('#0f172a');
+      wc.setAttribute('theme-accent', '#f97316');
+      expect(wc.getTheme()?.accent).toBe('#f97316');
+      wc.setAttribute('theme-accent-text', '#c2410c');
+      expect(wc.getTheme()?.accentText).toBe('#c2410c');
+      wc.setTheme({ background: '#f3f4f6', text: '#1f2937', accent: '#ec4899', accentText: '#be185d' });
+      expect(wc.getTheme()).toEqual({
+        background: '#f3f4f6',
+        text: '#1f2937',
+        accent: '#ec4899',
+        accentText: '#be185d',
+      });
+
+      // localStorage still holds the user's standalone preference
+      const storedAfterWc = JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY) || '{}');
+      expect(storedAfterWc.uiBackgroundColor).toBe('#e5e7eb');
+      expect(storedAfterWc.uiTextColor).toBe('#111827');
+      expect(storedAfterWc.uiAccentColor).toBe('#a855f7');
+      expect(storedAfterWc.uiAccentTextColor).toBe('#6b21a8');
+
+      // Reset removes inline overrides
+      wc.resetTheme();
+      expect(wc.app?.rootContainer.style.getPropertyValue('--bg-primary')).toBe('');
+      expect(wc.app?.rootContainer.style.getPropertyValue('--text-primary')).toBe('');
+      expect(wc.app?.rootContainer.style.getPropertyValue('--accent-color')).toBe('');
+      expect(wc.app?.rootContainer.style.getPropertyValue('--accent-text')).toBe('');
+    } finally {
+      wc.remove();
+    }
+
+    // Reset Defaults in Settings restores defaults and removes inline CSS overrides
+    const btnReset = container.querySelector('#btnResetSettings') as HTMLButtonElement;
+    btnReset.click();
+    expect(app.getUITheme().background).toBe('#0b0e14');
+    expect(app.getUITheme().text).toBe('#f0f6fc');
+    expect(app.getUITheme().accent).toBe('#2f81f7');
+    expect(accentTextHex.textContent).toBe('AUTO');
+    expect(app.rootContainer.style.getPropertyValue('--bg-primary')).toBe('');
+    expect(app.rootContainer.style.getPropertyValue('--text-primary')).toBe('');
+    expect(app.rootContainer.style.getPropertyValue('--accent-color')).toBe('');
+    expect(app.rootContainer.style.getPropertyValue('--accent-text')).toBe('');
+    expect(app.rootContainer.style.getPropertyValue('color-scheme')).toBe('');
+  });
+
+  it('configures default scene background color and linear/radial gradients in Settings and <mesh-editor>', () => {
+    app = new MeshEditorApp({
+      container,
+      engine,
+    });
+
+    const modeSelect = container.querySelector('#settingSceneBgMode') as HTMLSelectElement;
+    const primaryInput = container.querySelector('#settingSceneBgColor') as HTMLInputElement;
+    const secondaryInput = container.querySelector('#settingSceneBgColorSecondary') as HTMLInputElement;
+    const solidBadge = container.querySelector('#settingSceneBgSolidBadge') as HTMLElement;
+
+    expect(modeSelect.value).toBe('solid');
+    expect(primaryInput.value.toLowerCase()).toBe('#141820');
+    expect(secondaryInput.value.toLowerCase()).toBe('#263248');
+    expect(solidBadge.hidden).toBe(false);
+    expect(app.service.backgroundGradientLayer).toBeNull();
+
+    // Switch to linear gradient and update colors via Settings
+    modeSelect.value = 'linear';
+    modeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    primaryInput.value = '#1a1f2e';
+    primaryInput.dispatchEvent(new Event('input', { bubbles: true }));
+    secondaryInput.value = '#3a4a6b';
+    secondaryInput.dispatchEvent(new Event('input', { bubbles: true }));
+
+    expect(solidBadge.hidden).toBe(true);
+    expect(app.service.sceneParams.sceneBackgroundMode).toBe('linear');
+    expect(app.service.sceneParams.clearColor).toBe('#1a1f2e');
+    expect(app.service.sceneParams.clearColorSecondary).toBe('#3a4a6b');
+    expect(app.service.backgroundGradientLayer).not.toBeNull();
+    expect(app.service.backgroundGradientTexture).not.toBeNull();
+
+    // Switch to radial studio vignette
+    modeSelect.value = 'radial';
+    modeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(app.service.sceneParams.sceneBackgroundMode).toBe('radial');
+    expect(app.service.backgroundGradientLayer).not.toBeNull();
+    expect(app.service.backgroundGradientTexture?.getSize().width).toBe(128);
+
+    // Persisted in localStorage
+    const stored = JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY) || '{}');
+    expect(stored.sceneBackgroundMode).toBe('radial');
+    expect(stored.clearColor).toBe('#1a1f2e');
+    expect(stored.clearColorSecondary).toBe('#3a4a6b');
+
+    // Web Component attributes configure scene background gradient cleanly
+    registerMeshEditorElement();
+    const wc = document.createElement('mesh-editor') as MeshEditorElement;
+    wc.customEngine = new NullEngine();
+    wc.setAttribute('scene-bg-mode', 'linear');
+    wc.setAttribute('clear-color', '#202634');
+    wc.setAttribute('clear-color-secondary', '#0b0e14');
+    document.body.appendChild(wc);
+
+    try {
+      expect(wc.service?.sceneParams.sceneBackgroundMode).toBe('linear');
+      expect(wc.service?.sceneParams.clearColor).toBe('#202634');
+      expect(wc.service?.sceneParams.clearColorSecondary).toBe('#0b0e14');
+      expect(wc.service?.backgroundGradientLayer).not.toBeNull();
+
+      wc.setAttribute('scene-bg-mode', 'solid');
+      expect(wc.service?.backgroundGradientLayer).toBeNull();
+    } finally {
+      wc.remove();
+    }
+
+    // Reset Defaults restores solid #141820 and disposes gradient layer
+    const btnReset = container.querySelector('#btnResetSettings') as HTMLButtonElement;
+    btnReset.click();
+    expect(app.service.sceneParams.sceneBackgroundMode).toBe('solid');
+    expect(app.service.sceneParams.clearColor).toBe('#141820');
+    expect(app.service.sceneParams.clearColorSecondary).toBe('#263248');
+    expect(app.service.backgroundGradientLayer).toBeNull();
+    expect(solidBadge.hidden).toBe(false);
+  });
+
+  it('enforces host AI config passed to <mesh-editor> over localStorage, user edits, and resets', () => {
+    // Pre-populate localStorage with a user-saved AI config
+    localStorage.setItem(
+      'mesheditor_ai_agent_config',
+      JSON.stringify({
+        protocol: 'openai',
+        baseUrl: 'https://user-saved.example.com/v1',
+        apiKey: 'user-saved-key',
+        model: 'user-saved-model',
+        maxIterations: 4,
+      })
+    );
+
+    registerMeshEditorElement();
+    const wc = document.createElement('mesh-editor') as MeshEditorElement;
+    wc.customEngine = new NullEngine();
+    // Pass host AI config via property before mounting (as well as attribute)
+    wc.setAttribute('ai-protocol', 'openai');
+    wc.aiConfig = {
+      baseUrl: 'https://host-proxy.internal/v1',
+      apiKey: 'host-secret-key',
+      model: 'host-managed-model',
+    };
+    document.body.appendChild(wc);
+
+    try {
+      const cfg = wc.getAIConfig()!;
+      expect(cfg.baseUrl).toBe('https://host-proxy.internal/v1');
+      expect(cfg.apiKey).toBe('host-secret-key');
+      expect(cfg.model).toBe('host-managed-model');
+      // Non-overridden setting still comes from localStorage
+      expect(cfg.maxIterations).toBe(4);
+
+      // Settings DOM reflects host-enforced values
+      const endpointInput = wc.querySelector('#aiEndpointUrlInput') as HTMLInputElement;
+      const apiKeyInput = wc.querySelector('#aiApiKeyInput') as HTMLInputElement;
+      expect(endpointInput.value).toBe('https://host-proxy.internal/v1');
+      expect(apiKeyInput.value).toBe('host-secret-key');
+
+      // Attempting to overwrite overridden values via saveConfig or UI keeps host values pinned,
+      // while non-overridden fields (e.g. maxIterations) can still be updated
+      wc.service!.aiAgent.saveConfig({
+        baseUrl: 'https://attempted-override.example.com/v1',
+        model: 'attempted-model',
+        maxIterations: 9,
+      });
+      const afterSave = wc.getAIConfig()!;
+      expect(afterSave.baseUrl).toBe('https://host-proxy.internal/v1');
+      expect(afterSave.model).toBe('host-managed-model');
+      expect(afterSave.maxIterations).toBe(9);
+
+      // Host secret is NOT leaked into localStorage
+      const persisted = JSON.parse(localStorage.getItem('mesheditor_ai_agent_config') || '{}');
+      expect(persisted.apiKey).toBe('user-saved-key');
+      expect(persisted.baseUrl).toBe('https://user-saved.example.com/v1');
+      expect(persisted.maxIterations).toBe(9);
+
+      // Resetting AI settings to defaults STILL preserves host-enforced values
+      wc.app!.settingsUI.switchSettingsTab('ai');
+      wc.app!.settingsUI.resetSettingsToDefaults();
+      const afterReset = wc.getAIConfig()!;
+      expect(afterReset.baseUrl).toBe('https://host-proxy.internal/v1');
+      expect(afterReset.apiKey).toBe('host-secret-key');
+      expect(afterReset.model).toBe('host-managed-model');
+
+      // Updating host AI config dynamically via setAIConfig / ai-config attribute takes effect immediately
+      wc.setAIConfig({ model: 'host-model-v2' });
+      expect(wc.getAIConfig()?.model).toBe('host-model-v2');
+
+      // Clearing overrides restores persisted/default settings
+      wc.clearAIConfigOverrides();
+      expect(wc.getAIConfig()?.baseUrl).not.toBe('https://host-proxy.internal/v1');
+    } finally {
+      wc.remove();
+    }
   });
 });

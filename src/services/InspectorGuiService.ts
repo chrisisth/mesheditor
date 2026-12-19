@@ -8,7 +8,6 @@ export class InspectorGuiService {
   public guiMesh!: dat.GUI;
   public guiMaterial!: dat.GUI;
   public guiAnim!: dat.GUI;
-  public guiTextures!: dat.GUI;
   public guiCreate!: dat.GUI;
   public guiCSG!: dat.GUI;
   public guiFacet!: dat.GUI;
@@ -17,7 +16,6 @@ export class InspectorGuiService {
   public meshControllers: { [key: string]: dat.GUIController } = {};
   public materialControllers: { [key: string]: dat.GUIController } = {};
   public isDraggingGuiSlider: boolean = false;
-  public textureControllers: { [key: string]: dat.GUIController } = {};
   public csgControllers: { [key: string]: dat.GUIController } = {};
   public animControllers: { [key: string]: dat.GUIController } = {};
   public createControllers: { [key: string]: dat.GUIController } = {};
@@ -180,15 +178,6 @@ export class InspectorGuiService {
     frame: 0,
   };
 
-  public textureParams = {
-    detectedCount: 0,
-    status: 'Ready',
-    quality: 85,
-    maxResolution: '1024',
-    optimizeAll: () =>
-      this.app.service.optimizeAllTexturesToWebP(this.textureParams.quality / 100, parseInt(this.textureParams.maxResolution, 10)),
-  };
-
   constructor(private readonly app: MeshEditorAppHost) {}
 
   public dispose(): void {
@@ -215,7 +204,6 @@ export class InspectorGuiService {
     destroyDatGui(this.guiMesh);
     destroyDatGui(this.guiMaterial);
     destroyDatGui(this.guiAnim);
-    destroyDatGui(this.guiTextures);
     destroyDatGui(this.guiCreate);
     destroyDatGui(this.guiCSG);
     destroyDatGui(this.guiFacet);
@@ -227,13 +215,42 @@ export class InspectorGuiService {
     this.guiScene = new dat.GUI({ autoPlace: false, width: 280 });
     containerScene?.appendChild(this.guiScene.domElement);
 
+    let lastSceneBgMode = this.app.service.sceneParams.sceneBackgroundMode;
+    this.sceneControllers['sceneBackgroundMode'] = this.guiScene
+      .add(this.app.service.sceneParams, 'sceneBackgroundMode', {
+        Solid: 'solid',
+        'Linear Gradient': 'linear',
+        'Radial Vignette': 'radial',
+      })
+      .name('Bg Mode')
+      .onChange((v: 'solid' | 'linear' | 'radial') => {
+        const prev = lastSceneBgMode;
+        lastSceneBgMode = v;
+        this.app.service.setSceneBackgroundMode(v);
+        if (prev !== v) {
+          this.app.service.recordAction({
+            name: 'Change Background Mode',
+            undo: () => {
+              lastSceneBgMode = prev;
+              this.app.service.setSceneBackgroundMode(prev);
+              this.sceneControllers['sceneBackgroundMode']?.updateDisplay();
+            },
+            redo: () => {
+              lastSceneBgMode = v;
+              this.app.service.setSceneBackgroundMode(v);
+              this.sceneControllers['sceneBackgroundMode']?.updateDisplay();
+            },
+          });
+        }
+      });
+
     let pendingClearColor: string | null = null;
     this.sceneControllers['clearColor'] = this.guiScene
       .addColor(this.app.service.sceneParams, 'clearColor')
       .name('Background')
       .onChange((v: string) => {
         if (pendingClearColor === null) {
-          pendingClearColor = this.app.service.scene.clearColor.toHexString().slice(0, 7);
+          pendingClearColor = this.app.service.sceneParams.clearColor;
         }
         this.isDraggingGuiSlider = true;
         this.app.service.setClearColor(v);
@@ -245,8 +262,44 @@ export class InspectorGuiService {
         if (prev && prev.toLowerCase() !== v.toLowerCase()) {
           this.app.service.recordAction({
             name: 'Change Background Color',
-            undo: () => this.app.service.setClearColor(prev),
-            redo: () => this.app.service.setClearColor(v),
+            undo: () => {
+              this.app.service.setClearColor(prev);
+              this.sceneControllers['clearColor']?.updateDisplay();
+            },
+            redo: () => {
+              this.app.service.setClearColor(v);
+              this.sceneControllers['clearColor']?.updateDisplay();
+            },
+          });
+        }
+      });
+
+    let pendingClearColorSecondary: string | null = null;
+    this.sceneControllers['clearColorSecondary'] = this.guiScene
+      .addColor(this.app.service.sceneParams, 'clearColorSecondary')
+      .name('Gradient Color 2')
+      .onChange((v: string) => {
+        if (pendingClearColorSecondary === null) {
+          pendingClearColorSecondary = this.app.service.sceneParams.clearColorSecondary;
+        }
+        this.isDraggingGuiSlider = true;
+        this.app.service.setClearColorSecondary(v);
+      })
+      .onFinishChange((v: string) => {
+        this.isDraggingGuiSlider = false;
+        const prev = pendingClearColorSecondary;
+        pendingClearColorSecondary = null;
+        if (prev && prev.toLowerCase() !== v.toLowerCase()) {
+          this.app.service.recordAction({
+            name: 'Change Secondary Background Color',
+            undo: () => {
+              this.app.service.setClearColorSecondary(prev);
+              this.sceneControllers['clearColorSecondary']?.updateDisplay();
+            },
+            redo: () => {
+              this.app.service.setClearColorSecondary(v);
+              this.sceneControllers['clearColorSecondary']?.updateDisplay();
+            },
           });
         }
       });
@@ -982,16 +1035,7 @@ export class InspectorGuiService {
     this.guiFacet.add(this.facetParams, 'deleteFacet').name('Delete Face');
     this.guiFacet.add(this.facetParams, 'flipNormal').name('Invert Normal');
 
-    // 7. WebP Textures GUI
-    const containerTex = document.getElementById('gui-textures-container') || document.getElementById('gui-container-textures');
-    this.guiTextures = new dat.GUI({ autoPlace: false, width: 280 });
-    containerTex?.appendChild(this.guiTextures.domElement);
-    this.textureControllers['status'] = this.guiTextures.add(this.textureParams, 'status').name('Status').listen();
-    this.guiTextures.add(this.textureParams, 'quality', 10, 100, 5).name('WebP Quality %');
-    this.guiTextures.add(this.textureParams, 'maxResolution', ['Original', '2048', '1024', '512', '256']).name('Max Res');
-    this.guiTextures.add(this.textureParams, 'optimizeAll').name('Optimize All Textures');
-
-    // 8. Animations GUI (Babylon Sandbox Style)
+    // 7. Animations GUI (Babylon Sandbox Style)
     const containerAnim = document.getElementById('gui-anim-container') || document.getElementById('gui-container-anim');
     this.guiAnim = new dat.GUI({ autoPlace: false, width: 420 });
     containerAnim?.appendChild(this.guiAnim.domElement);
@@ -1306,7 +1350,6 @@ export class InspectorGuiService {
     this.updateUVGUI();
     this.app.renderActiveMaterialTextures();
     this.app.renderEmbeddedTextures();
-    this.app.updateCompressModelUI();
   }
 
   public updateUVGUI(): void {

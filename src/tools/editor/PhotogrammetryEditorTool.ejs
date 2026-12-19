@@ -1,0 +1,227 @@
+<div id="dialog-photogrammetry" class="floating-dialog" style="top: 86px; left: 348px; width: 400px; display: none">
+  <div class="dialog-header">
+    <span class="dialog-title"><i class="app-icon" data-lucide="camera"></i> Photogrammetry (Multi-View)</span>
+    <div class="dialog-actions">
+      <button class="dialog-btn btn-help" title="Help & Tool Guide" aria-label="Help"><i class="app-icon" data-lucide="help-circle"></i></button>
+      <button class="dialog-btn btn-min" title="Minimize"><i class="app-icon" data-lucide="minus"></i></button>
+      <button class="dialog-btn btn-close" title="Close"><i class="app-icon" data-lucide="x"></i></button>
+    </div>
+  </div>
+  <div class="dialog-body photogrammetry-body">
+    <!-- External Neural 3D Generator status / local fallback warning -->
+    <div id="photogrammetryModeBanner" class="photogrammetry-banner photogrammetry-banner-warn">
+      <div class="photogrammetry-banner-text" id="photogrammetryModeBannerText">
+        No external Neural 3D Generator configured. Using local SDF Silhouette Reconstruction fallback.
+      </div>
+      <button id="btnPhotogrammetryOpenSettings" class="tool-btn photogrammetry-banner-btn" type="button" title="Configure TRELLIS 2 or Hunyuan3D in AI Agent Settings">
+        Settings
+      </button>
+    </div>
+
+    <!-- Step 1: Upload batch of images -->
+    <div class="tool-control-group">
+      <div class="tool-row" style="margin-bottom: 6px;">
+        <span class="tool-label">1. Upload Multi-View Images (Min. 4)</span>
+        <button id="btnPhotogrammetryClear" class="tool-btn photogrammetry-inline-btn" type="button">Clear</button>
+      </div>
+      <div id="photogrammetryDropzone" class="photogrammetry-dropzone" tabindex="0" role="button" aria-label="Upload multi-view photos">
+        <i class="app-icon" data-lucide="upload-cloud"></i>
+        <span>Drop photos here or click to browse</span>
+        <span class="tool-sublabel">PNG, JPG, WebP — minimum 4 views (Front, Back, Left, Right)</span>
+      </div>
+      <input id="photogrammetryFileInput" type="file" accept="image/*" multiple style="display: none" />
+
+      <!-- 360° Walkaround Video Frame Extractor -->
+      <div class="photogrammetry-video-box">
+        <div class="tool-row" style="margin-bottom: 6px;">
+          <span class="tool-label"><i class="app-icon" data-lucide="video"></i> Or Extract from 360° Video</span>
+        </div>
+        <div class="tool-row">
+          <label class="tool-sublabel" for="photogrammetryVideoFrames">Frames</label>
+          <input id="photogrammetryVideoFrames" class="tool-number" type="number" min="4" max="48" step="1" value="12" style="width: 58px;" title="Number of evenly spaced frames to extract across the 360° video" />
+          <select id="photogrammetryVideoDir" class="tool-select" style="width: 96px;" title="Camera orbit direction around the object">
+            <option value="cw" selected>CW 360°</option>
+            <option value="ccw">CCW 360°</option>
+          </select>
+          <button id="btnPhotogrammetryUploadVideo" class="tool-btn photogrammetry-inline-btn" type="button" title="Upload an MP4/WebM/MOV walkaround video and extract frames at equal intervals">
+            Upload Video...
+          </button>
+        </div>
+        <input id="photogrammetryVideoInput" type="file" accept="video/*" style="display: none" />
+      </div>
+
+      <!-- Spritesheet / TexturePacker Atlas Slicer (Game Dev) -->
+      <div class="photogrammetry-video-box">
+        <div class="tool-row" style="margin-bottom: 6px;">
+          <span class="tool-label"><i class="app-icon" data-lucide="grid"></i> Or Slice Spritesheet (Game Dev)</span>
+        </div>
+        <div class="tool-row" style="margin-bottom: 6px;">
+          <label class="tool-sublabel" for="photogrammetrySpriteMode">Slice Mode</label>
+          <select id="photogrammetrySpriteMode" class="tool-select" style="width: 210px;">
+            <option value="grid" selected>Uniform Grid (Cell Size)</option>
+            <option value="texturepacker">TexturePacker JSON (Hash)</option>
+          </select>
+        </div>
+
+        <!-- Grid cell size inputs -->
+        <div id="photogrammetrySpriteGridRow" class="tool-row" style="margin-bottom: 6px;">
+          <label class="tool-sublabel" for="photogrammetrySpriteCellW">Cell W</label>
+          <input id="photogrammetrySpriteCellW" class="tool-number" type="number" min="4" max="2048" step="1" value="64" style="width: 68px;" title="Sprite cell width in pixels" />
+          <label class="tool-sublabel" for="photogrammetrySpriteCellH">Cell H</label>
+          <input id="photogrammetrySpriteCellH" class="tool-number" type="number" min="4" max="2048" step="1" value="64" style="width: 68px;" title="Sprite cell height in pixels" />
+        </div>
+
+        <!-- TexturePacker JSON upload row -->
+        <div id="photogrammetrySpriteJsonRow" class="tool-row" style="margin-bottom: 6px; display: none;">
+          <button id="btnPhotogrammetrySpriteJson" class="tool-btn photogrammetry-inline-btn" type="button" title="Upload a TexturePacker JSON (Hash or Array) atlas file">
+            Atlas JSON...
+          </button>
+          <span id="photogrammetrySpriteJsonName" class="tool-sublabel photogrammetry-json-name">No atlas JSON loaded</span>
+          <input id="photogrammetrySpriteJsonInput" type="file" accept=".json,application/json" style="display: none" />
+        </div>
+
+        <div class="tool-row">
+          <label class="photogrammetry-mask-toggle" title="Automatically distribute 360° angles across all sliced sprites (for turntable spritesheets)">
+            <input id="photogrammetrySpriteAuto360" type="checkbox" />
+            <span>Auto 360° Angles</span>
+          </label>
+          <button id="btnPhotogrammetryUploadSprite" class="tool-btn photogrammetry-inline-btn" type="button" title="Upload a PNG/WebP/JPG spritesheet and slice it into individual frames">
+            Upload Spritesheet...
+          </button>
+        </div>
+        <input id="photogrammetrySpriteImageInput" type="file" accept="image/*" style="display: none" />
+      </div>
+    </div>
+
+    <!-- Step 2: Required Tag Checklist & Thumbnail List -->
+    <div class="tool-control-group">
+      <div class="tool-row" style="margin-bottom: 6px;">
+        <span class="tool-label">2. Tag Cardinal Views</span>
+        <label class="photogrammetry-mask-toggle" title="Preview extracted foreground silhouette mask on thumbnails">
+          <input id="photogrammetryShowMask" type="checkbox" />
+          <span>Preview Mask</span>
+        </label>
+      </div>
+      <div id="photogrammetryChecklist" class="photogrammetry-checklist">
+        <span class="photogrammetry-pill" data-req-tag="front">Front (N)</span>
+        <span class="photogrammetry-pill" data-req-tag="back">Back (S)</span>
+        <span class="photogrammetry-pill" data-req-tag="left">Left (W)</span>
+        <span class="photogrammetry-pill" data-req-tag="right">Right (E)</span>
+      </div>
+      <div id="photogrammetryThumbList" class="photogrammetry-thumb-list">
+        <div class="photogrammetry-empty-state">
+          Upload at least 4 images and assign <strong>Front (N)</strong>, <strong>Back (S)</strong>, <strong>Left (W)</strong>, and <strong>Right (E)</strong> to begin.
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 3: Reconstruction & Coloring Options -->
+    <div class="tool-control-group">
+      <span class="tool-label" style="display: block; margin-bottom: 6px;">3. Reconstruction Settings</span>
+      <div class="tool-row" style="margin-bottom: 6px;">
+        <label class="tool-sublabel" for="photogrammetryMeshName">Mesh Name</label>
+        <input id="photogrammetryMeshName" class="tool-input" type="text" value="PhotogrammetryMesh" style="width: 190px;" />
+      </div>
+      <div class="tool-row" style="margin-bottom: 6px;">
+        <label class="tool-sublabel" for="photogrammetryColorMode">Surface Coloring</label>
+        <select id="photogrammetryColorMode" class="tool-select" style="width: 190px;">
+          <option value="baked_texture" selected>Baked UV Texture</option>
+          <option value="vertex_colors">Vertex Colors (Fast)</option>
+          <option value="none">None (Untextured Clay)</option>
+        </select>
+      </div>
+      <div id="photogrammetryTexSizeRow" class="tool-row" style="margin-bottom: 6px;">
+        <label class="tool-sublabel" for="photogrammetryTextureSize">Texture Resolution</label>
+        <select id="photogrammetryTextureSize" class="tool-select" style="width: 190px;">
+          <option value="256">256 × 256 px</option>
+          <option value="512" selected>512 × 512 px</option>
+          <option value="1024">1024 × 1024 px</option>
+        </select>
+      </div>
+      <div class="tool-row" style="margin-bottom: 6px;">
+        <label class="tool-sublabel" for="photogrammetryTargetHeight">Target Height (m)</label>
+        <input id="photogrammetryTargetHeight" class="tool-number" type="number" min="0.1" max="20" step="0.1" value="1.5" style="width: 90px;" />
+      </div>
+      <div id="photogrammetryLocalSettings" class="photogrammetry-local-settings">
+        <div class="tool-row" style="margin-bottom: 6px;">
+          <label class="tool-sublabel" for="photogrammetryResolution">Local Grid Detail</label>
+          <select id="photogrammetryResolution" class="tool-select" style="width: 190px;">
+            <option value="36">Draft (36³)</option>
+            <option value="52" selected>Balanced (52³)</option>
+            <option value="68">High (68³)</option>
+          </select>
+        </div>
+        <div class="tool-row" style="margin-bottom: 6px;">
+          <label class="tool-sublabel" for="photogrammetryMaskMode">Background Mask</label>
+          <select id="photogrammetryMaskMode" class="tool-select" style="width: 190px;">
+            <option value="auto_border" selected>Auto (Border Flood-Fill)</option>
+            <option value="color_key">Color Key (Custom Colors)</option>
+          </select>
+        </div>
+
+        <!-- Custom Background Color Key Controls (always visible for quick color picking) -->
+        <div id="photogrammetryColorKeyBox" class="photogrammetry-colorkey-box">
+          <div class="tool-row" style="margin-bottom: 6px;">
+            <input id="photogrammetryKeyColorInput" type="color" value="#e8e4dc" class="photogrammetry-color-input" title="Choose background color to mask out" />
+            <button id="btnPhotogrammetryAddKeyColor" class="tool-btn photogrammetry-inline-btn" type="button">+ Add Color</button>
+            <button id="btnPhotogrammetryPickColor" class="tool-btn photogrammetry-inline-btn" type="button" title="Toggle eyedropper: click directly on any thumbnail to pick a background color">
+              <i class="app-icon" data-lucide="pipette"></i> Pick
+            </button>
+          </div>
+          <div id="photogrammetryKeyColorsList" class="photogrammetry-swatch-list">
+            <span class="tool-sublabel">Add 1 or more background colors (e.g. paper + table) or click Pick &amp; tap a thumbnail.</span>
+          </div>
+          <div class="tool-row" style="margin-top: 6px;">
+            <label class="photogrammetry-mask-toggle" title="Only mask background pixels connected to image borders (protects interior object pixels)">
+              <input id="photogrammetryEdgeConnected" type="checkbox" checked />
+              <span>Edge-Connected</span>
+            </label>
+            <label class="photogrammetry-mask-toggle" title="Invert foreground and background mask">
+              <input id="photogrammetryInvertMask" type="checkbox" />
+              <span>Invert Mask</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="tool-row" style="margin-top: 6px;">
+          <label class="tool-sublabel" for="photogrammetryTolerance">
+            Color Tolerance: <strong id="photogrammetryToleranceVal">38</strong>
+          </label>
+          <input id="photogrammetryTolerance" type="range" min="4" max="140" step="2" value="38" style="width: 150px;" />
+        </div>
+        <div class="tool-row" style="margin-top: 6px;">
+          <label class="tool-sublabel" for="photogrammetryRounding" title="0% = sharp boxy corners (crates/buildings), 100% = smooth round elliptical cross-sections (characters/heads)">
+            Organic Rounding: <strong id="photogrammetryRoundingVal">65%</strong>
+          </label>
+          <input id="photogrammetryRounding" type="range" min="0" max="100" step="5" value="65" style="width: 150px;" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 4: Execute -->
+    <div class="tool-control-group" style="margin-bottom: 4px;">
+      <button id="btnReconstructPhotogrammetry" class="tool-btn tool-btn-primary photogrammetry-run-btn" type="button" disabled>
+        <i class="app-icon" data-lucide="box"></i> <span id="btnReconstructPhotogrammetryLabel">Reconstruct 3D Mesh</span>
+      </button>
+      <button id="btnRefinePhotogrammetryAI" class="tool-btn photogrammetry-ai-refine-btn" type="button" disabled title="Send the 4 tagged views (and current mesh) to the configured AI Agent LLM to refine organic proportions and details">
+        <i class="app-icon" data-lucide="sparkles"></i> Refine with AI Agent (LLM)
+      </button>
+
+      <!-- Live Busy / Working Indicator (active for both external Neural 3D and local reconstruction) -->
+      <div id="photogrammetryBusyBar" class="photogrammetry-busy-bar" style="display: none;" role="status" aria-live="polite">
+        <div class="photogrammetry-busy-header">
+          <span class="photogrammetry-spinner" aria-hidden="true"></span>
+          <span id="photogrammetryBusyLabel" class="photogrammetry-busy-label">Working...</span>
+          <span id="photogrammetryBusyTimer" class="photogrammetry-busy-timer">0s</span>
+        </div>
+        <div class="photogrammetry-progress-track">
+          <div class="photogrammetry-progress-fill"></div>
+        </div>
+      </div>
+
+      <div id="photogrammetryStatusBadge" class="tool-sublabel photogrammetry-status">
+        Waiting for 4 tagged views (Front, Back, Left, Right).
+      </div>
+    </div>
+  </div>
+</div>

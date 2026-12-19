@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Deploy Anywhere — Mesh Editor</title>
+  <meta name="description" content="Deploy Mesh Editor solo on desktop or browser, self-host across your team intranet or air-gapped VPC via multi-arch Docker, or run locally from source.">
+  <link rel="canonical" href="https://peer2p.github.io/mesheditor/deploy.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Mesh Editor">
+  <meta property="og:url" content="https://peer2p.github.io/mesheditor/deploy.html">
+  <meta property="og:title" content="Deploy Anywhere — Mesh Editor">
+  <meta property="og:description" content="Deploy Mesh Editor solo on desktop or browser, self-host across your team intranet or air-gapped VPC via multi-arch Docker, or run locally from source.">
+  <meta property="og:image" content="https://peer2p.github.io/mesheditor/cover.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Deploy Anywhere — Mesh Editor">
+  <meta name="twitter:description" content="Deploy Mesh Editor solo on desktop or browser, self-host across your team intranet or air-gapped VPC via multi-arch Docker, or run locally from source.">
+  <meta name="twitter:image" content="https://peer2p.github.io/mesheditor/cover.jpg">
+  <link rel="icon" type="image/svg+xml" href="app-icon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- =========================================================================
+       NAVIGATION BAR
+       ========================================================================= -->
+  <header class="site-header">
+    <div class="container nav-container">
+      <a href="index.html" class="brand">
+        <img src="app-icon.svg" alt="Mesh Editor Logo" class="brand-icon">
+        <span>Mesh Editor</span>
+      </a>
+
+      <nav aria-label="Primary navigation">
+        <ul class="nav-links">
+          <li><a href="index.html" class="nav-link">Overview</a></li>
+          <li><a href="features.html" class="nav-link">Studio &amp; Formats</a></li>
+          <li><a href="ai-mcp.html" class="nav-link">AI &amp; MCP</a></li>
+          <li><a href="deploy.html" class="nav-link active" aria-current="page">Deploy</a></li>
+          <li><a href="docs.html" class="nav-link">Docs</a></li>
+          <li><a href="roadmap.html" class="nav-link">Roadmap</a></li>
+        </ul>
+      </nav>
+
+      <div class="nav-actions">
+        <a href="https://github.com/peer2p/mesheditor" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-nav btn-nav-hide-sm">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"></path><path d="M9 18c-4.51 2-5-2-7-2"></path></svg>
+          <span>GitHub</span>
+        </a>
+        <a href="./app.html" class="btn btn-primary btn-nav">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+          <span>Launch Editor</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-hero">
+      <div class="container">
+        <div class="page-breadcrumb">
+          <a href="index.html">Home</a>
+          <span>/</span>
+          <span>Deploy</span>
+        </div>
+        <h1 class="page-hero-title">Deploy <span class="text-gradient">Anywhere</span></h1>
+        <p class="page-hero-desc">
+          Run Mesh Editor solo in your browser or as a native Electron desktop app, self-host via multi-arch Docker on your homelab, NAS, or air-gapped VPC, or build and serve it from source.
+        </p>
+
+        <div class="subnav-pills" style="margin-bottom: 24px;">
+          <a href="#deployment-architecture" class="subnav-pill">Deployment Architecture</a>
+          <a href="#adapters" class="subnav-pill">Deployment Targets</a>
+          <a href="#docker-self-host" class="subnav-pill">Docker Self-Hosting</a>
+          <a href="#local-server" class="subnav-pill">Run Locally &amp; Desktop</a>
+          <a href="docs.html" class="subnav-pill">Developer Docs &amp; SDK &rarr;</a>
+        </div>
+
+        <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center;">
+          <div class="hero-install-cmd" style="margin: 0;">
+            <span>Self-host via Docker:</span>
+            <code>docker run -p 8080:8080 -p 8787:8787 ghcr.io/peer2p/mesheditor:latest</code>
+            <button class="btn-copy-cmd" id="btnCopyDocker" title="Copy to clipboard" aria-label="Copy docker run command">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            </button>
+          </div>
+          <a href="https://github.com/peer2p/mesheditor/releases" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">
+            Download Desktop App
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================================
+         DEPLOYMENT OPTIONS & AI OPERATING MODES ARCHITECTURE OVERVIEW
+         ========================================================================= -->
+    <section id="deployment-architecture" class="section" style="background: rgba(12, 18, 28, 0.55); border-bottom: 1px solid var(--border-color);">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-tag">Solo Workstation &bull; Team Intranet &bull; Private VPC</span>
+          <h2 class="section-title">Deployment Options &amp; AI Operating Modes at a Glance.</h2>
+          <p class="section-desc">
+            Run Mesh Editor solo on your own machine or roll it out across your studio, intranet, or air-gapped VPC.
+            Combine any deployment target with any AI mode &mdash; from <strong>100% offline manual modeling</strong> to <strong>self-hosted VPC LLMs</strong> and <strong>Live MCP viewport control</strong>.
+          </p>
+        </div>
+
+        <div class="hero-screenshot-wrapper" style="max-width: 1120px; margin: 0 auto 36px;">
+          <div class="hero-screenshot-glow"></div>
+          <div class="hero-screenshot-frame">
+            <div class="hero-window-header">
+              <div class="hero-window-dots">
+                <span class="dot dot-red"></span>
+                <span class="dot dot-yellow"></span>
+                <span class="dot dot-green"></span>
+              </div>
+              <span class="hero-window-title">
+                Mesh Editor &bull; Deployment &amp; AI Operating Modes Architecture
+              </span>
+              <a href="architecture-overview.jpg" target="_blank" rel="noopener noreferrer" class="hero-open-3d-btn" title="Open full-resolution diagram in a new tab">
+                <span>Full Resolution &nearr;</span>
+              </a>
+            </div>
+            <a href="architecture-overview.jpg" target="_blank" rel="noopener noreferrer" style="display: block; background: #0b0e14;">
+              <img
+                src="architecture-overview.jpg"
+                alt="Mesh Editor Architecture Diagram combining Solo and Team/Intranet/VPC Deployment Options with 4 AI Operating Modes: 100% Offline Manual, Built-In BYO-AI Agent, External Live MCP Server, and Hybrid Neural 3D &amp; PBR"
+                loading="lazy"
+                decoding="async"
+                style="width: 100%; height: auto; display: block;"
+              >
+            </a>
+          </div>
+        </div>
+
+        <div class="plugin-section-grid" style="gap: 24px; align-items: stretch;">
+          <div class="feature-card">
+            <h3 class="card-title">Solo &amp; Indie Workstation</h3>
+            <p class="card-desc">
+              Launch instantly in your browser or on iPad/mobile with zero installs, or run the native <strong>Electron Desktop App</strong> (macOS, Windows, Linux) which auto-starts the embedded Local AI &amp; MCP Bridge on <code>localhost:8787</code> for local Ollama/oMLX models, CLI bridges, and Live MCP control from Cursor, Claude Desktop, or Antigravity.
+            </p>
+            <div class="card-tags">
+              <span class="card-tag">Browser &amp; Touch</span>
+              <span class="card-tag">Desktop App</span>
+              <span class="card-tag">Auto MCP Bridge</span>
+              <span class="card-tag">Local / Cloud BYO-AI</span>
+            </div>
+          </div>
+
+          <div class="feature-card">
+            <h3 class="card-title">Team, Intranet &amp; Private VPC</h3>
+            <p class="card-desc">
+              Deploy via <strong>Docker (amd64 &amp; arm64)</strong>, static intranet hosting behind corporate SSO/auth, or embed <code>&lt;mesh-editor&gt;</code> directly into internal portals via NPM. Keep 100% of 3D geometry client-side with zero external uploads &mdash; run completely air-gapped or connect exclusively to private <strong>vLLM, Ollama, or Azure OpenAI VPC</strong> endpoints.
+            </p>
+            <div class="card-tags">
+              <span class="card-tag">Docker &amp; Static Self-Host</span>
+              <span class="card-tag">Air-Gapped Ready</span>
+              <span class="card-tag">Private VPC LLMs</span>
+              <span class="card-tag">&lt;mesh-editor&gt; Embed</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================================
+         DEPLOYMENT TARGETS & PLATFORM ADAPTERS
+         ========================================================================= -->
+    <section id="adapters" class="section" style="background: rgba(16, 21, 30, 0.4);">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-tag">Platform Adapter Architecture</span>
+          <h2 class="section-title">One 3D Engine. Three Powerful Target Adapters.</h2>
+          <p class="section-desc">
+            Mesh Editor is engineered on a strictly decoupled <strong>Platform Adapter Architecture</strong>.
+            The core 3D engine operates on pure canvas, geometry arrays, and memory blobs, completely agnostic of host environment, native APIs, or operating system boundaries.
+          </p>
+        </div>
+
+        <div class="adapters-grid">
+          <!-- 1. Browser Adapter -->
+          <div class="adapter-card">
+            <div class="adapter-header">
+              <div class="adapter-icon">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
+              </div>
+              <div>
+                <h3 class="adapter-title">Browser Platform</h3>
+                <span class="adapter-sub">BrowserPlatformAdapter</span>
+              </div>
+            </div>
+            <p class="card-desc">
+              Zero installation required. Launch instantly on desktop or touch devices (iPad, iPhone, Android) in Chrome, Firefox, Safari, or Edge. Runs 100% client-side via hardware-accelerated WebGL2 and WebGPU.
+            </p>
+            <ul class="adapter-list">
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span>Keyboard-free Touch &amp; Tablet support (1-finger orbit/tap, 2-finger pinch/pan, Touch Bar)</span>
+              </li>
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span>Instant HTML5 drag-and-drop &amp; mobile file picker loading</span>
+              </li>
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span>Client-side binary glTF/GLB Blob streaming</span>
+              </li>
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span>Full privacy: 3D models never touch any external server</span>
+              </li>
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span>Static hosting ready on any CDN, Nginx, or intranet server</span>
+              </li>
+            </ul>
+            <a href="./app.html" class="btn btn-primary" style="margin-top: auto;">Open Web App</a>
+          </div>
+
+          <!-- 2. Electron Desktop Adapter -->
+          <div class="adapter-card">
+            <div class="adapter-header">
+              <div class="adapter-icon">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
+              </div>
+              <div>
+                <h3 class="adapter-title">Desktop Studio</h3>
+                <span class="adapter-sub">ElectronPlatformAdapter</span>
+              </div>
+            </div>
+            <p class="card-desc">
+              High-performance native desktop application available for macOS, Windows, and Linux. Built with hardware-accelerated GPU pipelines and OS integration.
+            </p>
+            <ul class="adapter-list">
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span>Native OS file dialogs (showOpenDialog, showSaveDialog) with companion <code>.bin</code>/texture loading</span>
+              </li>
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span>Native macOS menu bar &amp; Windows/Linux app menus</span>
+              </li>
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span><strong>Embedded Local AI &amp; MCP Bridge</strong> (auto-starts on <code>localhost:8787</code> for Copilot, Antigravity, Claude Code, Codex, Gemini CLI &amp; Babylon NGE/NME MCP)</span>
+              </li>
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span><strong>Bundled Live MCP Server</strong> with 1-click config copy in <em>Help &rarr; How to Setup AI</em> for Antigravity, Claude Desktop, Cursor, VS Code, Claude Code &amp; Codex</span>
+              </li>
+            </ul>
+            <a href="https://github.com/peer2p/mesheditor/releases" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" style="margin-top: auto;">Download Installer</a>
+          </div>
+
+          <!-- 3. Host App Adapter & Web Component -->
+          <div class="adapter-card">
+            <div class="adapter-header">
+              <div class="adapter-icon">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+              </div>
+              <div>
+                <h3 class="adapter-title">Embedded Web Component</h3>
+                <span class="adapter-sub">HostAppAdapter &bull; &lt;mesh-editor&gt;</span>
+              </div>
+            </div>
+            <p class="card-desc">
+              Embed the complete 3D modeling suite directly into your existing web applications, CMS platforms, level editors, or React/Vue/Angular products via NPM.
+            </p>
+            <ul class="adapter-list">
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span>Standard Web Component: <code>&lt;mesh-editor src=&quot;...&quot;&gt;</code></span>
+              </li>
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span>Custom save &amp; export callbacks wired to host backends</span>
+              </li>
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span>UI theming, host-enforced AI config &amp; Plugin SDK</span>
+              </li>
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span>Full SDK, Plugin API &amp; fork guides in Developer Docs</span>
+              </li>
+            </ul>
+            <a href="docs.html" class="btn btn-secondary" style="margin-top: auto;">Read Developer Docs &rarr;</a>
+          </div>
+        </div>
+
+        <!-- 4. Self-Hosted Docker Container Spotlight -->
+        <div id="docker-self-host" class="adapter-card" style="margin-top: 28px; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 28px; align-items: center;">
+          <div>
+            <div class="adapter-header">
+              <div class="adapter-icon" style="color: #58a6ff;">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+              </div>
+              <div>
+                <h3 class="adapter-title">Self-Hosted Docker Studio</h3>
+                <span class="adapter-sub">ghcr.io/peer2p/mesheditor &bull; linux/amd64 &amp; linux/arm64</span>
+              </div>
+            </div>
+            <p class="card-desc">
+              Deploy the complete 3D studio on your homelab, NAS, Raspberry Pi, or private team network with a single <code>node:22-alpine</code> container &mdash; serving the Web UI and Live AI/MCP Bridge out of the box.
+            </p>
+            <ul class="adapter-list" style="margin-bottom: 18px;">
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span><strong>Port <code>8080</code> (Web UI):</strong> Gzip-compressed production studio with <code>/health</code> check and automatic same-origin <code>/api/*</code> proxying for reverse proxies (Traefik, Caddy, Nginx)</span>
+              </li>
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span><strong>Port <code>8787</code> (Live MCP &amp; AI Bridge):</strong> Built-in MCP Relay Hub, Babylon.js NGE/NME MCP Bridge, and Stable Diffusion proxy (toggleable via <code>ENABLE_BRIDGE=false</code>)</span>
+              </li>
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span><strong>Zero-Node MCP Server:</strong> Connect Antigravity, Claude Desktop, or Cursor straight to the container via <code>docker exec -i</code></span>
+              </li>
+              <li>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span><strong>Multi-Arch &amp; Non-Root:</strong> Runs hardened on x86 servers, Apple Silicon, and ARM64 boards with ready-to-use <code>docker-compose.yml</code></span>
+              </li>
+            </ul>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+              <a href="https://github.com/peer2p/mesheditor/pkgs/container/mesheditor" target="_blank" rel="noopener noreferrer" class="btn btn-primary">View Docker Image (GHCR)</a>
+              <a href="https://github.com/peer2p/mesheditor/blob/main/docker-compose.yml" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">docker-compose.yml</a>
+            </div>
+          </div>
+
+          <div class="code-card" style="margin: 0; background: rgba(13, 17, 23, 0.9); border: 1px solid var(--border-color); border-radius: 12px; overflow: hidden;">
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--border-color); font-size: 12px; color: var(--text-muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace;">
+              <span>Quick Start &amp; MCP Client Config</span>
+              <button class="btn-copy-cmd" id="btnCopyDockerSpotlight" title="Copy docker run command" aria-label="Copy docker run command" style="display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-muted);">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                <span>Copy</span>
+              </button>
+            </div>
+            <pre style="margin: 0; padding: 16px; overflow-x: auto; font-size: 12.5px; line-height: 1.55; color: #e6edf3; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;"><code><span class="code-cm"># Start Web UI (:8080) + AI &amp; MCP Bridge (:8787)</span>
+docker run -d --name mesheditor \
+  -p 8080:8080 -p 8787:8787 \
+  --add-host=host.docker.internal:host-gateway \
+  ghcr.io/peer2p/mesheditor:latest
+
+<span class="code-cm"># Or start with Docker Compose</span>
+docker compose up -d
+
+<span class="code-cm">// Connect external MCP clients (Cursor, Claude, Antigravity)</span>
+{
+  "command": "docker",
+  "args": ["exec", "-i", "mesheditor",
+           "node", "/app/scripts/mesheditor-mcp-server.js"]
+}</code></pre>
+          </div>
+        </div>
+
+        <!-- Docker Environment Variables Table -->
+        <div style="margin-top: 32px;">
+          <h3 style="font-size: 18px; font-weight: 700; margin-bottom: 12px;">Docker Environment Variables</h3>
+          <div class="doc-table-wrap">
+            <table class="doc-table">
+              <thead>
+                <tr>
+                  <th>Variable</th>
+                  <th>Default</th>
+                  <th>Description</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>PORT</code></td>
+                  <td><code>8080</code></td>
+                  <td>Internal port for the Mesh Editor Web UI server.</td>
+                </tr>
+                <tr>
+                  <td><code>HOST</code></td>
+                  <td><code>0.0.0.0</code></td>
+                  <td>Bind address for the Web UI server.</td>
+                </tr>
+                <tr>
+                  <td><code>ENABLE_BRIDGE</code></td>
+                  <td><code>true</code></td>
+                  <td>Set to <code>false</code> to run the static Web UI only without starting the bridge on port <code>8787</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>LOCAL_AI_BRIDGE_PORT</code></td>
+                  <td><code>8787</code></td>
+                  <td>Internal port for the Local AI &amp; MCP Bridge.</td>
+                </tr>
+                <tr>
+                  <td><code>LOCAL_AI_BRIDGE_HOST</code></td>
+                  <td><code>0.0.0.0</code></td>
+                  <td>Bind address for the bridge server.</td>
+                </tr>
+                <tr>
+                  <td><code>SD_WEBUI_URL</code></td>
+                  <td><code>http://127.0.0.1:7860</code></td>
+                  <td>Optional Stable Diffusion WebUI URL (e.g. <code>http://host.docker.internal:7860</code> to reach a host GPU server).</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================================
+         RUN LOCALLY & DESKTOP PACKAGING
+         ========================================================================= -->
+    <section id="local-server" class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-tag">From Source &amp; Native Desktop</span>
+          <h2 class="section-title">Run Locally or Package Desktop Installers.</h2>
+          <p class="section-desc">
+            Clone the repository to run the live Webpack dev server (with built-in Local AI &amp; MCP routes), serve a production build, or package native macOS, Windows, and Linux Electron apps.
+          </p>
+        </div>
+
+        <div class="plugin-section-grid" style="gap: 24px; align-items: start;">
+          <div class="code-window">
+            <div class="code-header">
+              <div class="code-dots">
+                <span class="dot dot-red"></span>
+                <span class="dot dot-yellow"></span>
+                <span class="dot dot-green"></span>
+              </div>
+              <span class="code-title">Local Web Server &amp; AI Bridge</span>
+              <span style="font-size: 11px; color: var(--accent-hover);">Shell</span>
+            </div>
+            <pre class="code-body"><code><span class="code-cm"># Install dependencies</span>
+npm install
+
+<span class="code-cm"># Start dev server on http://localhost:8080</span>
+<span class="code-cm"># (Automatically mounts /api/copilot/v1, /api/antigravity/v1,</span>
+<span class="code-cm">#  /api/cli/v1, and /api/mcp/ relay routes)</span>
+npm run dev
+
+<span class="code-cm"># Build static production bundle into dist/</span>
+npm run build
+
+<span class="code-cm"># Run standalone Local AI &amp; MCP Bridge on :8787</span>
+npm run ai:bridge</code></pre>
+          </div>
+
+          <div class="code-window">
+            <div class="code-header">
+              <div class="code-dots">
+                <span class="dot dot-red"></span>
+                <span class="dot dot-yellow"></span>
+                <span class="dot dot-green"></span>
+              </div>
+              <span class="code-title">Electron Desktop Builds</span>
+              <span style="font-size: 11px; color: var(--accent-hover);">Shell</span>
+            </div>
+            <pre class="code-body"><code><span class="code-cm"># Launch desktop app connected to local dev server</span>
+npm run desktop:dev
+
+<span class="code-cm"># Build web assets and launch desktop app locally</span>
+npm run desktop:start
+
+<span class="code-cm"># Package native installers into release/</span>
+npm run desktop:build:mac    <span class="code-cm"># .dmg &amp; .zip (arm64 + x64)</span>
+npm run desktop:build:win    <span class="code-cm"># NSIS .exe &amp; Portable</span>
+npm run desktop:build:linux  <span class="code-cm"># .AppImage &amp; .deb</span>
+
+<span class="code-cm"># macOS unsigned download Gatekeeper fix:</span>
+xattr -cr "/Applications/Mesh Editor.app"</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="subpage-next-cta">
+      <div class="container">
+        <div class="subpage-next-box">
+          <div>
+            <h2>Building an integration or extending Mesh Editor?</h2>
+            <p>Read the complete Developer Docs for <code>&lt;mesh-editor&gt;</code> Web Component integration, Plugin API, authoring custom tools &amp; actions, and testing.</p>
+          </div>
+          <div class="subpage-next-actions">
+            <a href="docs.html" class="btn btn-primary">Open Developer Docs &rarr;</a>
+            <a href="ai-mcp.html" class="btn btn-secondary">AI &amp; MCP &rarr;</a>
+            <a href="./app.html" class="btn btn-secondary">Launch Mesh Editor</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =========================================================================
+       FOOTER
+       ========================================================================= -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <img src="app-icon.svg" alt="Mesh Editor Icon" style="width: 28px; height: 28px;">
+          <span style="font-size: 16px; font-weight: 700; color: var(--text-primary);">Mesh Editor</span>
+        </div>
+        <div class="footer-links">
+          <a href="index.html" class="nav-link">Overview</a>
+          <a href="features.html" class="nav-link">Studio &amp; Formats</a>
+          <a href="ai-mcp.html" class="nav-link">AI &amp; MCP</a>
+          <a href="deploy.html" class="nav-link">Deploy</a>
+          <a href="docs.html" class="nav-link">Docs</a>
+          <a href="roadmap.html" class="nav-link">Roadmap</a>
+          <a href="https://www.youtube.com/@mesh-editor" target="_blank" rel="noopener noreferrer" class="nav-link">YouTube</a>
+          <a href="https://peer2p.itch.io/mesh-editor" target="_blank" rel="noopener noreferrer" class="nav-link">itch.io</a>
+          <a href="https://gamejolt.com/games/mesh-editor/1122865" target="_blank" rel="noopener noreferrer" class="nav-link">Game Jolt</a>
+          <a href="https://www.producthunt.com/products/mesh-editor?embed=true&amp;utm_source=embed&amp;utm_medium=post_embed" target="_blank" rel="noopener noreferrer" class="nav-link">Product Hunt</a>
+          <a href="https://devhunt.org/tool/mesh-editor" target="_blank" rel="noopener noreferrer" class="nav-link">DevHunt</a>
+          <a href="https://www.webcomponents.org/element/mesheditor" target="_blank" rel="noopener noreferrer" class="nav-link">webcomponents.org</a>
+          <a href="https://origintech.live/products/mesh-editor" target="_blank" rel="noopener noreferrer" class="nav-link">Origin Tech</a>
+          <a href="https://github.com/peer2p/mesheditor" target="_blank" rel="noopener noreferrer" class="nav-link">GitHub</a>
+        </div>
+      </div>
+      <div class="footer-copy">
+        <span>&copy; 2026 Daniel Peer. Released under Apache 2.0 License.</span>
+        <span>Made with ❤️ and <a href="https://www.babylonjs.com/" target="_blank" rel="noopener noreferrer">Babylon.js</a></span>
+      </div>
+    </div>
+  </footer>
+  <script>
+    function wireCopyButton(buttonId, textToCopy, withLabel) {
+      const btn = document.getElementById(buttonId);
+      if (!btn) return;
+      const originalHtml = btn.innerHTML;
+      btn.addEventListener('click', function() {
+        navigator.clipboard.writeText(textToCopy).then(() => {
+          this.innerHTML = withLabel
+            ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3fb950" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg><span style="color:#3fb950;">Copied</span>'
+            : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3fb950" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+          setTimeout(() => {
+            this.innerHTML = originalHtml;
+          }, 2000);
+        });
+      });
+    }
+
+    wireCopyButton('btnCopyDocker', 'docker run -d --name mesheditor -p 8080:8080 -p 8787:8787 --add-host=host.docker.internal:host-gateway ghcr.io/peer2p/mesheditor:latest', false);
+    wireCopyButton('btnCopyDockerSpotlight', 'docker run -d --name mesheditor -p 8080:8080 -p 8787:8787 --add-host=host.docker.internal:host-gateway ghcr.io/peer2p/mesheditor:latest', true);
+  </script>
+</body>
+</html>

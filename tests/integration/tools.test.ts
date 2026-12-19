@@ -17,8 +17,6 @@ import {
   CreatePrimitiveEditorTool,
   CSGEditorTool,
   FacetEditorTool,
-  TextureOptimizerEditorTool,
-  CompressModelEditorTool,
   VoxelPainterEditorTool,
   SculptEditorTool,
   PathExtrusionEditorTool,
@@ -294,8 +292,6 @@ describe('Modular Tools Architecture (ToolInterface, AbstractTool, ToolRegistry)
         'sculpt_retopo',
         'uv_unwrap',
         'texture_baker',
-        'texture_optimizer',
-        'compress_model',
         'voxel_painter',
         'path_extrusion',
         'ai_agent',
@@ -310,6 +306,8 @@ describe('Modular Tools Architecture (ToolInterface, AbstractTool, ToolRegistry)
         'texture_painter',
         'heightmap_terrain',
         'gaussian_splatting',
+        'photogrammetry',
+        'shader_studio',
       ];
 
       for (const name of requiredTools) {
@@ -488,15 +486,6 @@ describe('Modular Tools Architecture (ToolInterface, AbstractTool, ToolRegistry)
       expect(sculpt.dialogId).toBe('dialog-sculpt');
       expect(sculpt.helpText).toContain('Figure Sculpt & Retopo');
 
-      const tex = new TextureOptimizerEditorTool();
-      expect(tex.name).toBe('texture_optimizer');
-      expect(tex.dialogId).toBe('dialog-textures');
-
-      const compressTool = new CompressModelEditorTool();
-      expect(compressTool.name).toBe('compress_model');
-      expect(compressTool.dialogId).toBe('dialog-compress-model');
-      expect(compressTool.helpText).toContain('Compress Model');
-
       const voxel = new VoxelPainterEditorTool();
       expect(voxel.name).toBe('voxel_painter');
       expect(voxel.isExclusive3DTool).toBe(true);
@@ -645,7 +634,7 @@ describe('Modular Tools Architecture (ToolInterface, AbstractTool, ToolRegistry)
       expect(physicsBtn).not.toBeNull();
     });
 
-    it('organizes all 22 editor tools into Generic, Materials, Creation, Optimization, and Characters submenus', () => {
+    it('organizes all 25 editor tools into Generic, Materials, Creation, Optimization, and Characters submenus', () => {
       document.body.innerHTML = '';
       const container = document.createElement('div');
       container.id = 'app-test-container-categories';
@@ -660,6 +649,7 @@ describe('Modular Tools Architecture (ToolInterface, AbstractTool, ToolRegistry)
         Generic: ['Scene Objects', 'Mesh Properties', 'Scene & Environment', 'Animation Player'],
         Materials: [
           '3D Texture Painter',
+          'AI Shader Studio',
           'AI Texture Generator',
           'Material & Texture',
           'Normal & AO Baker',
@@ -679,8 +669,8 @@ describe('Modular Tools Architecture (ToolInterface, AbstractTool, ToolRegistry)
           'Heightmap Terrain',
           'Gaussian Splatting',
           'Node Graph (NGE / NME)',
+          'Photogrammetry (Multi-View)',
         ],
-        Optimization: ['Compress Model', 'Texture Optimizer'],
         Characters: ['Rigging & Weight Paint'],
       };
 
@@ -693,7 +683,6 @@ describe('Modular Tools Architecture (ToolInterface, AbstractTool, ToolRegistry)
         'Generic',
         'Materials',
         'Creation',
-        'Optimization',
         'Characters',
       ]);
 
