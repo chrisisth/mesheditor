@@ -1408,7 +1408,7 @@ export class AIAgentService {
     const views: Array<{ label: string; pos: Vector3; wireframe: boolean }> = [
       {
         label: '1. FRONT (+Z)',
-        pos: new Vector3(center.x, center.y + dist * 0.12, center.z - dist),
+        pos: new Vector3(center.x, center.y + dist * 0.12, center.z + dist),
         wireframe: false,
       },
       {
@@ -1418,12 +1418,12 @@ export class AIAgentService {
       },
       {
         label: '3. 3/4 PERSPECTIVE',
-        pos: new Vector3(center.x + dist * 0.68, center.y + dist * 0.52, center.z - dist * 0.68),
+        pos: new Vector3(center.x + dist * 0.68, center.y + dist * 0.52, center.z + dist * 0.68),
         wireframe: false,
       },
       {
         label: '4. 3/4 WIREFRAME (DENSITY)',
-        pos: new Vector3(center.x - dist * 0.68, center.y + dist * 0.52, center.z - dist * 0.68),
+        pos: new Vector3(center.x - dist * 0.68, center.y + dist * 0.52, center.z + dist * 0.68),
         wireframe: true,
       },
     ];

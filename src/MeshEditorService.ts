@@ -480,7 +480,7 @@ export class MeshEditorService {
     this.scene = new Scene(this.engine);
     this.scene.clearColor = Color4.FromHexString(this.sceneParams.clearColor + 'ff');
 
-    this.camera = new UniversalCamera('editorCamera', new Vector3(0, 2.5, -6), this.scene);
+    this.camera = new UniversalCamera('editorCamera', new Vector3(0, 2.5, 6), this.scene);
     this.camera.setTarget(new Vector3(0, 1, 0));
     this.camera.attachControl(this.canvas, true);
 
@@ -537,7 +537,7 @@ export class MeshEditorService {
     this.ambientLight.intensity = this.sceneParams.ambientLight;
     this.ambientLight.groundColor = new Color3(0.2, 0.22, 0.25);
 
-    this.sunLight = new DirectionalLight('sunLight', new Vector3(-1, -2, 1), this.scene);
+    this.sunLight = new DirectionalLight('sunLight', new Vector3(-1, -2, -1), this.scene);
     this.sunLight.intensity = this.sceneParams.sunLight;
 
     // Provide a procedural daytime IBL environment map so PBR glass, water, and metals show crisp reflections
@@ -10371,7 +10371,7 @@ export class MeshEditorService {
     // Position camera FIRST, then set target so camera rotation calculates accurately!
     const camY = center.y + optimalDistance * Math.sin(elevationAngle);
     const horizontalDist = optimalDistance * Math.cos(elevationAngle);
-    const camZ = center.z - horizontalDist;
+    const camZ = center.z + horizontalDist;
     const camX = center.x;
 
     this.camera.rotationQuaternion = null;
@@ -10436,7 +10436,7 @@ export class MeshEditorService {
 
     const camY = center.y + optimalDistance * Math.sin(elevationAngle);
     const horizontalDist = optimalDistance * Math.cos(elevationAngle);
-    const camZ = center.z - horizontalDist;
+    const camZ = center.z + horizontalDist;
     const camX = center.x;
 
     this.camera.rotationQuaternion = null;
@@ -10450,7 +10450,7 @@ export class MeshEditorService {
     this.camera.maxZ = 50000;
     this.camera.speed = 0.4;
     this.camera.rotationQuaternion = null;
-    this.camera.position.set(0, 2.5, -6);
+    this.camera.position.set(0, 2.5, 6);
     this.touchOrbitTarget.set(0, 1, 0);
     this.camera.setTarget(this.touchOrbitTarget);
   }
