@@ -796,6 +796,57 @@ describe('MeshEditorService Integration Tests (Babylon NullEngine)', () => {
       expect(mesh.subMeshes[0].indexCount).toBe(6);
     });
 
+    it('keeps the active vertex handle on the selected vertex, not on other Create Face picks', () => {
+      const mesh = createFaceTestMesh();
+      service.selectMesh(mesh);
+      service.setFacetEditMode('vertex');
+
+      // Select the later handle first so the last selected handle in iteration order
+      // is not the one holding the selected vertex.
+      clickVertexHandle(1, false);
+      clickVertexHandle(0, true);
+
+      expect(service.selectedVertexIndex).toBe(0);
+      expect((service.activeVertexHandle as any)?.metadata?.vertexIndices).toContain(0);
+      expect((service.activeVertexHandle as any)?.metadata?.vertexIndices).not.toContain(1);
+    });
+
+    it('clears the Create Face vertex selection when another mesh is selected', () => {
+      const mesh = createFaceTestMesh();
+      const other = createFaceTestMesh();
+      service.selectMesh(mesh);
+      service.setFacetEditMode('vertex');
+
+      clickVertexHandle(0, false);
+      clickVertexHandle(1, true);
+      expect(service.selectedFaceVertexIndices).toEqual([0, 1]);
+
+      service.selectMesh(other);
+      expect(service.selectedFaceVertexIndices).toEqual([]);
+    });
+
+    it('falls back to the mesh underneath when a face pick hits the ground grid first', () => {
+      const mesh = createFaceTestMesh();
+      service.selectMesh(mesh);
+      service.setFacetEditMode('face');
+
+      const pickSpy = vi.spyOn(service.scene, 'pick').mockReturnValue({
+        hit: true,
+        pickedMesh: mesh,
+        faceId: 0,
+        pickedPoint: new Vector3(0.2, 0.2, 0),
+      } as any);
+      service.handleFacetPointer({
+        pickInfo: { hit: true, pickedMesh: service.gridMesh, faceId: 0 },
+        event: { shiftKey: false },
+      } as any);
+      const fallbackPickCount = pickSpy.mock.calls.length;
+      pickSpy.mockRestore();
+
+      expect(fallbackPickCount).toBeGreaterThan(0);
+      expect(service.selectedFaceId).toBe(0);
+    });
+
     it('shows edge-adjacent vertices while Create Face selection is active', () => {
       const mesh = new Mesh('CreateFaceAdjacentVerticesTestMesh', service.scene);
       mesh.setVerticesData(VertexBuffer.PositionKind, [
@@ -1934,6 +1985,21 @@ describe('MeshEditorService Integration Tests (Babylon NullEngine)', () => {
       consoleError.mockRestore();
       expect(exportedBlob).not.toBeNull();
       expect(box.material!.fillMode).toBe(Material.WireFrameFillMode);
+    });
+
+    it('exports wireframe meshes through exportToGLBBlob and restores their display fill mode', async () => {
+      service.clearModel();
+      const box = service.createPrimitive(defaultPrimitiveConfig({ shape: 'Box', name: 'WireframeGlbBlobMesh' }));
+      box.material!.fillMode = Material.WireFrameFillMode;
+      (box as any).overrideRenderingFillMode = Material.WireFrameFillMode;
+
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const blob = await service.exportToGLBBlob('wireframe_blob_export');
+      consoleError.mockRestore();
+
+      expect(blob).toBeInstanceOf(Blob);
+      expect(box.material!.fillMode).toBe(Material.WireFrameFillMode);
+      expect((box as any).overrideRenderingFillMode).toBe(Material.WireFrameFillMode);
     });
 
     it('preserves selected mesh and multi-selection proxy when switching gizmo modes', () => {

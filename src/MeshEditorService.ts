@@ -63,6 +63,7 @@ import {
   transformFacetUVs,
 } from './geometry/facetSurfaceUtils';
 import { subdivideCatmullClarkMesh } from './geometry/organicGeometry';
+import { normalizeWireframeFillModesForGltfExport } from './geometry/exportFillModeUtils';
 import { ensureVertexAttributesMatchPositions } from './geometry/vertexAttributeUtils';
 import { ColladaConverter } from './loaders/ColladaConverter';
 import { createProceduralEnvironmentTexture } from './utils/proceduralEnvironment';
@@ -1823,6 +1824,7 @@ export class MeshEditorService {
   }
 
   public selectNodes(nodes: TransformNode[], preserveSelection: boolean = false, subMeshId?: number | null): void {
+    const previousSelectedMesh = this.selectedMesh;
     if (!preserveSelection) {
       this.clearSelectionProxy();
       this.highlightLayer.removeAllMeshes();
@@ -1844,6 +1846,7 @@ export class MeshEditorService {
     if (this.selectedNodes.length === 0) {
       this.selectedMesh = null;
       this.selectedSubMeshId = null;
+      this.selectedFaceVertexIndices = [];
       this.gizmoManager.attachToNode(null);
       if (this.facetEditorActive) {
         this.clearVertexSelection();
@@ -1864,6 +1867,10 @@ export class MeshEditorService {
         this.selectedMesh = null;
         this.selectedSubMeshId = null;
       }
+      if (this.selectedMesh !== previousSelectedMesh) {
+        // Face-creation vertex indices refer to the previous mesh's buffers.
+        this.selectedFaceVertexIndices = [];
+      }
       if (this.facetEditorActive && this.facetEditMode === 'vertex') {
         this.refreshVertexHandles();
         if (this.selectedVertexIndex !== null && !this.isSceneInteractionLocked) {
@@ -1877,6 +1884,7 @@ export class MeshEditorService {
     } else {
       this.selectedMesh = null;
       this.selectedSubMeshId = null;
+      this.selectedFaceVertexIndices = [];
       this.setupSelectionProxy();
     }
 
@@ -4297,7 +4305,9 @@ export class MeshEditorService {
     if (
       !pick?.hit ||
       !picked ||
-      picked === this.facetHighlightMesh
+      picked === this.facetHighlightMesh ||
+      picked === this.gridMesh ||
+      this.isEditorHelper(picked)
     ) {
       pick = this.scene.pick(
         this.scene.pointerX,
@@ -4855,7 +4865,7 @@ export class MeshEditorService {
         localPos: group.localPos,
       };
 
-      if (isSelected) {
+      if (this.selectedVertexIndex !== null && group.indices.includes(this.selectedVertexIndex)) {
         this.activeVertexHandle = handle;
       }
       this.vertexHandles.push(handle);
@@ -9858,23 +9868,8 @@ export class MeshEditorService {
     const shouldExport = (node: any) =>
       this.shouldExportNode(node, opts.selectedOnly) &&
       (format === 'babylon' || (!isGaussianSplatMesh(node) && !isGaussianSplatProxyMesh(node)));
-    const originalWireframeMaterialFillModes = new Map<Material, number>();
-    const originalWireframeMeshFillModes = new Map<AbstractMesh, number | null>();
-    if (format === 'glb' || format === 'gltf') {
-      for (const material of this.scene.materials) {
-        if (material.fillMode === Material.WireFrameFillMode) {
-          originalWireframeMaterialFillModes.set(material, material.fillMode);
-          material.fillMode = Material.TriangleFillMode;
-        }
-      }
-      for (const mesh of this.scene.meshes) {
-        const overrideFillMode = (mesh as any).overrideRenderingFillMode as number | null | undefined;
-        if (overrideFillMode === Material.WireFrameFillMode) {
-          originalWireframeMeshFillModes.set(mesh, overrideFillMode);
-          (mesh as any).overrideRenderingFillMode = Material.TriangleFillMode;
-        }
-      }
-    }
+    const restoreWireframeFillModes =
+      format === 'glb' || format === 'gltf' ? normalizeWireframeFillModesForGltfExport(this.scene) : null;
 
     // Non-destructive export-time geometry & texture optimization snapshots
     const preExportVertexSnapshots: Array<{ mesh: Mesh; vertexData: VertexData }> = [];
@@ -10111,12 +10106,7 @@ export class MeshEditorService {
       this.events.onToast?.(`Export failed: ${err.message || err}`, 'error');
       this.events.onStatusChanged?.('Export error');
     } finally {
-      for (const [material, fillMode] of originalWireframeMaterialFillModes) {
-        material.fillMode = fillMode;
-      }
-      for (const [mesh, fillMode] of originalWireframeMeshFillModes) {
-        (mesh as any).overrideRenderingFillMode = fillMode;
-      }
+      restoreWireframeFillModes?.();
       // Restore non-destructive export-time texture replacements
       for (let i = preExportTextureReplacements.length - 1; i >= 0; i--) {
         const { oldTex, newTex } = preExportTextureReplacements[i];
@@ -10149,6 +10139,7 @@ export class MeshEditorService {
     this.weightPaintController?.prepareMeshesForExport();
     await this.texturePaintController?.prepareMeshesForExport();
     await this.heightmapController?.prepareMeshesForExport();
+    const restoreWireframeFillModes = normalizeWireframeFillModesForGltfExport(this.scene);
     try {
       const shouldExport = (node: any) => this.shouldExportNode(node, false);
       const glb = await GLTF2Export.GLBAsync(this.scene, filename, {
@@ -10180,6 +10171,7 @@ export class MeshEditorService {
         }
       });
     } finally {
+      restoreWireframeFillModes();
       this.heightmapController?.restoreMeshesAfterExport();
       this.texturePaintController?.restoreAfterExport();
       this.weightPaintController?.restoreMeshesAfterExport();
