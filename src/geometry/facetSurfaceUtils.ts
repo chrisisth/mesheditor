@@ -7,6 +7,7 @@ import {
   Vector3,
   VertexBuffer,
 } from '@babylonjs/core';
+import { setVertexBufferData, type VertexBufferFormatSnapshot } from './vertexAttributeUtils';
 
 export interface FacetCornerUV {
   vertexIndex: number;
@@ -43,6 +44,7 @@ export interface SubMeshDescriptor {
 
 export interface MeshSurfaceSnapshot {
   buffers: Record<string, number[]>;
+  bufferFormats?: Record<string, VertexBufferFormatSnapshot>;
   indices: number[];
   material: Material | null;
   multiSubMaterials?: (Material | null)[];
@@ -145,7 +147,18 @@ function restoreSubMeshes(mesh: Mesh, descriptors: SubMeshDescriptor[], totalVer
  */
 export function captureMeshSurfaceSnapshot(mesh: Mesh): MeshSurfaceSnapshot {
   const buffers: Record<string, number[]> = {};
+  const bufferFormats: Record<string, VertexBufferFormatSnapshot> = {};
   for (const kind of getPresentVertexKinds(mesh)) {
+    const vertexBuffer = mesh.getVertexBuffer(kind);
+    if (vertexBuffer) {
+      bufferFormats[kind] = {
+        type: vertexBuffer.type,
+        normalized: vertexBuffer.normalized,
+        stride: vertexBuffer.getSize(),
+        isUpdatable: vertexBuffer.isUpdatable(),
+        isInstanced: vertexBuffer.getIsInstanced(),
+      };
+    }
     const data = mesh.getVerticesData(kind);
     if (data) {
       buffers[kind] = Array.from(data);
@@ -159,6 +172,7 @@ export function captureMeshSurfaceSnapshot(mesh: Mesh): MeshSurfaceSnapshot {
 
   return {
     buffers,
+    bufferFormats,
     indices,
     material,
     multiSubMaterials,
@@ -177,7 +191,12 @@ export function restoreMeshSurfaceSnapshot(mesh: Mesh, snap: MeshSurfaceSnapshot
     }
   }
   for (const [kind, data] of Object.entries(snap.buffers)) {
-    mesh.setVerticesData(kind, [...data], true);
+    const format = snap.bufferFormats?.[kind];
+    if (format) {
+      setVertexBufferData(mesh, kind, format, data, format.stride);
+    } else {
+      mesh.setVerticesData(kind, [...data], true);
+    }
   }
   mesh.setIndices([...snap.indices]);
   mesh.material = snap.material;

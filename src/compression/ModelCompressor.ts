@@ -19,6 +19,7 @@ import {
   RegisterKHR_draco_mesh_compression,
   STLExport,
 } from '@babylonjs/serializers';
+import { normalizeWireframeFillModesForGltfExport } from '../geometry/exportFillModeUtils';
 import { ColladaConverter } from '../loaders/ColladaConverter';
 
 // Ensure Draco mesh compression serializer extension is registered once
@@ -1120,69 +1121,75 @@ export class ModelCompressor {
     let exportedBlob: Nullable<Blob> = null;
     let fullFilename = `${filename}.${format}`;
 
-    if (format === 'glb') {
-      const glb = await GLTF2Export.GLBAsync(scene, filename, {
-        shouldExportNode,
-        meshCompressionMethod: opts.dracoCompression ? 'Draco' : 'None',
-        exportWithoutWaitingForScene: true,
-      });
-
-      const fileMap = (glb as any)._glTFData?.files || (glb as any).files;
-      if (fileMap) {
-        for (const k in fileMap) {
-          if (k.endsWith('.glb')) {
-            exportedBlob = fileMap[k] as Blob;
-            fullFilename = k;
-            break;
-          }
-        }
-      }
-
-      if (!exportedBlob) {
-        // Fallback interception
-        exportedBlob = await new Promise<Blob>((resolve, reject) => {
-          const originalCreate = URL.createObjectURL;
-          URL.createObjectURL = (b: any) => {
-            URL.createObjectURL = originalCreate;
-            resolve(b);
-            return originalCreate(b);
-          };
-          try {
-            glb.downloadFiles();
-          } catch (err) {
-            URL.createObjectURL = originalCreate;
-            reject(err);
-          }
+    const restoreWireframeFillModes =
+      format === 'glb' || format === 'gltf' ? normalizeWireframeFillModesForGltfExport(scene) : null;
+    try {
+      if (format === 'glb') {
+        const glb = await GLTF2Export.GLBAsync(scene, filename, {
+          shouldExportNode,
+          meshCompressionMethod: opts.dracoCompression ? 'Draco' : 'None',
+          exportWithoutWaitingForScene: true,
         });
-      }
-    } else if (format === 'gltf') {
-      const gltf = await GLTF2Export.GLTFAsync(scene, filename, {
-        shouldExportNode,
-        meshCompressionMethod: opts.dracoCompression ? 'Draco' : 'None',
-        exportWithoutWaitingForScene: true,
-      });
 
-      const fileMap = (gltf as any)._glTFData?.files || (gltf as any).files;
-      if (fileMap) {
-        for (const k in fileMap) {
-          if (k.endsWith('.gltf')) {
-            const val = fileMap[k];
-            exportedBlob = val instanceof Blob ? val : new Blob([val], { type: 'model/gltf+json' });
-            fullFilename = k;
-            break;
+        const fileMap = (glb as any)._glTFData?.files || (glb as any).files;
+        if (fileMap) {
+          for (const k in fileMap) {
+            if (k.endsWith('.glb')) {
+              exportedBlob = fileMap[k] as Blob;
+              fullFilename = k;
+              break;
+            }
           }
         }
+
+        if (!exportedBlob) {
+          // Fallback interception
+          exportedBlob = await new Promise<Blob>((resolve, reject) => {
+            const originalCreate = URL.createObjectURL;
+            URL.createObjectURL = (b: any) => {
+              URL.createObjectURL = originalCreate;
+              resolve(b);
+              return originalCreate(b);
+            };
+            try {
+              glb.downloadFiles();
+            } catch (err) {
+              URL.createObjectURL = originalCreate;
+              reject(err);
+            }
+          });
+        }
+      } else if (format === 'gltf') {
+        const gltf = await GLTF2Export.GLTFAsync(scene, filename, {
+          shouldExportNode,
+          meshCompressionMethod: opts.dracoCompression ? 'Draco' : 'None',
+          exportWithoutWaitingForScene: true,
+        });
+
+        const fileMap = (gltf as any)._glTFData?.files || (gltf as any).files;
+        if (fileMap) {
+          for (const k in fileMap) {
+            if (k.endsWith('.gltf')) {
+              const val = fileMap[k];
+              exportedBlob = val instanceof Blob ? val : new Blob([val], { type: 'model/gltf+json' });
+              fullFilename = k;
+              break;
+            }
+          }
+        }
+      } else if (format === 'obj') {
+        const validMeshes = meshes.filter((m) => !m.isDisposed());
+        const objText = OBJExport.OBJ(validMeshes as any, false, '', true);
+        exportedBlob = new Blob([objText], { type: 'text/plain' });
+        fullFilename = `${filename}.obj`;
+      } else if (format === 'stl') {
+        const validMeshes = meshes.filter((m) => !m.isDisposed());
+        const stlData = STLExport.CreateSTL(validMeshes, false, filename, true, true);
+        exportedBlob = new Blob([stlData as any], { type: 'application/sla' });
+        fullFilename = `${filename}.stl`;
       }
-    } else if (format === 'obj') {
-      const validMeshes = meshes.filter((m) => !m.isDisposed());
-      const objText = OBJExport.OBJ(validMeshes as any, false, '', true);
-      exportedBlob = new Blob([objText], { type: 'text/plain' });
-      fullFilename = `${filename}.obj`;
-    } else if (format === 'stl') {
-      const validMeshes = meshes.filter((m) => !m.isDisposed());
-      const stlData = STLExport.CreateSTL(validMeshes, false, filename, true, true);
-      exportedBlob = new Blob([stlData as any], { type: 'application/sla' });
-      fullFilename = `${filename}.stl`;
+    } finally {
+      restoreWireframeFillModes?.();
     }
 
     if (!exportedBlob) {
